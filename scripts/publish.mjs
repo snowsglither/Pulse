@@ -18,5 +18,7 @@ run(`git config user.name "${name}"`, inside);
 run(`git config user.email "${email}"`, inside);
 run('git add -A', inside);
 run('git commit -q -m "Publication de PULSE"', inside);
-run(`git push -f -q "${remote}" gh-pages`, inside); // branche de déploiement, régénérée à chaque fois
+// branche de déploiement, régénérée à chaque fois ; identification par GitHub CLI, sans fenêtre qui bloque
+run(`git -c credential.helper= -c "credential.helper=!gh auth git-credential" push -f -q "${remote}" gh-pages`,
+  { ...inside, timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } });
 rmSync('dist/.git', { recursive: true, force: true });
