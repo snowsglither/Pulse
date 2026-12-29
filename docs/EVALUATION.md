@@ -1,5 +1,9 @@
 # Évaluation de PULSE Intelligence (gemma4:31b, 29/12/2026)
 
+> **Ces résultats portent sur la version précédente du coach** (séances A à E3). La version « coach dynamique »
+> a de nouvelles actions et de nouveaux outils : le banc `tests/coach.eval.test.ts` est à jour mais n'a pas encore
+> été exécuté contre le modèle.
+
 Banc : `tests/coach.eval.test.ts`, profils fictifs, appels réels à la fonction `coach`. Un cas réussit seulement si les propositions, une fois validées et appliquées, respectent les contraintes.
 
 | Passage | Réussis | Correctif apporté ensuite |

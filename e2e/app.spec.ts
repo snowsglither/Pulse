@@ -382,3 +382,53 @@ test('séance composée à la main, dupliquée, supprimée ; fiche de la bibliot
   await item.first().getByRole('button', { name: 'Supprimer' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test('propositions du coach (serveur simulé) : séance, matériel, repas noté, objectif, annulation', async ({ page }) => {
+  const rice = { name: 'Riz cuit fictif', grams: 200, kcal: 150, p: 3, c: 33, f: 0.5, fib: 1, source: 'CIQUAL 2025', approx: true };
+  const actions = [
+    { type: 'equipment', add: ['corde'] },
+    { type: 'create', name: 'Jambes bras pecs', location: 'gym', date: '2027-01-04', exercises: ['presse-cuisses', 'curl-marteau', 'developpe-halteres'].map((exercise) => ({ exercise, sets: 3, reps: '10' })) },
+    { type: 'log', date: '2027-01-04', label: 'Midi', items: [rice] },
+    { type: 'goal', goal: 'masse' },
+    { type: 'remember', text: 'Préfère la salle le lundi' },
+  ];
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route(`${SERVER}/rest/v1/rpc/ai_status`, (route) => route.fulfill({ headers: cors, json: [{ enabled: true, used: 0, quota: 300, cost: 0, budget: 5, consent: true }] }));
+  await page.route(`${SERVER}/functions/v1/coach`, (route) => route.fulfill({ headers: cors, json: route.request().method() === 'OPTIONS' ? {} : { text: 'Proposition fictive.', actions, usage: { prompt: 1, completion: 1, cost: 0 } } }));
+  await open(page, '#/coach');
+  const ask = async () => {
+    await page.getByRole('textbox').last().fill('demande fictive');
+    await page.getByRole('textbox').last().press('Enter');
+    await expect(page.getByText(/Nouvelle séance « Jambes bras pecs »/)).toBeVisible();
+  };
+  await ask();
+  const settings = async () => (await stored(page, 'kv')).find((v) => v?.daily);
+  const kcalBefore = (await settings())?.daily.kcal;
+  await page.getByRole('button', { name: /^Accepter|^Appliquer/ }).click();
+  await expect.poll(async () => (await settings())?.sessions.length).toBe(1);
+  const after = await settings();
+  expect(after.equipment).toContain('corde');
+  expect(after.memory[0].text).toBe('Préfère la salle le lundi');
+  expect(after.daily.kcal).toBeGreaterThan(kcalBefore ?? 0);
+  await expect.poll(async () => (await stored(page, 'days')).find((d) => d.date === '2027-01-04')?.extras[0]?.manual.kcal).toBe(300);
+  await page.getByRole('button', { name: 'Annuler les derniers changements' }).click();
+  await expect.poll(async () => (await settings())?.sessions.length).toBe(0);
+  await expect.poll(async () => (await stored(page, 'days')).find((d) => d.date === '2027-01-04')?.extras.length).toBe(0);
+  await ask();
+  await page.getByRole('button', { name: /^Accepter|^Appliquer/ }).click();
+  await page.goto('./#/entrainement');
+  await expect(page.getByRole('heading', { name: 'Jambes bras pecs', level: 2 })).toBeVisible();
+  await expect(page.locator('article.exercise')).toHaveCount(3);
+});
+
+test('coach indisponible : message clair, le reste fonctionne', async ({ page }) => {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route(`${SERVER}/rest/v1/rpc/ai_status`, (route) => route.fulfill({ headers: cors, json: [{ enabled: true, used: 0, quota: 300, cost: 0, budget: 5, consent: true }] }));
+  await page.route(`${SERVER}/functions/v1/coach`, (route) => route.abort());
+  await open(page, '#/coach');
+  await page.getByRole('textbox').last().fill('demande fictive');
+  await page.getByRole('textbox').last().press('Enter');
+  await expect(page.getByText(/Le coach est indisponible/)).toBeVisible();
+  await page.goto('./#/entrainement');
+  await useTemplate(page, 'Poussée');
+});
