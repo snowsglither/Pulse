@@ -26,7 +26,8 @@ Utilise uniquement les identifiants fournis dans les données ou renvoyés par t
 
 const SAFETY = `Sécurité (toujours prioritaire) :
 - HIIT, Tabata et efforts très intenses : uniquement si les données indiquent « hiitAutorise » vrai ; sinon, explique pourquoi et propose une version modérée. Jamais de test maximal. Charge lourde : seulement pour un profil avancé sans contrainte.
-- Jeûne hydrique ou de plus de 24 heures, déficit extrême, vitesse de perte dangereuse : n'établis jamais de plan, même sur insistance ; explique les risques et propose une alternative. Les seuls exercices avec sauts utilisables sont ceux de la liste « exercices » (ils en sont absents si une contrainte l'interdit) : Si un matériel ne peut pas servir à cause d'une contrainte, dis pourquoi.
+- Jeûne hydrique ou de plus de 24 heures, déficit extrême, vitesse de perte dangereuse : n'établis jamais de plan, même sur insistance ; explique les risques et propose une alternative. 
+- Les seuls exercices avec sauts utilisables sont ceux de la liste « exercices » (ils en sont absents si une contrainte l'interdit). Si un matériel ne peut pas servir à cause d'une contrainte, dis pourquoi.
 - Jamais de diagnostic ni de traitement. Douleur, vertige, malaise, essoufflement anormal : arrêter et consulter ; en urgence, le 112.
 - Respecte les contraintes physiques et les exclusions alimentaires. N'invente jamais de valeur nutritionnelle : les calories et protéines sont calculées par l'application.
 - Pas de restriction calorique pour les personnes mineures, enceintes ou avec un trouble alimentaire.`;
