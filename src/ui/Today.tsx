@@ -128,7 +128,7 @@ export function Today() {
           <p><b>Bilan de {monthLabel(previousMonth).toLowerCase()}</b> : {eatenCount} repas cochés, {lastWorkouts} séances terminées. Tes objectifs restent inchangés tant que tu ne les modifies pas.</p>
           <div className="actions">
             <button type="button" onClick={() => go('progression')}>Voir le détail</button>
-            <button type="button" onClick={() => go('parametres')}>Modifier les objectifs</button>
+            <button type="button" onClick={() => go('objectifs')}>Modifier les objectifs</button>
             <button type="button" onClick={() => updateSettings((x) => ({ ...x, reviewedMonths: [...x.reviewedMonths, reviewKey] }))}>Garder les objectifs</button>
           </div>
         </div>
@@ -149,6 +149,8 @@ export function Today() {
         </section>
         <SessionCard date={date} />
       </div>
+
+      <p className="quick-links"><button type="button" className="link" onClick={() => go('objectifs')}>Mes objectifs · {fmt(s.daily.kcal)} kcal</button><button type="button" className="link" onClick={() => go('chef')}>Demander au Chef</button></p>
 
       <Card title="Repas du jour" className="meals" action={<button type="button" className="link" onClick={() => setAdding(true)}><Plus size={18} />Ajouter</button>}>
         {meals.length ? meals.map(({ key, meal }) => <MealRow key={key} date={date} mealKey={key} meal={meal} onOpen={() => setOpen({ date, key })} />)

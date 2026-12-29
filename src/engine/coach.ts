@@ -12,8 +12,9 @@ import { SLOTS, SLOT_LABEL } from '../types';
 import { moveSession, planFor, sessionInfo, setSession, TEMPLATES } from './calendar';
 import { emptyDay, foodExcluded, makeMeal, recipeAllowed, uid } from './generator';
 import { allMeals, itemsTotals, mealTotals, sum } from './nutrition';
-import { nutritionTargets } from './program';
 import { available, equivalents, fits, impactBlocked, parseDose, placeFor, resolveSession, totalMinutes, type Resolved } from './training';
+import { applyStock, type StockChange } from './chef';
+import { applyPlan, comparePaces, complete, dailyOf, fr, frDate, GOAL_KINDS, kindOfGoal, knownInputs, mealTargets, planGoal } from './goals';
 
 export const GOAL_LABEL: Record<Goal, string> = {
   seche: 'sèche', masse: 'prise de masse', recomposition: 'recomposition corporelle', maintien: 'maintien',
@@ -34,7 +35,8 @@ export type Action =
   | { type: 'recipe'; date: ISODate; recipe: Recipe }
   | { type: 'log'; date: ISODate; label: string; items: LoggedItem[] }
   | { type: 'equipment'; add: string[]; remove: string[] }
-  | { type: 'goal'; goal: Goal }
+  | { type: 'goal'; goal: Goal; weeks?: number; targetWeight?: number }
+  | { type: 'stock'; changes: StockChange[] }
   | { type: 'like'; kind: 'exercise' | 'food' | 'recipe'; id: string; like: boolean }
   | { type: 'remember'; text: string }
   | { type: 'forget'; id: string };
@@ -135,6 +137,9 @@ export function buildContext(world: World, focus: ISODate) {
     hiitAutorise: hiitAllowed(settings),
     // ce que le serveur applique aux fiches trouvées dans la bibliothèque
     profilSecurite: { contraintes: settings.profile?.constraints ?? [], medical: impactBlocked(settings), niveau: settings.profile?.level, equipement: settings.equipment, refuses: [...settings.avoid, ...settings.refusedExercises] },
+    planNutritionnel: settings.goalPlan && { objectif: GOAL_KINDS[settings.goalPlan.kind].label, depuis: settings.goalPlan.start, fin: settings.goalPlan.end, kgParSemaine: settings.goalPlan.weeklyKg, priorites: settings.goalPlan.inputs.priorities },
+    comparaisonDesDurees: settings.goalPlan && comparePaces({ ...settings.goalPlan.inputs, start: today }).map((x) => ({ semaines: x.weeks, kcal: x.plan.kcal, kgParSemaine: x.plan.weeklyKg })),
+    stock: Object.fromEntries(Object.entries(settings.pantry).filter(([id]) => world.foods[id])),
     nutrition: { kcal: settings.daily.kcal, proteines: [settings.daily.proteinMin, settings.daily.proteinMax], glucides: settings.daily.carbs, lipides: settings.daily.fat },
     recettes: Object.fromEntries(SLOTS.map((s) => [s, allowed.filter((r) => r.slot === s).map((r) => {
       const t = mealTotals(makeMeal(r, settings, world.foods), world.foods); // valeurs calculées pour les portions de ce profil
@@ -336,8 +341,19 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
         return [{ name: text(x.name, 80), grams: Math.round(grams), kcal: Number(x.kcal), p: Number(x.p) || 0, c: Number(x.c) || 0, f: Number(x.f) || 0, fib: x.fib == null ? null : Number(x.fib), source: text(x.source, 40), approx: x.approx !== false }];
       });
       if (items.length) out.push({ type: 'log', date: a.date, label: text(a.label, 60) || items.map((i) => i.name).join(', ').slice(0, 60), items });
-    } else if (a?.type === 'goal' && GOALS.includes(a.goal) && a.goal !== (settings.profile?.goal ?? settings.cycles.at(-1)?.goal)) {
-      out.push({ type: 'goal', goal: a.goal });
+    } else if (a?.type === 'goal' && GOALS.includes(a.goal)) {
+      const weeks = Number(a.weeks) >= 2 && Number(a.weeks) <= 104 ? Math.round(Number(a.weeks)) : undefined;
+      const targetWeight = Number(a.targetWeight) >= 35 && Number(a.targetWeight) <= 300 ? Number(a.targetWeight) : undefined;
+      // le même objectif n'est repris que si la durée ou le poids cible changent
+      if (a.goal !== (settings.profile?.goal ?? settings.cycles.at(-1)?.goal) || weeks || targetWeight) out.push({ type: 'goal', goal: a.goal, weeks, targetWeight });
+    } else if (a?.type === 'stock' && Array.isArray(a.stock)) {
+      const changes = a.stock.flatMap((x: any): StockChange[] => {
+        const op = ['add', 'set', 'remove'].includes(x?.op) ? x.op as StockChange['op'] : null;
+        const qty = Number(x?.qty);
+        if (!op || !Object.hasOwn(world.foods, x.food) || (op !== 'remove' && !(qty > 0 && qty <= 20000))) return [];
+        return [{ op, food: x.food, qty: op === 'remove' ? undefined : qty }];
+      });
+      if (changes.length) out.push({ type: 'stock', changes });
     } else if (a?.type === 'like' && typeof a.like === 'boolean'
       && ((a.kind === 'exercise' && EXERCISE_BY_ID[a.id]) || (a.kind === 'food' && world.foods[a.id]) || (a.kind === 'recipe' && RECIPE_BY_ID[a.id]))) {
       out.push({ type: 'like', kind: a.kind, id: a.id, like: a.like });
@@ -512,9 +528,18 @@ export function logMeal(label: string, items: LoggedItem[], id = uid()): Meal {
   };
 }
 
-/** Nouveaux repères pour un objectif : depuis le questionnaire, sinon un écart simple appliqué aux repères actuels. */
-export function goalTargets(goal: Goal, settings: Settings): Pick<Settings, 'daily' | 'targets'> {
-  if (settings.profile) return nutritionTargets({ ...settings.profile, goal });
+/** Calcul complet quand les données physiques sont connues (questionnaire ou « Mes objectifs »). */
+export function goalPlanFor(goal: Goal, settings: Settings, today: ISODate, change: { weeks?: number; targetWeight?: number } = {}) {
+  const inputs = { ...knownInputs(settings, today), kind: kindOfGoal(goal) };
+  inputs.end = change.weeks ? addDays(today, change.weeks * 7) : undefined;
+  inputs.targetWeight = change.targetWeight;
+  inputs.pace = undefined;
+  return complete(inputs) ? planGoal(inputs) : null;
+}
+/** Nouveaux repères : moteur d'objectifs, ou à défaut un écart simple appliqué aux repères actuels. */
+export function goalTargets(goal: Goal, settings: Settings, today: ISODate): Pick<Settings, 'daily' | 'targets'> {
+  const plan = goalPlanFor(goal, settings, today);
+  if (plan) return { daily: dailyOf(plan), targets: mealTargets(plan.kcal, plan.protein) };
   const offset: Partial<Record<Goal, number>> = { seche: -400, recomposition: -150, masse: 300 };
   const previous = settings.cycles.at(-1)?.goal ?? 'maintien';
   const delta = (offset[goal] ?? 0) - (offset[previous] ?? 0);
@@ -560,9 +585,12 @@ export function describe(action: Action, world: World): string {
     }
     case 'equipment': return [action.add.length && `Matériel ajouté : ${gear(action.add)}`, action.remove.length && `Matériel retiré : ${gear(action.remove)}`].filter(Boolean).join(' · ');
     case 'goal': {
-      const next = goalTargets(action.goal, settings).daily;
-      return `Objectif : ${GOAL_LABEL[action.goal]} — ${settings.daily.kcal} → ${next.kcal} kcal, protéines ${next.proteinMin}–${next.proteinMax} g, glucides ${next.carbs} g, lipides ${next.fat} g. L’historique est conservé.`;
+      const next = goalTargets(action.goal, settings, world.today).daily;
+      const plan = goalPlanFor(action.goal, settings, world.today, action);
+      const detail = plan ? [plan.end && `jusqu’au ${frDate(plan.end)}`, plan.weeklyKg && `${fr(plan.weeklyKg)} kg par semaine`, ...plan.notes].filter(Boolean).join(' · ') : 'Pour tenir compte de ta durée et de ton poids actuel, passe par « Mes objectifs »';
+      return `Objectif : ${GOAL_LABEL[action.goal]} — ${settings.daily.kcal} → ${next.kcal} kcal, protéines ${next.proteinMin}–${next.proteinMax} g, glucides ${next.carbs} g, lipides ${next.fat} g. L’historique est conservé. ${detail}.`;
     }
+    case 'stock': return `Frigo : ${action.changes.map((c) => `${c.op === 'remove' ? 'retirer' : c.op === 'set' ? 'il reste' : 'ajouter'} ${world.foods[c.food].name}${c.qty ? ` ${c.qty}` : ''}`).join(', ')}`;
     case 'like': {
       const label = action.kind === 'exercise' ? EXERCISE_BY_ID[action.id].name : action.kind === 'food' ? world.foods[action.id].name : RECIPE_BY_ID[action.id].name;
       return `${action.like ? 'Noter comme apprécié' : 'Ne plus proposer'} : ${label}`;
@@ -625,9 +653,11 @@ export function apply(actions: Action[], world: World): { settings: Settings; da
       // quantités proposées, sans mise à l'échelle : ce sont celles qui ont été validées
       setMeal(a.date, a.recipe.slot as Slot, { uid: uid(), recipeId: a.recipe.id, name: a.recipe.name, sauce: 'none', locked: true, status: 'planned', items: a.recipe.items });
     } else if (a.type === 'log') days[a.date] = { ...day(a.date), extras: [...day(a.date).extras, logMeal(a.label, a.items)] };
+    else if (a.type === 'stock') settings = applyStock(settings, a.changes);
     else if (a.type === 'goal') {
-      settings = {
-        ...settings, ...goalTargets(a.goal, settings), profile: settings.profile && { ...settings.profile, goal: a.goal },
+      const plan = goalPlanFor(a.goal, settings, world.today, a);
+      settings = plan ? applyPlan(settings, plan, world.today) : {
+        ...settings, ...goalTargets(a.goal, settings, world.today), profile: settings.profile && { ...settings.profile, goal: a.goal },
         cycles: [...settings.cycles.filter((c) => c.start !== world.today), { id: `objectif-${world.today}`, name: GOAL_LABEL[a.goal], start: world.today, days: 90, goal: a.goal }],
       };
     } else if (a.type === 'like') {

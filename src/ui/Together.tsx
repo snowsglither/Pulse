@@ -11,7 +11,7 @@ import * as api from '../sync/together';
 import type { Location, SessionCode } from '../types';
 import { coachError, useAiStatus } from './Coach';
 import { useAccess } from './Gate';
-import { Card, Empty, go, PageHead, Segmented } from './common';
+import { Card, Empty, go, PageHead, Segmented, updateApp } from './common';
 
 const STATUS = { invited: 'invité·e', accepted: 'participe', declined: 'a refusé', left: 'a quitté' };
 
@@ -24,6 +24,7 @@ export function Together() {
   const [form, setForm] = useState({ code: 'A' as SessionCode, location: 'gym' as Location, date: today, time: '', minutes: 45, friends: [] as string[] });
   const [shareHealth, setShareHealth] = useState(false);
   const [ai] = useAiStatus();
+  const [stale, setStale] = useState(false);
   const me = account?.userId ?? '';
 
   const load = useCallback(() => api.loadTogether().then((s) => { setState(s); setOffline(false); }, () => setOffline(true)), []);
@@ -85,12 +86,16 @@ export function Together() {
         return `${who ? name(who) : `Personne ${i + 1}`} (${level}) : ${advised ?? `pas de consigne du coach ; ${p.niveau === 'debutant' ? '3 séries maximum' : 'dosage commun'}, ses propres charges.`}`;
       }).join('\n');
       if (confirm(`${result.text}\n\n${each}\n\n${names}${shortened}${without}\n\nAppliquer à la séance commune ? (Tes programmes personnels ne changent pas.)`)) { await api.setPlan(s.id, plan, `Commune · ${summarize(plan.map((x: any) => ({ exercise: EXERCISE_BY_ID[x.exercise], sets: x.sets, reps: x.reps }))).dominant}`); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
-    } catch (e) { notify(coachError(e)); }
+    } catch (e) {
+      // l'application et le serveur ne parlent plus la même version
+      if ((e as Error).message.includes('recharge')) setStale(true); else notify(coachError(e));
+    }
   });
 
   return (
     <div>
       <PageHead title="PULSE Together" />
+      {stale && <p className="warning" role="alert"><span>Cette page date d’une ancienne version de PULSE. Tes données restent sur l’appareil.</span><button type="button" className="primary" onClick={updateApp}>Mettre PULSE à jour</button></p>}
       {offline && <p className="note">Hors connexion : le partage reprendra avec Internet.</p>}
       <Card title="Mes amis">
         <p>Mon identifiant : <b className="code">{account.pulseId}</b></p>

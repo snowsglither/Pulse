@@ -135,7 +135,7 @@ export function Settings() {
         <Segmented label="Thème" value={s.theme} options={[['dark', 'Sombre'], ['light', 'Clair']]} onChange={(theme) => patch({ theme })} />
       </Card>
 
-      <Card title="Objectifs nutritionnels">
+      <Card title="Objectifs nutritionnels" action={<a href="#/objectifs">Mes objectifs</a>}>
         <p className="muted">Estimations de départ. Rien n’est modifié sans ta validation.</p>
         <div className="grid2">
           <NumberField label="Calories par jour" value={s.daily.kcal} suffix="kcal" onCommit={(v) => daily('kcal', v)} />

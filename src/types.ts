@@ -35,6 +35,8 @@ export interface Meal {
   manual?: { quantity: string; kcal: number; p: number; c: number | null; f: number | null; estimated: boolean; fib?: number | null;
     /** Détail d'un repas décrit au coach : valeurs pour 100 g issues d'une base, corrigeables. */
     items?: LoggedItem[] };
+  /** Repas prévu que celui-ci a remplacé : rendu si l'enregistrement est annulé. */
+  replaced?: Meal;
 }
 export interface DayLog {
   weight?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hips?: number;
@@ -78,10 +80,35 @@ export interface Price {
   packQty: number; price: number; url?: string; checkedAt: ISODate | null;
   promo?: string; validFrom?: ISODate; validTo?: ISODate; origin: 'verifie' | 'manuel';
 }
+export type GoalKind = 'seche-progressive' | 'seche-moderee' | 'seche-agressive' | 'masse-progressive' | 'lean-bulk' | 'recomposition' | 'maintien' | 'force' | 'endurance' | 'performance' | 'personnalise';
+export type Sex = 'femme' | 'homme' | 'nc';
+export type Activity = 'faible' | 'moyenne' | 'elevee';
+export interface GoalInputs {
+  kind: GoalKind; secondary?: GoalKind[]; start: string; end?: string;
+  age: number; sex: Sex; height: number; weight: number; targetWeight?: number;
+  /** % du poids par semaine ; absent : déduit de la durée. */
+  pace?: number;
+  activity: Activity; steps?: number; sessions: number; minutes: number;
+  constraints: Constraint[]; priorities?: string;
+}
+export interface GoalPlan {
+  inputs: GoalInputs; start: string; kind: GoalKind; requested: GoalKind; adjusted: boolean; notes: string[];
+  bmr: number; tdee: number; training: number;
+  kcal: number; protein: number; proteinMin: number; proteinMax: number; carbs: number; fat: number; fibre: number; waterMl: number;
+  pace: number; weeklyKg: number; end: string | null; targetWeight: number | null; expectedWeight: number | null;
+  direction: 'cut' | 'gain' | 'hold';
+}
+/** Ancien objectif conservé. `kind` nul : repères saisis avant le moteur d'objectifs. */
+export interface PastGoal { kind: GoalKind | null; start: string | null; until: string; kcal: number; proteinMin: number; carbs: number; fat: number }
+
+/** Réaction à un plat : « never » est rangé dans refusedRecipes. */
+export type Taste = 'like' | 'dislike' | 'redo';
+export type Appliance = 'plaques' | 'four' | 'airfryer' | 'micro-ondes';
+
 export interface Settings {
   theme: 'dark' | 'light';
   targets: { breakfast: [number, number]; lunch: [number, number]; dinner: [number, number] };
-  daily: { kcal: number; proteinMin: number; proteinMax: number; carbs: number; fat: number; waterMl: number };
+  daily: { kcal: number; proteinMin: number; proteinMax: number; carbs: number; fat: number; waterMl: number; fibre?: number };
   excludedTerms: string[]; excludedFoods: string[];
   useWhey: boolean;
   potatoMax: number;
@@ -129,6 +156,16 @@ export interface Settings {
   memory: Memo[];
   /** Recettes créées par le coach à partir des aliments du catalogue. */
   recipes: Recipe[]; library: Exercise[];
+  /** Objectif en cours, calculé par le moteur, et objectifs précédents. */
+  goalPlan: GoalPlan | null; goalHistory: PastGoal[];
+  /** PULSE Chef : réactions, plats déjà proposés, conversation séparée de celle du coach. */
+  tastes: Record<string, Taste>; chefSeen: string[];
+  chefHistory: { role: 'user' | 'assistant'; text: string }[];
+  appliances: Appliance[];
+  /** Date limite des aliments à utiliser en priorité (stock dans `pantry`). */
+  pantryExpiry: Record<string, ISODate>;
+  /** Aliments ajoutés depuis la table CIQUAL. */
+  myFoods: Food[];
 }
 export type Constraint = 'genoux' | 'epaules' | 'dos' | 'poignets' | 'coeur' | 'grossesse' | 'alimentaire';
 export interface Profile {

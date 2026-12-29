@@ -26,7 +26,7 @@ export interface Store {
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => useContext(Ctx)!;
 
-const buildContext = (settings: Settings): Context => ({ settings, foods: foodTable(settings.foodOverrides), isExamPeriod: isExamPeriod(settings) });
+const buildContext = (settings: Settings): Context => ({ settings, foods: foodTable(settings.foodOverrides, settings.myFoods), isExamPeriod: isExamPeriod(settings) });
 /** Menus générés une fois : aujourd'hui jusqu'à la fin du mois, et au moins 7 jours devant. */
 export const horizon = (from: ISODate) => range(from, [endOfMonth(from), addDays(from, 7)].sort().at(-1)!);
 
@@ -123,7 +123,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const foods = useMemo(() => foodTable(data?.settings.foodOverrides), [data?.settings.foodOverrides]);
+  const foods = useMemo(() => foodTable(data?.settings.foodOverrides, data?.settings.myFoods), [data?.settings.foodOverrides, data?.settings.myFoods]);
 
   const actions = useMemo(() => ({
     setDate: (d: ISODate) => {
@@ -156,7 +156,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // jours déjà préparés au-delà de l'horizon
         const after = ref.current!;
         const far = Object.keys(after.days).filter((d) => d > horizon(t).at(-1)!).sort();
-        if (far.length) applyResult(after, generate(far, after.days, ctx, (m) => violates(m, ctx.foods, settings)), true);
+        if (far.length) applyResult(after, generate(far, after.days, ctx, (m) => targetsChanged || violates(m, ctx.foods, settings)), true);
       }
     },
     regenerate: (dates: ISODate[], replace?: (m: Meal, d: ISODate, s: Slot) => boolean) => {

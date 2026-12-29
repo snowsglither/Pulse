@@ -4,6 +4,11 @@ import { addDays, longDate, type ISODate } from '../core/date';
 import { useStore } from '../state/store';
 
 export const fmt = (v: number, digits = 0) => v.toLocaleString('fr-BE', { maximumFractionDigits: digits });
+/** Récupère la nouvelle version puis recharge. Seuls les fichiers de l'application changent : les données restent. */
+export async function updateApp() {
+  try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* hors connexion : le rechargement suffit */ }
+  location.reload();
+}
 export const euro = (v: number) => v.toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' });
 export const unitOf = (u: 'g' | 'ml' | 'piece', qty = 2) => (u === 'piece' ? (qty > 1 ? 'pièces' : 'pièce') : u);
 export const go = (path: string) => { location.hash = `#/${path}`; };

@@ -3,6 +3,7 @@ import { EQUIPMENT } from '../data/exercises';
 import { BASE_FOODS } from '../data/foods';
 import { addDays, type ISODate } from '../core/date';
 import type { Constraint, Profile, Settings } from '../types';
+import { dailyOf, kindOfGoal, mealTargets, planGoal } from './goals';
 
 const AVOID: Partial<Record<Constraint, string[]>> = {
   genoux: ['fentes-statiques', 'fentes-arriere', 'split-squat-assiste', 'leg-extension', 'goblet-squat'],
@@ -32,28 +33,13 @@ export const DIETS: Record<Profile['diet'], { label: string; foods: string[] }> 
   tout: { label: 'Je mange de tout', foods: [] }, 'sans-porc': { label: 'Sans porc', foods: tagged('porc') },
   vegetarien: { label: 'Végétarien', foods: MEAT }, vegetalien: { label: 'Végétalien', foods: [...MEAT, ...tagged('oeuf', 'lait')] },
 };
-const round = (v: number, step: number) => Math.round(v / step) * step;
-
 /** Pas de restriction calorique chez les mineurs, pendant une grossesse ou avec un antécédent de trouble alimentaire. */
 export const needsAdvice = (p: Profile) => p.age < 18 || p.constraints.some((c) => c === 'coeur' || c === 'grossesse' || c === 'alimentaire');
 
+/** Repères du questionnaire : le même moteur que « Mes objectifs », pour que tout concorde. */
 export function nutritionTargets(p: Profile): Pick<Settings, 'daily' | 'targets'> {
-  // Mifflin-St Jeor ; moyenne des deux formules si le sexe n'est pas précisé
-  const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'homme' ? 5 : p.sex === 'femme' ? -161 : -78);
-  const factor = { faible: 1.35, moyenne: 1.5, elevee: 1.65 }[p.activity] + Math.min(p.trainingDays.length, 5) * 0.025;
-  const maintenance = bmr * factor;
-  const careful = p.age < 18 || p.constraints.includes('grossesse') || p.constraints.includes('alimentaire');
-  const wanted = careful ? maintenance : p.goal === 'seche' ? maintenance * 0.85 : p.goal === 'recomposition' ? maintenance * 0.93 : p.goal === 'masse' ? maintenance * 1.08 : maintenance;
-  const kcal = round(Math.max(wanted, bmr * 1.1, p.sex === 'homme' ? 1600 : 1400), 50);
-  const protein = round(Math.min(p.weight, p.height - 100) * (['seche', 'masse', 'recomposition', 'force'].includes(p.goal) ? 1.8 : 1.5), 5);
-  const fat = round(Math.max(45, p.weight * 0.9), 5);
-  const carbs = round(Math.max(100, (kcal - protein * 4 - fat * 9) / 4), 5);
-  const meal = (share: number): [number, number] => [round(kcal * share, 10), round(protein * share, 1)];
-  return {
-    daily: { kcal, proteinMin: protein - 10, proteinMax: protein + 15, carbs, fat, waterMl: round(p.weight * 30, 250) },
-    // le souper prend le reste : les trois repas font exactement l'objectif du jour
-    targets: { breakfast: meal(0.26), lunch: meal(0.37), dinner: [kcal - meal(0.26)[0] - meal(0.37)[0], meal(0.37)[1]] },
-  };
+  const plan = planGoal({ kind: kindOfGoal(p.goal), start: '2000-01-01', age: p.age, sex: p.sex, height: p.height, weight: p.weight, activity: p.activity, sessions: p.trainingDays.length, minutes: p.minutes, constraints: p.constraints });
+  return { daily: dailyOf(plan), targets: mealTargets(plan.kcal, plan.protein) };
 }
 
 export interface Answers extends Profile { equipment: string[]; excluded: string[]; likedExercises: string[]; refusedExercises: string[]; }

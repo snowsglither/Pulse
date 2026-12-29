@@ -1,6 +1,6 @@
 import { logMeal } from '../engine/coach';
 import { useState } from 'react';
-import { Check, Dumbbell, Flame, Heart, Lock, LockOpen, Minus, RefreshCw, ShoppingCart, SkipForward, Trash2 } from 'lucide-react';
+import { Check, ChefHat, Dumbbell, Flame, Heart, Lock, LockOpen, Minus, RefreshCw, ShoppingCart, SkipForward, Trash2 } from 'lucide-react';
 import { type ISODate } from '../core/date';
 import { RECIPE_BY_ID, RECIPES, SAUCES } from '../data/recipes';
 import { candidates, foodExcluded, makeMeal, recipeAllowed, uid } from '../engine/generator';
@@ -9,6 +9,7 @@ import { useStore } from '../state/store';
 import { SLOT_LABEL, type Day, type Meal, type RecipeSlot, type SauceId, type Slot } from '../types';
 import { fmt, parseNumber, Sheet, unitOf } from './common';
 import { IMAGES, Photo } from './visuals';
+import { askChef } from './Chef';
 
 export type MealRef = { date: ISODate; key: Slot | string };
 export const isSlot = (k: string): k is Slot => k === 'breakfast' || k === 'lunch' || k === 'dinner';
@@ -115,6 +116,7 @@ export function MealSheet({ target, onClose }: { target: MealRef; onClose: () =>
         </button>
         {isSlot(key) && editable && !meal.locked && <button type="button" onClick={() => setChoosing(true)}><RefreshCw size={18} />Changer le repas</button>}
         {isSlot(key) && editable && !meal.locked && <button type="button" onClick={shuffle}>Tirage aléatoire</button>}
+        <button type="button" onClick={() => askChef({ slot: isSlot(key) ? key : undefined, recipe: isSlot(key) ? meal.recipeId ?? undefined : undefined, text: isSlot(key) && editable ? '' : 'J’ai mangé ' })}><ChefHat size={18} />Demander au Chef</button>
         <button type="button" aria-pressed={meal.locked} onClick={() => save({ ...meal, locked: !meal.locked })}>{meal.locked ? <Lock size={18} /> : <LockOpen size={18} />}{meal.locked ? 'Déverrouiller' : 'Verrouiller'}</button>
         {recipe && <button type="button" aria-pressed={favorite} onClick={() => updateSettings((s) => ({ ...s, favorites: favorite ? s.favorites.filter((x) => x !== recipe.id) : [...s.favorites, recipe.id] }))}>
           <Heart size={18} fill={favorite ? 'currentColor' : 'none'} />{favorite ? 'Favori' : 'Ajouter aux favoris'}

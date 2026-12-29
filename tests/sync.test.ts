@@ -91,3 +91,22 @@ describe('synchronisation', () => {
     expect(merged.log).toEqual({ weight: 70, steps: 4000 });
   });
 });
+
+describe('Chef et objectifs entre deux appareils', () => {
+  const settings = (patch: object, at: number): Entry => ({ kind: 'settings', id: 'settings', data: patch, at, dirty: true });
+  it('10. frigo, objectif et mémoire culinaire passent du téléphone au PC', async () => {
+    const cloud = server(), phone = device(), pc = device();
+    const data = { pantry: { poulet: 800 }, tastes: { a: 'redo' }, chefHistory: [{ role: 'user', text: 'x' }], daily: { kcal: 2300 }, goalPlan: { kind: 'lean-bulk' } };
+    phone.store.set('settings:settings', settings(data, T));
+    await sync(phone.local, cloud, { now: T });
+    await sync(pc.local, cloud, { first: true, now: T + 1 });
+    expect(pc.store.get('settings:settings')!.data).toEqual(data);
+  });
+  it('11. deux comptes ont des espaces séparés', async () => {
+    const mine = server(), theirs = server(), phone = device(), other = device();
+    phone.store.set('settings:settings', settings({ tastes: { a: 'like' } }, T));
+    await sync(phone.local, mine, { now: T });
+    await sync(other.local, theirs, { first: true, now: T });
+    expect(other.store.size).toBe(0);
+  });
+});

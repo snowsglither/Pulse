@@ -17,7 +17,7 @@ export function localize(entries: LibraryEntry[], translations: Translations): L
 }
 export type Place = 'home' | 'gym';
 
-const ACTIONS = ['create', 'update', 'delete', 'session', 'move', 'adjust', 'add', 'replace', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget'];
+const ACTIONS = ['create', 'update', 'delete', 'session', 'move', 'adjust', 'add', 'replace', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget', 'stock'];
 /** Le modèle emballe parfois une action sous son nom ({ create: {…} }) au lieu de la nommer dans « action ». */
 export function unwrap(item: any): any {
   if (!item || typeof item !== 'object') return item;

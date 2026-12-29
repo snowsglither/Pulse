@@ -11,9 +11,9 @@ export const makeBackup = (data: AppData, now: string, photos?: PhotoFile[]): Ba
   ({ app: 'pulse', version: BACKUP_VERSION, exportedAt: now, ...data, ...(photos ? { photos } : {}) });
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-function validMeal(m: unknown): boolean {
+function validMeal(m: unknown, added: Set<unknown>): boolean {
   return isObject(m) && typeof m.name === 'string' && ['planned', 'eaten', 'skipped'].includes(m.status as string)
-    && Array.isArray(m.items) && m.items.every((i) => isObject(i) && FOOD_IDS.has(i.food as string) && Number.isFinite(i.qty) && (i.qty as number) >= 0);
+    && Array.isArray(m.items) && m.items.every((i) => isObject(i) && (FOOD_IDS.has(i.food as string) || added.has(i.food)) && Number.isFinite(i.qty) && (i.qty as number) >= 0);
 }
 export class ImportError extends Error {}
 
@@ -27,9 +27,10 @@ export function parseBackup(text: string, current: AppData, defaults: Settings):
   }
   if (!Number.isInteger(json.version) || json.version > BACKUP_VERSION) throw new ImportError('Sauvegarde créée par une version plus récente de PULSE. Mets l’application à jour.');
   if (!isObject(json.settings) || !isObject(json.days) || !Array.isArray(json.workouts)) throw new ImportError('Sauvegarde incomplète.');
+  const added = new Set<unknown>((Array.isArray(json.settings.myFoods) ? json.settings.myFoods : []).map((f: any) => f?.id));
   for (const [date, day] of Object.entries(json.days as Record<string, any>)) {
     const meals = isObject(day) && isObject(day.meals) && Array.isArray(day.extras) ? [...Object.values(day.meals), ...day.extras] : null;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !meals || day.date !== date || !meals.every(validMeal)) throw new ImportError(`Données invalides au ${date}.`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !meals || day.date !== date || !meals.every((m) => validMeal(m, added))) throw new ImportError(`Données invalides au ${date}.`);
   }
   if (!json.workouts.every((w: any) => isObject(w) && typeof w.id === 'string' && Array.isArray(w.exercises))) throw new ImportError('Historique des séances invalide.');
   return {

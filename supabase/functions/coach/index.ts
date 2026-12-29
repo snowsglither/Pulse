@@ -1,6 +1,7 @@
 // Seul point qui parle à Ollama Cloud. La clé vit dans les secrets de la fonction, jamais dans l'application.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { MODEL, SYSTEM } from './knowledge.ts';
+import { CHEF_ACTIONS, CHEF_SYSTEM, forbidden } from './chef.ts';
 import { unwrap, consenting, advice } from './library.ts';
 import { resolveLogs, search, searchExercises, searchStudies, type Found, type Safety } from './search.ts';
 
@@ -12,7 +13,7 @@ const cors = {
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 // La qualité prime : le modèle réfléchit avant de répondre ; seul le budget de réponse varie.
-const TASKS: Record<string, { maxTokens: number }> = { chat: { maxTokens: 8000 }, adjust: { maxTokens: 8000 }, programme: { maxTokens: 10000 }, together: { maxTokens: 8000 } };
+const TASKS: Record<string, { maxTokens: number }> = { chat: { maxTokens: 8000 }, adjust: { maxTokens: 8000 }, programme: { maxTokens: 10000 }, together: { maxTokens: 8000 }, chef: { maxTokens: 6000 } };
 // Tarif Ollama Cloud de gemma4, en dollars par million de jetons (relevé le 29/12/2026).
 const PRICE = { input: 0.14, output: 0.40 };
 const cost = (input: number, output: number) => (input * PRICE.input + output * PRICE.output) / 1e6;
@@ -53,7 +54,7 @@ const TOOL = {
           type: 'object', required: ['action'],
           properties: {
             // « action » et non « type » : une propriété nommée « type » est perdue par le modèle
-            action: { type: 'string', enum: ['create', 'update', 'delete', 'session', 'move', 'adjust', 'add', 'replace', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget'] },
+            action: { type: 'string', enum: ['create', 'update', 'delete', 'session', 'move', 'adjust', 'add', 'replace', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget', 'stock'] },
             date: str('AAAA-MM-JJ du jour concerné ; obligatoire pour demain ou un autre jour'), from: str('move : date d’origine ; replace : identifiant de l’exercice à remplacer'), to: str(),
             code: str('code d’une séance enregistrée ou d’un modèle, ou aucune'),
             name: str('nom de la séance ou du plat'),
@@ -70,6 +71,8 @@ const TOOL = {
             goal: { type: 'string', enum: ['seche', 'masse', 'recomposition', 'maintien', 'force', 'endurance', 'mobilite'] },
             kind: { type: 'string', enum: ['exercise', 'food', 'recipe'] }, id: str(), like: { type: 'boolean' },
             text: str('remember : information durable à retenir, une phrase'),
+            weeks: { type: 'number', description: 'goal : durée souhaitée en semaines' }, targetWeight: { type: 'number', description: 'goal : poids cible en kg, seulement si la personne le donne' },
+            stock: list(object({ food: str('identifiant d’aliment'), qty: { type: 'number' }, op: { type: 'string', enum: ['add', 'set', 'remove'] } }), 'stock : changements du frigo'),
             week: list(str(), '7 valeurs du lundi au dimanche : code de séance ou aucune'),
           },
         }),
@@ -127,7 +130,9 @@ Deno.serve(async (req) => {
     body.context = { ...context, participants };
   }
   // on réserve un coût large avant l'appel (plusieurs tours possibles), puis on le remplace par le coût réel
-  const estimate = cost(((SYSTEM.length + raw.length) / 3) * 2, task.maxTokens);
+  const chef = body.task === 'chef';
+  const system = chef ? CHEF_SYSTEM : SYSTEM;
+  const estimate = cost(((system.length + raw.length) / 3) * 2, task.maxTokens);
   const reserved = await admin.rpc('ai_reserve', { account: auth.user.id, task: body.task, model: MODEL, estimate });
   if (reserved.error) return reply(429, { error: reserved.error.message });
 
@@ -137,7 +142,7 @@ Deno.serve(async (req) => {
   const save = (ok: boolean) => admin.from('ai_usage').update({ ok, prompt_tokens: usage.prompt, completion_tokens: usage.completion, cost_usd: cost(usage.prompt, usage.completion) }).eq('id', reserved.data);
   try {
     const messages: any[] = [
-      { role: 'system', content: SYSTEM },
+      { role: 'system', content: system },
       { role: 'system', content: `Données : ${JSON.stringify(body.context ?? {})}` },
       ...history,
       { role: 'user', content: body.message },
@@ -160,7 +165,12 @@ Deno.serve(async (req) => {
     };
     // séance commune : une consigne par personne est exigée, avec son niveau
     const people = body.task === 'together' ? participants?.length ?? 0 : 0;
-    const propose = !people ? TOOL : { ...TOOL, function: { ...TOOL.function, parameters: { ...TOOL.function.parameters,
+    // le Chef n'a que ses actions et ses recherches
+    const lookups = chef ? LOOKUPS.filter((l) => ['chercher_aliment', 'consulter_connaissance'].includes(l.function.name)) : LOOKUPS;
+    const actionSchema = TOOL.function.parameters.properties.actions as any;
+    const base = !chef ? TOOL : { ...TOOL, function: { ...TOOL.function, parameters: { ...TOOL.function.parameters, properties: { ...TOOL.function.parameters.properties,
+      actions: { ...actionSchema, items: { ...actionSchema.items, properties: { ...actionSchema.items.properties, action: { type: 'string', enum: CHEF_ACTIONS } } } } } } } };
+    const propose = !people ? base : { ...TOOL, function: { ...TOOL.function, parameters: { ...TOOL.function.parameters,
       required: ['explication', 'actions', 'parPersonne'],
       properties: { ...TOOL.function.parameters.properties, parPersonne: list(object({ personne: { type: 'number' },
         consigne: str('une phrase : son niveau et ce que cette personne ajuste (séries, répétitions, charge ou effort)') }), `exactement ${people} élément(s), un par participant`) } } } };
@@ -171,7 +181,7 @@ Deno.serve(async (req) => {
       const response = await fetch('https://ollama.com/api/chat', {
         method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000),
         // au dernier tour, plus de recherche : il faut conclure
-        body: JSON.stringify({ model: MODEL, stream: false, think: retries === 0, options: { num_predict: task.maxTokens }, tools: round < ROUNDS - 1 && !retries ? [...LOOKUPS, propose] : [propose], messages }),
+        body: JSON.stringify({ model: MODEL, stream: false, think: retries === 0, options: { num_predict: task.maxTokens }, tools: round < ROUNDS - 1 && !retries ? [...lookups, propose] : [propose], messages }),
       });
       if (!response.ok) {
         await save(false); // un appel refusé par Ollama n'est pas facturé ; les tours précédents le sont
@@ -219,9 +229,15 @@ Deno.serve(async (req) => {
       }
       if (!actionsOf().length && !String(args.explication ?? '').trim()) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
     }
-    const named = actionsOf().map(unwrap);
+    let named = actionsOf().map(unwrap);
+    if (chef) named = named.filter((a: any) => CHEF_ACTIONS.includes(a?.type));
+    // exclusions relues dans les réglages du compte : la page ne peut pas les contourner
+    const { data: saved } = await admin.from('records').select('data').eq('user_id', auth.user.id).eq('kind', 'settings').maybeSingle();
+    const checked = forbidden(named, saved?.data ?? {});
+    named = checked.actions;
     const logged = resolveLogs(named, found);
-    const note = (logged.missing.length ? ` Sans valeurs fiables, non comptés : ${logged.missing.join(', ')}.` : '')
+    const note = (checked.blocked.length ? ` Écarté à cause de tes exclusions : ${checked.blocked.join(', ')}.` : '')
+      + (logged.missing.length ? ` Sans valeurs fiables, non comptés : ${logged.missing.join(', ')}.` : '')
       + (body.task === 'programme' && !logged.actions.length ? ' (Aucune séance n’a pu être préparée : réessaie.)' : '');
     await save(true);
     return reply(200, {

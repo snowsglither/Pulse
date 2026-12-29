@@ -12,7 +12,8 @@ export function defaultSettings(): Settings {
     exceptions: [], moves: [], planning: 'libre', week: ['A', 'B', null, 'C', null, 'D', null], overrides: {},
     loads: {}, medicalNote: '', cycles: [], stepRanges: [], stepsAfter: null,
     weighFrequency: 'monthly', weighEveryDays: 30, firstReview: null,
-    customPrices: [], pantry: {}, checked: {}, shoppingExtras: [], budgetWeek: null, budgetMonth: null,
+    customPrices: [], pantry: {},
+    goalPlan: null, goalHistory: [], tastes: {}, chefSeen: [], chefHistory: [], appliances: ['plaques', 'four', 'micro-ondes'], pantryExpiry: {}, myFoods: [], checked: {}, shoppingExtras: [], budgetWeek: null, budgetMonth: null,
     analysis: '', reviewedMonths: [], medicalAck: false, lastExport: null, profile: null, avoid: [], preferred: {}, coachHistory: [], likedExercises: [], refusedExercises: [], refusedRecipes: [], extendedFoods: false, sessions: [], memory: [], recipes: [], library: [],
   };
 }
