@@ -1,0 +1,984 @@
+{
+ "b-omelette-tartines": [
+  {
+   "file": "omelette-0",
+   "title": "File:Breakfast Plate with Omelette and Bread.jpg",
+   "alt": "Omelette et pain",
+   "note": "Photo d’illustration",
+   "author": "Uthman salma",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Breakfast_Plate_with_Omelette_and_Bread.jpg"
+  }
+ ],
+ "b-omelette-fromage": [
+  {
+   "file": "omfromage-3",
+   "title": "File:Omelette of cheese, bacon, and mushroom - Dunedin, New Zealand.jpg",
+   "alt": "Omelette",
+   "note": "Photo d’illustration",
+   "author": "Daderot",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Omelette_of_cheese,_bacon,_and_mushroom_-_Dunedin,_New_Zealand.jpg"
+  }
+ ],
+ "b-brouilles-dinde": [
+  {
+   "file": "brouilles-2",
+   "title": "File:Scrambled egg on toast - Loro's Cafe 2025-08-13.jpg",
+   "alt": "Œufs brouillés sur tartines",
+   "note": "Photo d’illustration : sans la dinde",
+   "author": "Andy Li",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Scrambled_egg_on_toast_-_Loro%27s_Cafe_2025-08-13.jpg"
+  }
+ ],
+ "b-croque-monsieur": [
+  {
+   "file": "croque-5",
+   "title": "File:Croque monsieur.jpg",
+   "alt": "Croque-monsieur dans une poêle",
+   "note": "Photo d’illustration : garniture au jambon, à remplacer par la dinde",
+   "author": "Michael Brewer",
+   "license": "CC BY-SA 2.5",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+   "source": "https://commons.wikimedia.org/wiki/File:Croque_monsieur.jpg"
+  }
+ ],
+ "b-tartines-gouda-lait": [
+  {
+   "file": "sandwich-3",
+   "title": "File:Rye bread topped with ham and cheese as an evening meal.jpg",
+   "alt": "Tartines au fromage et à la charcuterie",
+   "note": "Photo d’illustration",
+   "author": "JIP",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Rye_bread_topped_with_ham_and_cheese_as_an_evening_meal.jpg"
+  }
+ ],
+ "b-oeufs-durs": [
+  {
+   "file": "oeufsdurs-3",
+   "title": "File:-2019-12-06 Boiled egg with toasted soliders, Trimingham.JPG",
+   "alt": "Œuf et tartines grillées",
+   "note": "Photo d’illustration : ici un œuf à la coque",
+   "author": "Kolforn (Kolforn)",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:-2019-12-06_Boiled_egg_with_toasted_soliders,_Trimingham.JPG"
+  }
+ ],
+ "b-wrap-oeufs": [
+  {
+   "file": "wrapoeuf-0",
+   "title": "File:Chorizo breakfast burrito - 17 GRAMS 2024-02-05.jpg",
+   "alt": "Wraps coupés sur une assiette",
+   "note": "Photo d’illustration : la garniture diffère",
+   "author": "Andy Li",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Chorizo_breakfast_burrito_-_17_GRAMS_2024-02-05.jpg",
+   "crop": [
+    0,
+    0.27,
+    1,
+    0.65
+   ]
+  }
+ ],
+ "b-tartines-dinde": [
+  {
+   "file": "sandwich-2",
+   "title": "File:Ham and cheese sandwich with pickle.jpg",
+   "alt": "Sandwich à la charcuterie et au fromage",
+   "note": "Photo d’illustration",
+   "author": "jeffreyw",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Ham_and_cheese_sandwich_with_pickle.jpg"
+  }
+ ],
+ "l-poulet-riz": [
+  {
+   "file": "pouletriz-1",
+   "title": "File:Liat Portal for Foodie Disorder - Grilled chicken with rice, potatoes and vegetables.jpg",
+   "alt": "Poulet, riz et légumes verts",
+   "note": "Photo d’illustration",
+   "author": "HaJunkiyada",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Grilled_chicken_with_rice,_potatoes_and_vegetables.jpg"
+  }
+ ],
+ "l-pates-dinde-creme": [
+  {
+   "file": "patescreme-6",
+   "title": "File:Roasted Chicken Penne Asiago (3374729447).jpg",
+   "alt": "Pâtes à la crème",
+   "note": "Photo d’illustration",
+   "author": "Geoff Peters from Vancouver, BC, Canada",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Roasted_Chicken_Penne_Asiago_(3374729447).jpg"
+  }
+ ],
+ "l-pates-thon-fromage": [
+  {
+   "file": "patesthon-7",
+   "title": "File:Cheese sauce with tuna pasta for lunch.jpg",
+   "alt": "Assiette de pâtes",
+   "note": "Photo d’illustration : le thon n’est pas visible",
+   "author": "Apeach316",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Cheese_sauce_with_tuna_pasta_for_lunch.jpg"
+  }
+ ],
+ "l-riz-saute-oeufs": [
+  {
+   "file": "rizsaute-7",
+   "title": "File:Fried rice with egg.jpg",
+   "alt": "Riz sauté surmonté d’un œuf",
+   "note": "Photo d’illustration",
+   "author": "ProjectManhattan",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Fried_rice_with_egg.jpg"
+  }
+ ],
+ "l-wrap-poulet": [
+  {
+   "file": "wrappoulet-1",
+   "title": "File:Handmade Chicken Shawarma Wrap - Lavash.jpg",
+   "alt": "Wraps garnis sur une assiette",
+   "note": "Photo d’illustration",
+   "author": "Andy Li",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Handmade_Chicken_Shawarma_Wrap_-_Lavash.jpg"
+  }
+ ],
+ "l-riz-dinde": [
+  {
+   "file": "pouletriz-0",
+   "title": "File:Liat Portal for Foodie Disorder - Grilled chicken with rice and vegetables.jpg",
+   "alt": "Volaille, riz et légumes verts",
+   "note": "Photo d’illustration",
+   "author": "HaJunkiyada",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Grilled_chicken_with_rice_and_vegetables.jpg"
+  }
+ ],
+ "l-poulet-frites": [
+  {
+   "file": "pouletfrites-4",
+   "title": "File:Chicken and chips (2511190934).jpg",
+   "alt": "Poulet et frites",
+   "note": "Photo d’illustration",
+   "author": "Father.Jack from Coventry, UK",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chicken_and_chips_(2511190934).jpg"
+  }
+ ],
+ "l-pates-poulet-creme": [
+  {
+   "file": "patescreme-1",
+   "title": "File:Pasta with a Chicken Lemon Cream Sauce (764644143).jpg",
+   "alt": "Penne à la crème",
+   "note": "Photo d’illustration : le poulet n’est pas visible",
+   "author": "Sharon Mollerus from Duluth, USA",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pasta_with_a_Chicken_Lemon_Cream_Sauce_(764644143).jpg"
+  }
+ ],
+ "l-burger": [
+  {
+   "file": "burger-0",
+   "title": "File:Homemade hamburger with french fries in Argentina.jpg",
+   "alt": "Burger et frites",
+   "note": "Photo d’illustration",
+   "author": "Horacio Cambeiro",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Homemade_hamburger_with_french_fries_in_Argentina.jpg",
+   "crop": [
+    0,
+    0.21,
+    1,
+    0.79
+   ]
+  }
+ ],
+ "l-riz-boeuf": [
+  {
+   "file": "meatrice-2",
+   "title": "File:Mince Beef Fried Rice - Nam Loong Seafood Restaurant AUD8 (4730288622).jpg",
+   "alt": "Riz sauté à la viande hachée",
+   "note": "Photo d’illustration",
+   "author": "Alpha from Melbourne, Australia",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Mince_Beef_Fried_Rice_-_Nam_Loong_Seafood_Restaurant_AUD8_(4730288622).jpg"
+  }
+ ],
+ "l-croque-complet": [
+  {
+   "file": "croque-2",
+   "title": "File:Asparagi alla Bismarck and croque-monsieur (4717894679).jpg",
+   "alt": "Croque-monsieur et œuf au plat",
+   "note": "Photo d’illustration : accompagnement différent",
+   "author": "Kimberly Vardeman from Lubbock, TX, USA",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Asparagi_alla_Bismarck_and_croque-monsieur_(4717894679).jpg"
+  }
+ ],
+ "l-poulet-sauce-fromage-riz": [
+  {
+   "file": "pouletriz-1",
+   "title": "File:Liat Portal for Foodie Disorder - Grilled chicken with rice, potatoes and vegetables.jpg",
+   "alt": "Poulet, riz et légumes verts",
+   "note": "Photo d’illustration : poulet et riz, sans la sauce",
+   "author": "HaJunkiyada",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Grilled_chicken_with_rice,_potatoes_and_vegetables.jpg"
+  }
+ ],
+ "l-dinde-frites": [
+  {
+   "file": "pouletfrites-3",
+   "title": "File:Chips and chicken with tomato sauce.jpg",
+   "alt": "Volaille et frites",
+   "note": "Photo d’illustration",
+   "author": "daSupremo",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chips_and_chicken_with_tomato_sauce.jpg"
+  }
+ ],
+ "d-steak-frites": [
+  {
+   "file": "steakfrites-4",
+   "title": "File:Steak frites - yummy.jpg",
+   "alt": "Steak tranché et frites",
+   "note": "Photo d’illustration",
+   "author": "LuvsMG481",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Steak_frites_-_yummy.jpg"
+  }
+ ],
+ "d-potatoes-hache": [
+  {
+   "file": "potatoes-5",
+   "title": "File:Potato wedges, Bengaluru (2026).jpg",
+   "alt": "Quartiers de pommes de terre dorés",
+   "note": "Photo d’illustration : sans la viande",
+   "author": "Gpkp",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Potato_wedges,_Bengaluru_(2026).jpg"
+  }
+ ],
+ "d-pates-creme-lardons": [
+  {
+   "file": "lardons-0",
+   "title": "File:Espaguetis carbonara.jpg",
+   "alt": "Spaghettis aux lardons",
+   "note": "Photo d’illustration",
+   "author": "Javier Somoza",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Espaguetis_carbonara.jpg"
+  }
+ ],
+ "d-poulet-sauce-fromage": [
+  {
+   "file": "patescreme-4",
+   "title": "File:Sedani with chicken cubes.jpg",
+   "alt": "Penne en sauce crémeuse",
+   "note": "Photo d’illustration",
+   "author": "E4024",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Sedani_with_chicken_cubes.jpg"
+  }
+ ],
+ "d-gratin-pdt": [
+  {
+   "file": "gratin-0",
+   "title": "File:Potato gratin on stove.jpg",
+   "alt": "Gratin de pommes de terre",
+   "note": "Photo d’illustration : le poulet n’est pas visible",
+   "author": "Dreamyshade",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Potato_gratin_on_stove.jpg"
+  }
+ ],
+ "d-poulet-quartiers": [
+  {
+   "file": "pouletroti-4",
+   "title": "File:02023 0151 Roasted Chicken and Potatoes.jpg",
+   "alt": "Poulet rôti et pommes de terre",
+   "note": "Photo d’illustration : accompagnement différent",
+   "author": "Silar",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:02023_0151_Roasted_Chicken_and_Potatoes.jpg"
+  }
+ ],
+ "d-omelette-potatoes": [
+  {
+   "file": "omfromage-3",
+   "title": "File:Omelette of cheese, bacon, and mushroom - Dunedin, New Zealand.jpg",
+   "alt": "Omelette",
+   "note": "Photo d’illustration : omelette, sans les potatoes",
+   "author": "Daderot",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Omelette_of_cheese,_bacon,_and_mushroom_-_Dunedin,_New_Zealand.jpg"
+  }
+ ],
+ "d-pates-boeuf-creme": [
+  {
+   "file": "meatpasta-3",
+   "title": "File:Argentine tallarines with ground beef tomato sauce served on a decorative plate.jpg",
+   "alt": "Pâtes à la viande hachée",
+   "note": "Photo d’illustration",
+   "author": "Horacio Cambeiro",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Argentine_tallarines_with_ground_beef_tomato_sauce_served_on_a_decorative_plate.jpg"
+  }
+ ],
+ "d-wrap-boeuf": [
+  {
+   "file": "wrapoeuf-0",
+   "title": "File:Chorizo breakfast burrito - 17 GRAMS 2024-02-05.jpg",
+   "alt": "Wraps coupés sur une assiette",
+   "note": "Photo d’illustration : wraps, garniture différente",
+   "author": "Andy Li",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:Chorizo_breakfast_burrito_-_17_GRAMS_2024-02-05.jpg",
+   "crop": [
+    0,
+    0.27,
+    1,
+    0.65
+   ]
+  }
+ ],
+ "s-tartine-gouda-lait": [
+  {
+   "file": "sandwich-3",
+   "title": "File:Rye bread topped with ham and cheese as an evening meal.jpg",
+   "alt": "Tartines au fromage",
+   "note": "Photo d’illustration",
+   "author": "JIP",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Rye_bread_topped_with_ham_and_cheese_as_an_evening_meal.jpg"
+  }
+ ],
+ "s-oeufs-durs": [
+  {
+   "file": "oeufsdurs-3",
+   "title": "File:-2019-12-06 Boiled egg with toasted soliders, Trimingham.JPG",
+   "alt": "Œuf et tartines",
+   "note": "Photo d’illustration : ici un œuf à la coque",
+   "author": "Kolforn (Kolforn)",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:-2019-12-06_Boiled_egg_with_toasted_soliders,_Trimingham.JPG"
+  }
+ ],
+ "s-tartine-dinde": [
+  {
+   "file": "sandwich-2",
+   "title": "File:Ham and cheese sandwich with pickle.jpg",
+   "alt": "Sandwich à la charcuterie",
+   "note": "Photo d’illustration",
+   "author": "jeffreyw",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Ham_and_cheese_sandwich_with_pickle.jpg"
+  }
+ ],
+ "s-pates-froides": [
+  {
+   "file": "patescreme-1",
+   "title": "File:Pasta with a Chicken Lemon Cream Sauce (764644143).jpg",
+   "alt": "Penne à la crème",
+   "note": "Photo d’illustration : penne, servies ici avec du fromage râpé",
+   "author": "Sharon Mollerus from Duluth, USA",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pasta_with_a_Chicken_Lemon_Cream_Sauce_(764644143).jpg"
+  }
+ ],
+ "hero-A": [
+  {
+   "file": "pullup-0",
+   "title": "File:Pull-ups exercise from back.jpg",
+   "alt": "Traction à la barre vue de dos",
+   "note": "",
+   "author": "PTPioneer",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pull-ups_exercise_from_back.jpg"
+  }
+ ],
+ "hero-B": [
+  {
+   "file": "legpress-1",
+   "title": "File:Leg Press 2.jpg",
+   "alt": "Presse à cuisses",
+   "note": "",
+   "author": "SAgbley",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Leg_Press_2.jpg"
+  }
+ ],
+ "hero-C": [
+  {
+   "file": "pushup-7",
+   "title": "File:Push-up.jpg",
+   "alt": "Pompe au sol",
+   "note": "",
+   "author": "Uzltt123",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Push-up.jpg"
+  }
+ ],
+ "hero-D": [
+  {
+   "file": "legcurl-0",
+   "title": "File:LyingLegCurlMachineExercise.JPG",
+   "alt": "Leg curl allongé",
+   "note": "",
+   "author": "No machine-readable author provided. GeorgeStepanek assumed (based on copyright claims).",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "source": "https://commons.wikimedia.org/wiki/File:LyingLegCurlMachineExercise.JPG"
+  }
+ ],
+ "hero-E": [
+  {
+   "file": "lunge-3",
+   "title": "File:Airman performing lunge.jpg",
+   "alt": "Fente au poids du corps",
+   "note": "",
+   "author": "U.S. Air Force photo by Senior Airman Myles Stepp",
+   "license": "Public domain",
+   "licenseUrl": "",
+   "source": "https://commons.wikimedia.org/wiki/File:Airman_performing_lunge.jpg"
+  }
+ ],
+ "hero-rest": [
+  {
+   "file": "lunge-0",
+   "title": "File:Low Lunge.jpg",
+   "alt": "Étirement",
+   "note": "",
+   "author": "BameSanah88",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Low_Lunge.jpg"
+  }
+ ],
+ "traction-pronation": [
+  {
+   "file": "pullup-0",
+   "title": "File:Pull-ups exercise from back.jpg",
+   "alt": "Traction pronation vue de dos, menton au-dessus de la barre",
+   "note": "Position haute, mains en pronation",
+   "author": "PTPioneer",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pull-ups_exercise_from_back.jpg"
+  },
+  {
+   "file": "pullups-0",
+   "title": "File:Pull ups 1.svg",
+   "alt": "Traction en pronation : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pull_ups_1.svg"
+  },
+  {
+   "file": "pullups-1",
+   "title": "File:Pull ups 2.svg",
+   "alt": "Traction en pronation : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pull_ups_2.svg"
+  }
+ ],
+ "pompes": [
+  {
+   "file": "pushup-7",
+   "title": "File:Push-up.jpg",
+   "alt": "Pompe en position basse",
+   "note": "Position basse",
+   "author": "Uzltt123",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Push-up.jpg"
+  },
+  {
+   "file": "pushups-0",
+   "title": "File:Push ups 1.svg",
+   "alt": "Pompe : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Push_ups_1.svg"
+  },
+  {
+   "file": "pushups-1",
+   "title": "File:Push ups 2.svg",
+   "alt": "Pompe : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Push_ups_2.svg"
+  }
+ ],
+ "pompes-inclinees": [
+  {
+   "file": "pushup-6",
+   "title": "File:Push up in the park.jpg",
+   "alt": "Pompes mains surélevées sur un banc",
+   "note": "Mains surélevées (banc au lieu d’une chaise)",
+   "author": "Pam loves pie",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Push_up_in_the_park.jpg"
+  }
+ ],
+ "presse-cuisses": [
+  {
+   "file": "legpress-1",
+   "title": "File:Leg Press 2.jpg",
+   "alt": "Presse à cuisses vue de côté",
+   "note": "",
+   "author": "SAgbley",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Leg_Press_2.jpg"
+  },
+  {
+   "file": "legpress-0",
+   "title": "File:Leg-press-1-1024x670.png",
+   "alt": "Presse à cuisses : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Leg-press-1-1024x670.png"
+  },
+  {
+   "file": "legpress-1",
+   "title": "File:Leg-press-2-1024x670.png",
+   "alt": "Presse à cuisses : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Leg-press-2-1024x670.png"
+  }
+ ],
+ "leg-curl": [
+  {
+   "file": "legcurl-0",
+   "title": "File:LyingLegCurlMachineExercise.JPG",
+   "alt": "Leg curl allongé : deux positions",
+   "note": "",
+   "author": "No machine-readable author provided. GeorgeStepanek assumed (based on copyright claims).",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "source": "https://commons.wikimedia.org/wiki/File:LyingLegCurlMachineExercise.JPG"
+  },
+  {
+   "file": "legcurl-0",
+   "title": "File:Lying leg curl machine 1.svg",
+   "alt": "Leg curl allongé : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lying_leg_curl_machine_1.svg"
+  },
+  {
+   "file": "legcurl-1",
+   "title": "File:Lying leg curl machine 2.svg",
+   "alt": "Leg curl allongé : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lying_leg_curl_machine_2.svg"
+  }
+ ],
+ "fentes-statiques": [
+  {
+   "file": "lunge-3",
+   "title": "File:Airman performing lunge.jpg",
+   "alt": "Fente au poids du corps",
+   "note": "Position basse",
+   "author": "U.S. Air Force photo by Senior Airman Myles Stepp",
+   "license": "Public domain",
+   "licenseUrl": "",
+   "source": "https://commons.wikimedia.org/wiki/File:Airman_performing_lunge.jpg"
+  }
+ ],
+ "traction-supination": [
+  {
+   "file": "chinups-0",
+   "title": "File:Chin ups 1.svg",
+   "alt": "Traction en supination : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chin_ups_1.svg"
+  },
+  {
+   "file": "chinups-1",
+   "title": "File:Chin ups 2.svg",
+   "alt": "Traction en supination : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chin_ups_2.svg"
+  }
+ ],
+ "pompes-pieds": [
+  {
+   "file": "feet-0",
+   "title": "File:Push up feet elevated 2 1.svg",
+   "alt": "Pompe pieds surélevés : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Push_up_feet_elevated_2_1.svg"
+  },
+  {
+   "file": "feet-1",
+   "title": "File:Push up feet elevated 2 2.svg",
+   "alt": "Pompe pieds surélevés : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Push_up_feet_elevated_2_2.svg"
+  }
+ ],
+ "pompes-serrees": [
+  {
+   "file": "closepush-0",
+   "title": "File:Close triceps pushup 1.svg",
+   "alt": "Pompe mains rapprochées : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Close_triceps_pushup_1.svg"
+  },
+  {
+   "file": "closepush-1",
+   "title": "File:Close triceps pushup 2.svg",
+   "alt": "Pompe mains rapprochées : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Close_triceps_pushup_2.svg"
+  }
+ ],
+ "dips": [
+  {
+   "file": "dips-0",
+   "title": "File:Chest dips 1.svg",
+   "alt": "Dips aux barres parallèles : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chest_dips_1.svg"
+  },
+  {
+   "file": "dips-1",
+   "title": "File:Chest dips 2.svg",
+   "alt": "Dips aux barres parallèles : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chest_dips_2.svg"
+  }
+ ],
+ "tirage-vertical": [
+  {
+   "file": "latwide-1",
+   "title": "File:Wide grip lat pull down 2.svg",
+   "alt": "Tirage vertical prise large : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Wide_grip_lat_pull_down_2.svg"
+  },
+  {
+   "file": "latwide-0",
+   "title": "File:Wide grip lat pull down 1.svg",
+   "alt": "Tirage vertical prise large : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Wide_grip_lat_pull_down_1.svg"
+  }
+ ],
+ "tirage-neutre": [
+  {
+   "file": "vbar-1",
+   "title": "File:V bar pull down 2.svg",
+   "alt": "Tirage prise neutre : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:V_bar_pull_down_2.svg"
+  },
+  {
+   "file": "vbar-0",
+   "title": "File:V bar pull down 1.svg",
+   "alt": "Tirage prise neutre : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:V_bar_pull_down_1.svg"
+  }
+ ],
+ "rowing-poulie": [
+  {
+   "file": "cablerow-1",
+   "title": "File:Seated cable rows 2.svg",
+   "alt": "Rowing assis à la poulie : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Seated_cable_rows_2.svg"
+  },
+  {
+   "file": "cablerow-0",
+   "title": "File:Seated cable rows 1.svg",
+   "alt": "Rowing assis à la poulie : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Seated_cable_rows_1.svg"
+  }
+ ],
+ "developpe-incline": [
+  {
+   "file": "incline-0",
+   "title": "File:Incline dumbbell press 1.svg",
+   "alt": "Développé incliné haltères : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Incline_dumbbell_press_1.svg"
+  },
+  {
+   "file": "incline-1",
+   "title": "File:Incline dumbbell press 2.svg",
+   "alt": "Développé incliné haltères : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Incline_dumbbell_press_2.svg"
+  }
+ ],
+ "presse-pectoraux": [
+  {
+   "file": "bench-0",
+   "title": "File:Machine bench press 1.svg",
+   "alt": "Presse pectoraux : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Machine_bench_press_1.svg"
+  },
+  {
+   "file": "bench-1",
+   "title": "File:Machine bench press 2.svg",
+   "alt": "Presse pectoraux : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Machine_bench_press_2.svg"
+  }
+ ],
+ "elevations-halteres": [
+  {
+   "file": "lateral-1",
+   "title": "File:Dumbbell-lateral-raises-2.png",
+   "alt": "Élévations latérales haltères : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Dumbbell-lateral-raises-2.png"
+  },
+  {
+   "file": "lateral-0",
+   "title": "File:Dumbbell-lateral-raises-1.png",
+   "alt": "Élévations latérales haltères : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Dumbbell-lateral-raises-1.png"
+  }
+ ],
+ "gainage-lateral": [
+  {
+   "file": "plank-0",
+   "title": "File:Side plank 1.svg",
+   "alt": "Gainage latéral : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Side_plank_1.svg"
+  },
+  {
+   "file": "plank-1",
+   "title": "File:Side plank 2.svg",
+   "alt": "Gainage latéral : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Side_plank_2.svg"
+  }
+ ],
+ "leg-extension": [
+  {
+   "file": "legext-0",
+   "title": "File:Leg extensions 1.svg",
+   "alt": "Leg extension : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Leg_extensions_1.svg"
+  },
+  {
+   "file": "legext-1",
+   "title": "File:Leg extensions 2.svg",
+   "alt": "Leg extension : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Leg_extensions_2.svg"
+  }
+ ],
+ "mollets-machine": [
+  {
+   "file": "calfm-0",
+   "title": "File:Standing calf raises using machine 1.svg",
+   "alt": "Mollets à la machine : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Standing_calf_raises_using_machine_1.svg"
+  },
+  {
+   "file": "calfm-1",
+   "title": "File:Standing calf raises using machine 2.svg",
+   "alt": "Mollets à la machine : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Standing_calf_raises_using_machine_2.svg"
+  }
+ ],
+ "pont-fessier": [
+  {
+   "file": "bridge-1",
+   "title": "File:Bridge-2.png",
+   "alt": "Pont fessier : départ (dessin)",
+   "note": "Départ · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Bridge-2.png"
+  },
+  {
+   "file": "bridge-0",
+   "title": "File:Bridge-1.png",
+   "alt": "Pont fessier : arrivée (dessin)",
+   "note": "Arrivée · dessin",
+   "author": "Everkinetic",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Bridge-1.png"
+  }
+ ],
+ "d-bol-dinde": [
+  {
+   "file": "pouletriz-0",
+   "title": "File:Liat Portal for Foodie Disorder - Grilled chicken with rice and vegetables.jpg",
+   "alt": "Volaille, riz et légumes verts",
+   "note": "Photo d’illustration : volaille et riz",
+   "author": "HaJunkiyada",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Grilled_chicken_with_rice_and_vegetables.jpg"
+  }
+ ],
+ "d-riz-poulet-fromage": [
+  {
+   "file": "pouletriz-1",
+   "title": "File:Liat Portal for Foodie Disorder - Grilled chicken with rice, potatoes and vegetables.jpg",
+   "alt": "Poulet, riz et légumes verts",
+   "note": "Photo d’illustration : poulet et riz, sans la sauce",
+   "author": "HaJunkiyada",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Grilled_chicken_with_rice,_potatoes_and_vegetables.jpg"
+  }
+ ]
+}

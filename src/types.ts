@@ -1,0 +1,110 @@
+import type { ISODate } from './core/date';
+
+export type Slot = 'breakfast' | 'lunch' | 'dinner';
+export type RecipeSlot = Slot | 'snack';
+export const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
+export const SLOT_LABEL: Record<RecipeSlot, string> = { breakfast: 'Déjeuner', lunch: 'Dîner', dinner: 'Souper', snack: 'Collation' };
+
+export interface Food {
+  id: string; name: string; unit: 'g' | 'ml' | 'piece'; aisle: string; family: string | null;
+  kcal: number; p: number; c: number; f: number; fib: number | null;
+  source: 'ciqual' | 'a-verifier' | 'etiquette';
+  ciqual?: string; ciqualName?: string; gramsPerUnit?: number;
+}
+export type Role = 'protein' | 'carb' | 'fat' | 'veg' | 'fixed' | 'sauce';
+export interface Item { food: string; qty: number; role: Role }
+export type SauceId = 'none' | 'mayo' | 'fromage' | 'creme';
+export interface Recipe {
+  id: string; name: string; slot: RecipeSlot; protein: string; prep: number; cook: number;
+  items: Item[]; sauce: SauceId; steps: string[]; economic: string; quick: string; airfryer?: string;
+}
+export interface Totals { kcal: number; p: number; c: number; f: number; fib: number; fibPartial: boolean }
+export interface SnapshotItem extends Totals { name: string; qty: number; unit: Food['unit'] }
+export type MealStatus = 'planned' | 'eaten' | 'skipped';
+export interface Meal {
+  uid: string; recipeId: string | null; name: string; items: Item[]; sauce: SauceId;
+  locked: boolean; status: MealStatus;
+  /** Figé au moment de la consommation : ne change plus jamais. */
+  snapshot?: { items: SnapshotItem[]; totals: Totals };
+  /** Aliment hors programme saisi à la main. */
+  manual?: { quantity: string; kcal: number; p: number; c: number | null; f: number | null; estimated: boolean };
+}
+export interface DayLog {
+  weight?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hips?: number;
+  sleep?: number; energy?: number; hunger?: number; stress?: number; soreness?: number; steps?: number; note?: string;
+}
+export interface Day {
+  date: ISODate;
+  meals: Partial<Record<Slot, Meal>>;
+  extras: Meal[];
+  water: number;
+  log: DayLog;
+  location?: Location;
+  /** Variantes choisies avec « Changer », par position dans la séance. */
+  swaps?: Record<string, string>;
+  trainingSkipped?: boolean;
+}
+export type Location = 'home' | 'gym';
+export type SessionCode = 'A' | 'B' | 'C' | 'D' | 'E1' | 'E2' | 'E3';
+export type ExceptionType = 'exam' | 'vacation' | 'work' | 'busy' | 'rest' | 'unavailable' | 'recovery' | 'session';
+export interface CalendarException {
+  id: string; date: ISODate; type: ExceptionType; session?: SessionCode | null; optional?: boolean; note?: string;
+}
+export interface Move { id: string; from: ISODate; to: ISODate; code: SessionCode }
+export type Goal = 'seche' | 'maintien' | 'masse' | 'force' | 'endurance' | 'mobilite';
+export interface Cycle { id: string; name: string; start: ISODate; days: number; goal: Goal }
+export type Store = 'colruyt' | 'lidl' | 'aldi';
+export interface Price {
+  id: string; food: string; store: Store; product: string; brand?: string;
+  /** Contenu d'un conditionnement, dans l'unité de l'aliment (g, ml ou pièces). */
+  packQty: number; price: number; url?: string; checkedAt: ISODate | null;
+  promo?: string; validFrom?: ISODate; validTo?: ISODate; origin: 'verifie' | 'manuel';
+}
+export interface Settings {
+  theme: 'dark' | 'light';
+  targets: { breakfast: [number, number]; lunch: [number, number]; dinner: [number, number] };
+  daily: { kcal: number; proteinMin: number; proteinMax: number; carbs: number; fat: number; waterMl: number };
+  excludedTerms: string[]; excludedFoods: string[];
+  useWhey: boolean;
+  potatoMax: number;
+  favorites: string[];
+  foodOverrides: Record<string, Partial<Food>>;
+  equipment: string[];
+  defaultLocation: Location;
+  exceptions: CalendarException[];
+  moves: Move[];
+  /** « libre » : aucune séance imposée par le jour ; « semaine » : modèle hebdomadaire modifiable. */
+  planning: 'libre' | 'semaine';
+  week: (SessionCode | null)[];
+  /** Choix fait à la main pour un jour (séance ajoutée, remplacée, ou null = annulée). Prime sur tout. */
+  overrides: Record<ISODate, SessionCode | null>;
+  /** Charges personnelles affichées à la place des libellés génériques. */
+  loads: Record<string, string>;
+  medicalNote: string;
+  cycles: Cycle[];
+  stepRanges: { from: ISODate; to: ISODate; steps: number | null }[];
+  stepsAfter: number | null;
+  weighFrequency: 'monthly' | 'biweekly' | 'custom' | 'off';
+  weighEveryDays: number;
+  firstReview: ISODate | null;
+  customPrices: Price[];
+  pantry: Record<string, number>;
+  checked: Record<string, number>;
+  shoppingExtras: { food: string; qty: number }[];
+  budgetWeek: number | null; budgetMonth: number | null;
+  analysis: string;
+  reviewedMonths: string[];
+  medicalAck: boolean;
+  lastExport: ISODate | null;
+}
+export interface SetLog { reps: number | null; load: number | null; done: boolean }
+export interface ExerciseLog { exerciseId: string; slot: number; sets: SetLog[] }
+export interface Workout {
+  id: string; date: ISODate; code: SessionCode; location: Location;
+  exercises: ExerciseLog[];
+  startedAt: number; endedAt?: number; pausedMs: number; pausedAt: number | null;
+  index: number; restUntil: number | null;
+  rpe?: number; comment?: string; durationSec?: number;
+}
+export interface Photo { id: string; date: ISODate; view: string; type: string; bytes: ArrayBuffer }
+export interface AppData { settings: Settings; days: Record<ISODate, Day>; workouts: Workout[]; active: Workout | null }

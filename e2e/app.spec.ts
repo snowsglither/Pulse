@@ -1,0 +1,293 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { PROFIL_FICTIF } from '../tests/profil-fictif';
+
+/** Toutes les données sont fictives. */
+const NOON = new Date('2027-01-04T12:00:00+01:00');
+async function open(page: Page, hash = '', at = NOON) {
+  await page.clock.setFixedTime(at);
+  await page.goto(`./${hash}`);
+  await page.locator('main h1').waitFor();
+}
+const stored = (page: Page, store: string) => page.evaluate((s) => new Promise<any[]>((resolve) => {
+  const req = indexedDB.open('pulse');
+  req.onsuccess = () => { const all = req.result.transaction(s).objectStore(s).getAll(); all.onsuccess = () => resolve(all.result); };
+}), store);
+async function importProfile(page: Page) {
+  await page.goto('./#/parametres');
+  await page.locator('input[type=file]').setInputFiles({ name: 'profil.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(PROFIL_FICTIF)) });
+  await expect(page.getByText('Profil importé.')).toBeVisible();
+}
+const names = (page: Page) => page.locator('.meal-name span').allTextContents();
+
+test.beforeEach(async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('dialog', (d) => d.accept());
+  (page as any).problems = problems;
+});
+test.afterEach(async ({ page }) => { expect((page as any).problems).toEqual([]); });
+
+test('cocher un repas recalcule tout, actualiser conserve les menus', async ({ page }) => {
+  await open(page);
+  const before = await names(page);
+  expect(before).toHaveLength(3);
+  const protein = page.getByRole('progressbar', { name: 'Protéines' });
+  await expect(protein).toHaveAttribute('aria-valuenow', '0');
+  await page.getByRole('button', { name: /^J’ai mangé/ }).first().click();
+  await expect(protein).not.toHaveAttribute('aria-valuenow', '0');
+  await page.reload();
+  await page.locator('.meal-name').first().waitFor();
+  expect(await names(page)).toEqual(before);
+  await expect(page.getByRole('button', { name: /^Décocher/ })).toHaveCount(1);
+  await page.getByRole('button', { name: /^Décocher/ }).click();
+  await expect(protein).toHaveAttribute('aria-valuenow', '0');
+});
+
+test('fiche repas : quantité, verrou, favori, courses, changement de repas', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Ouvrir Dîner/ }).click();
+  const sheet = page.getByRole('dialog');
+  const kcal = sheet.locator('.macro-chips span').first();
+  const before = await kcal.textContent();
+  const qty = sheet.locator('.qty input').first();
+  await qty.fill('400');
+  await qty.blur();
+  await expect(kcal).not.toHaveText(before!);
+  await sheet.getByRole('button', { name: 'Ajouter aux favoris' }).click();
+  await expect(sheet.getByRole('button', { name: 'Favori' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Ajouter à mes courses' }).click();
+  await sheet.getByRole('button', { name: 'Verrouiller' }).click();
+  await expect(sheet.getByRole('button', { name: 'Déverrouiller' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Déverrouiller' }).click();
+  await sheet.getByRole('button', { name: 'Changer le repas' }).click();
+  const choice = page.getByRole('dialog').locator('.pick button:not([disabled])').first();
+  const wanted = await choice.locator('b').textContent();
+  await choice.click();
+  await expect(page.getByRole('dialog').locator('h2')).toHaveText(wanted!);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.meal-name span').nth(1)).toHaveText(wanted!);
+});
+
+test('aliment hors programme, eau et pas', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Nom').fill('Barre fictive');
+  await sheet.getByLabel('Calories (kcal)').fill('200');
+  await sheet.getByLabel('Protéines (g)').fill('12,5');
+  await sheet.getByRole('button', { name: 'Ajouter l’aliment' }).click();
+  await expect(page.getByText('Barre fictive')).toBeVisible();
+  await page.getByRole('button', { name: '+ 500 ml' }).click();
+  await expect(page.getByText('0,5 / 2 L')).toBeVisible();
+  await page.getByLabel('Pas du jour').fill('1234');
+  await page.getByLabel('Pas du jour').blur();
+  await expect.poll(async () => (await stored(page, 'days')).find((d) => d.date === '2027-01-04')?.log.steps).toBe(1234);
+});
+
+test('séance : validation série par série, pause, reprise après fermeture, bilan', async ({ page, context }) => {
+  await open(page, '#/entrainement');
+  await page.getByRole('button', { name: 'Démarrer la séance' }).click();
+  await page.getByLabel('Répétitions série 1').fill('7');
+  await page.getByRole('button', { name: 'Valider la série 1' }).click();
+  await expect(page.getByRole('timer')).toBeVisible();
+  await page.getByRole('button', { name: 'Exercice suivant' }).click();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByText('Séance en pause')).toBeVisible();
+  await expect.poll(async () => (await stored(page, 'kv')).some((v) => v?.pausedAt)).toBe(true);
+  await page.close();
+
+  const again = await context.newPage();
+  again.on('dialog', (d) => d.accept());
+  await again.clock.setFixedTime(new Date('2027-01-04T12:10:00+01:00'));
+  await again.goto('./#/seance');
+  await expect(again.getByText('Séance en pause')).toBeVisible();
+  await again.getByRole('button', { name: 'Reprendre' }).click();
+  await expect(again.getByText('exercice 2 /')).toBeVisible();
+  await again.getByRole('button', { name: 'Arrêter la séance' }).click();
+  await again.getByLabel('Difficulté ressentie').fill('6');
+  await again.getByRole('button', { name: 'Enregistrer la séance' }).click();
+  await expect(again.getByRole('heading', { name: 'Séance enregistrée' })).toBeVisible();
+  const workouts = await stored(again, 'workouts');
+  expect(workouts).toHaveLength(1);
+  expect(workouts[0].exercises[0].sets[0]).toMatchObject({ reps: 7, done: true });
+  await again.close();
+});
+
+test('Maison / Salle, changer d’exercice et déplacer une séance', async ({ page }) => {
+  await open(page, '#/entrainement');
+  await expect(page.getByText('Tractions pronation')).toBeVisible();
+  await page.getByRole('group', { name: 'Lieu' }).getByRole('button', { name: 'Salle' }).click();
+  await expect(page.getByText('Tirage vertical à la poulie')).toBeVisible();
+  await page.locator('.exercise-head').first().click();
+  await page.getByLabel('Changer (même mouvement)').selectOption('tirage-neutre');
+  await expect(page.locator('.exercise-head b').first()).toHaveText('Tirage prise neutre');
+  await page.getByRole('button', { name: 'Programmer cette séance' }).click();
+  await page.getByLabel('Déplacer au').fill('2027-01-08');
+  await page.getByRole('button', { name: 'Déplacer' }).click();
+  await expect.poll(async () => (await stored(page, 'kv')).some((v) => v?.moves?.length === 1)).toBe(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Séance déplacée' })).toBeVisible();
+  await page.goto('./#/calendrier');
+  await expect(page.getByRole('button', { name: /8 janvier 2027 : Séance A/ })).toBeVisible();
+});
+
+test('profil importé : examens sans séance imposée, lancement manuel possible, pas et bilan', async ({ page }) => {
+  await open(page, '', new Date('2027-01-05T09:00:00+01:00'));
+  await importProfile(page);
+  await page.goto('./#/aujourdhui');
+  await expect(page.getByRole('heading', { name: 'Examen' })).toBeVisible();
+  await expect(page.getByText('Aucun objectif de pas ce jour-là')).toBeVisible();
+  await page.getByRole('button', { name: 'Lancer une séance' }).click();
+  await expect(page.getByText('Consigne fictive.')).toBeVisible();
+  await page.getByRole('group', { name: 'Choisir une séance' }).getByRole('button', { name: 'E1' }).click();
+  await page.getByRole('button', { name: 'Démarrer la séance' }).click();
+  await expect(page.getByRole('button', { name: 'Valider la série 1' })).toBeVisible();
+  await page.clock.setFixedTime(new Date('2027-01-20T09:00:00+01:00'));
+  await page.goto('./#/aujourdhui');
+  await page.reload();
+  await page.locator('.meal-name').first().waitFor();
+  await expect(page.getByText('Bilan proposé.')).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2027-01-25T09:00:00+01:00'));
+  await page.reload();
+  await expect(page.getByText('Bilan proposé.')).toBeVisible();
+});
+
+test('calendrier : ajouter, remplacer et annuler une séance n’importe quel jour', async ({ page }) => {
+  await open(page, '#/calendrier');
+  const select = page.getByLabel('Séance ce jour-là (ajouter, remplacer, annuler)');
+  await expect(select).toHaveValue('none');
+  await select.selectOption('C');
+  await expect(page.getByRole('button', { name: /4 janvier 2027 : Séance C/ })).toBeVisible();
+  await select.selectOption('B');
+  await expect(page.getByRole('button', { name: /4 janvier 2027 : Séance B/ })).toBeVisible();
+  await select.selectOption('none');
+  await expect(page.getByRole('button', { name: /4 janvier 2027 : Séance annulée/ })).toBeVisible();
+});
+
+test('février puis l’année suivante : l’historique reste', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^J’ai mangé/ }).first().click();
+  for (const at of ['2027-02-01T08:00:00+01:00', '2028-02-29T08:00:00+01:00']) {
+    await page.clock.setFixedTime(new Date(at));
+    await page.reload();
+    await expect(page.locator('.meal-name')).toHaveCount(3);
+  }
+  const days = await stored(page, 'days');
+  expect(days.find((d) => d.date === '2027-01-04').meals.breakfast.status).toBe('eaten');
+});
+
+test('export, suppression puis import restaurent tout', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^J’ai mangé/ }).first().click();
+  const before = await names(page);
+  await page.goto('./#/parametres');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter (JSON)' }).click()]);
+  const json = readFileSync(await download.path(), 'utf8');
+  await page.getByRole('button', { name: 'Tout supprimer' }).click();
+  await expect(page.getByText('Données supprimées.')).toBeVisible();
+  await page.locator('input[type=file]').setInputFiles({ name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+  await expect(page.getByText('Import terminé.')).toBeVisible();
+  await page.goto('./#/aujourdhui');
+  await expect(page.getByRole('button', { name: /^Décocher/ })).toHaveCount(1);
+  expect(await names(page)).toEqual(before);
+});
+
+test('anciennes données : migration automatique et import de l’ancien format', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('seeded')) {
+      localStorage.setItem('seeded', '1');
+      localStorage.setItem('demo-jan27-v1', JSON.stringify({ log: { 2: { kg: '70', steps: '3200', notes: 'exemple fictif' } }, food: {}, prices: { c: 9 }, cart: {} }));
+    }
+  });
+  await open(page);
+  await expect.poll(async () => (await stored(page, 'days')).find((d) => d.date === '2027-01-02')?.log.weight).toBe(70);
+  await page.goto('./#/parametres');
+  const old = { id: 'suivi-v1', db: { log: { 3: { waist: '80' } }, food: {}, prices: {}, cart: {} } };
+  await page.locator('input[type=file]').setInputFiles({ name: 'ancien.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(old)) });
+  await expect(page.getByText('Import terminé.')).toBeVisible();
+  const days = await stored(page, 'days');
+  expect(days.find((d) => d.date === '2027-01-03').log.waist).toBe(80);
+  expect(days.find((d) => d.date === '2027-01-02').log.weight).toBe(70);
+});
+
+test('une mise à jour avec de nouveaux réglages conserve les données', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^J’ai mangé/ }).first().click();
+  // simule des réglages enregistrés par une version plus ancienne, sans certains champs
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const req = indexedDB.open('pulse');
+    req.onsuccess = () => {
+      const tx = req.result.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ theme: 'light' }, 'settings');
+      tx.oncomplete = () => resolve();
+    };
+  }));
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Décocher/ })).toHaveCount(1);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('exclure un aliment le retire des menus', async ({ page }) => {
+  await open(page, '#/parametres');
+  await page.getByLabel('Ajouter une exclusion').fill('poulet');
+  await page.getByRole('button', { name: 'Exclure', exact: true }).click();
+  await expect.poll(async () => (await stored(page, 'days')).filter((d) => d.date >= '2027-01-04')
+    .flatMap((d) => Object.values(d.meals) as any[]).some((m) => m.items.some((i: any) => i.food === 'poulet'))).toBe(false);
+});
+
+test('courses, progression, journal et photos', async ({ page }) => {
+  await open(page, '#/courses');
+  await expect(page.locator('.shop li').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Aldi' }).click();
+  await page.locator('.shop input[type=checkbox]:not([disabled])').first().check();
+  await page.getByRole('button', { name: 'Comparer' }).click();
+  await expect(page.getByText(/Aucun classement|Panier le moins cher/)).toBeVisible();
+  await page.getByRole('button', { name: 'Mois' }).click();
+  await page.goto('./#/progression');
+  await page.getByLabel('Poids', { exact: false }).first().waitFor();
+  await page.locator('.field', { hasText: 'Tour de taille au nombril' }).locator('input').fill('80,5');
+  await page.locator('.field', { hasText: 'Tour de taille au nombril' }).locator('input').blur();
+  await page.getByLabel('Mesure affichée').selectOption('waist');
+  await expect(page.locator('.chart figcaption')).toContainText('80,5 cm');
+  await page.getByLabel(/J’accepte que mes photos/).check();
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpVhwAAAABJRU5ErkJggg==', 'base64');
+  await page.locator('input[type=file]').setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: pixel });
+  await expect(page.locator('.photos img')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Supprimer la photo' }).click();
+  await expect(page.locator('.photos img')).toHaveCount(0);
+});
+
+for (const width of [320, 375, 390, 430, 768, 1366, 1920, 2560]) {
+  test(`aucun défilement horizontal à ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 800 ? 800 : 1000 });
+    await open(page);
+    for (const p of ['aujourdhui', 'entrainement', 'nutrition', 'courses', 'calendrier', 'progression', 'parametres']) {
+      await page.goto(`./#/${p}`);
+      await page.locator('main h1').waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), p).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+test('hors connexion après installation, sans aucune requête externe', async ({ page, context }) => {
+  const external: string[] = [];
+  context.on('request', (r) => { if (!r.url().startsWith('http://localhost:4173/') && !/^(data|blob):/.test(r.url())) external.push(r.url()); });
+  await open(page);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('.meal-name')).toHaveCount(3);
+  await expect(page.getByText('Hors connexion')).toBeVisible();
+  for (const p of ['entrainement', 'courses', 'progression']) {
+    await page.goto(`./#/${p}`);
+    await expect(page.locator('main h1')).toBeVisible();
+  }
+  const missing = await page.evaluate(async () => {
+    const images = (await (await caches.open((await caches.keys())[0])).keys()).filter((r) => r.url.includes('/img/'));
+    return images.length;
+  });
+  expect(missing).toBeGreaterThan(0);
+  expect(external).toEqual([]);
+});

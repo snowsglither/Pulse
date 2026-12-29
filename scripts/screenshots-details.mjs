@@ -1,0 +1,30 @@
+// Captures des écrans de détail (données fictives). Lancer après « npm run preview ».
+import { chromium } from '@playwright/test';
+
+const URL = process.env.PULSE_URL ?? 'http://localhost:4173/';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-BE', timezoneId: 'Europe/Brussels', serviceWorkers: 'block' });
+const page = await context.newPage();
+page.on('dialog', (d) => d.accept());
+page.on('pageerror', (e) => console.log('erreur', e.message));
+await page.clock.setFixedTime(new Date('2027-01-04T18:00:00+01:00'));
+const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `docs/captures/mobile-${name}.png` }); };
+await page.goto(URL);
+await page.getByRole('button', { name: /^Ouvrir Dîner/ }).click();
+await shot('fiche-repas');
+await page.keyboard.press('Escape');
+await page.goto(`${URL}#/courses`);
+await shot('courses-aldi');
+await page.goto(`${URL}#/entrainement`);
+await page.locator('.exercise-head').first().click();
+await page.locator('.exercise').first().scrollIntoViewIfNeeded();
+await page.evaluate(() => document.querySelector('.exercise').scrollIntoView());
+await shot('fiche-exercice');
+await page.getByRole('button', { name: 'Démarrer la séance' }).click();
+await page.getByRole('button', { name: 'Valider la série 1' }).click();
+await shot('seance-active');
+await page.goto(`${URL}#/parametres`);
+await page.getByRole('button', { name: 'Clair' }).click();
+await page.goto(`${URL}#/aujourdhui`);
+await shot('theme-clair');
+await browser.close();
