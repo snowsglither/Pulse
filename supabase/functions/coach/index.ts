@@ -171,12 +171,27 @@ Deno.serve(async (req) => {
       }
       // Gemma écrit parfois l'appel d'outil en texte, ou rend une réponse vide : deux nouveaux essais, sans réflexion longue
       const silent = !String(result.message?.content ?? '').trim();
-      if ((!leaked(result) && !silent) || retries >= 2) break;
+      if ((!leaked(result) && !silent) || retries >= 1) break;
       if (silent) messages.push({ role: 'user', content: 'Conclus maintenant avec l’outil « proposer ».' });
       retries++;
     }
-    if (!proposal && (leaked(result) || !String(result.message?.content ?? '').trim())) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
-    const args = parse(proposal?.function.arguments);
+    let args = parse(proposal?.function.arguments);
+    const unusable = () => !proposal && (leaked(result) || !String(result.message?.content ?? '').trim());
+    if (unusable()) {
+      // dernier recours quand l'appel d'outil n'est pas lisible : la même proposition en JSON, sans outil
+      const response = await fetch('https://ollama.com/api/chat', {
+        method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000),
+        body: JSON.stringify({ model: MODEL, stream: false, think: false, options: { num_predict: task.maxTokens, temperature: 0.2 }, messages: [...messages, { role: 'user', content: `N’appelle aucun outil. Réponds uniquement par un objet JSON {"explication": "...", "actions": [{"action": "...", ...}]} conforme à ceci : ${JSON.stringify(TOOL.function.parameters.properties.actions)}` }] }),
+      });
+      if (response.ok) {
+        const extra = await response.json();
+        usage.prompt += extra.prompt_eval_count ?? 0;
+        usage.completion += extra.eval_count ?? 0;
+        const text = String(extra.message?.content ?? '');
+        args = parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+      }
+      if (!Array.isArray(args.actions)) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
+    }
     const named = (Array.isArray(args.actions) ? args.actions : []).map(unwrap);
     const logged = resolveLogs(named, found);
     const note = logged.missing.length ? ` Sans valeurs fiables, non comptés : ${logged.missing.join(', ')}.` : '';
