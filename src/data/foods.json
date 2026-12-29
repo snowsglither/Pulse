@@ -12,7 +12,10 @@
   "fib": 0.0,
   "source": "ciqual",
   "ciqual": "36017",
-  "ciqualName": "Chicken, breast, without skin, raw"
+  "ciqualName": "Chicken, breast, without skin, raw",
+  "tags": [
+   "viande"
+  ]
  },
  {
   "id": "dinde",
@@ -27,7 +30,10 @@
   "fib": 0.0,
   "source": "ciqual",
   "ciqual": "36304",
-  "ciqualName": "Turkey, escalope, raw"
+  "ciqualName": "Turkey, escalope, raw",
+  "tags": [
+   "viande"
+  ]
  },
  {
   "id": "hache",
@@ -42,7 +48,10 @@
   "fib": 0.0,
   "source": "ciqual",
   "ciqual": "6250",
-  "ciqualName": "Beef, minced steak, 5% fat, raw"
+  "ciqualName": "Beef, minced steak, 5% fat, raw",
+  "tags": [
+   "viande"
+  ]
  },
  {
   "id": "steak",
@@ -57,7 +66,10 @@
   "fib": 0.0,
   "source": "ciqual",
   "ciqual": "6206",
-  "ciqualName": "Beef, rump steak, raw"
+  "ciqualName": "Beef, rump steak, raw",
+  "tags": [
+   "viande"
+  ]
  },
  {
   "id": "lardons",
@@ -72,7 +84,11 @@
   "fib": 1.0,
   "source": "ciqual",
   "ciqual": "28502",
-  "ciqualName": "Pork belly, cured, smoked, raw"
+  "ciqualName": "Pork belly, cured, smoked, raw",
+  "tags": [
+   "porc",
+   "viande"
+  ]
  },
  {
   "id": "jambon_dinde",
@@ -87,7 +103,10 @@
   "fib": 0.39,
   "source": "ciqual",
   "ciqual": "28964",
-  "ciqualName": "Cooked ham, from turkey, in slices"
+  "ciqualName": "Cooked ham, from turkey, in slices",
+  "tags": [
+   "viande"
+  ]
  },
  {
   "id": "thon",
@@ -102,7 +121,10 @@
   "fib": 0.0,
   "source": "ciqual",
   "ciqual": "26039",
-  "ciqualName": "Tuna, canned in brine, drained"
+  "ciqualName": "Tuna, canned in brine, drained",
+  "tags": [
+   "poisson"
+  ]
  },
  {
   "id": "oeuf",
@@ -118,7 +140,10 @@
   "source": "ciqual",
   "ciqual": "22000",
   "ciqualName": "Egg, raw",
-  "gramsPerUnit": 50
+  "gramsPerUnit": 50,
+  "tags": [
+   "oeuf"
+  ]
  },
  {
   "id": "lait",
@@ -133,7 +158,10 @@
   "fib": 0.0,
   "source": "ciqual",
   "ciqual": "19041",
-  "ciqualName": "Milk, semi-skimmed, UHT"
+  "ciqualName": "Milk, semi-skimmed, UHT",
+  "tags": [
+   "lait"
+  ]
  },
  {
   "id": "gouda",
@@ -148,7 +176,10 @@
   "fib": 0.0,
   "source": "ciqual",
   "ciqual": "12736",
-  "ciqualName": "Gouda cheese, from cow's milk"
+  "ciqualName": "Gouda cheese, from cow's milk",
+  "tags": [
+   "lait"
+  ]
  },
  {
   "id": "creme",
@@ -163,7 +194,10 @@
   "fib": 1.5,
   "source": "ciqual",
   "ciqual": "19430",
-  "ciqualName": "Cream, 12-25% fat, light, semi-thick, UHT"
+  "ciqualName": "Cream, 12-25% fat, light, semi-thick, UHT",
+  "tags": [
+   "lait"
+  ]
  },
  {
   "id": "riz",
@@ -178,7 +212,8 @@
   "fib": 1.53,
   "source": "ciqual",
   "ciqual": "9100",
-  "ciqualName": "Rice, white, raw"
+  "ciqualName": "Rice, white, raw",
+  "tags": []
  },
  {
   "id": "pates",
@@ -193,7 +228,10 @@
   "fib": 2.91,
   "source": "ciqual",
   "ciqual": "9810",
-  "ciqualName": "Pasta, dry, regular, raw"
+  "ciqualName": "Pasta, dry, regular, raw",
+  "tags": [
+   "gluten"
+  ]
  },
  {
   "id": "pain",
@@ -208,7 +246,10 @@
   "fib": 2.83,
   "source": "ciqual",
   "ciqual": "7200",
-  "ciqualName": "Sandwich loaf, prepacked"
+  "ciqualName": "Sandwich loaf, prepacked",
+  "tags": [
+   "gluten"
+  ]
  },
  {
   "id": "bun",
@@ -223,7 +264,10 @@
   "fib": 3.5,
   "source": "ciqual",
   "ciqual": "7259",
-  "ciqualName": "Rolls for burger/hotdog (buns), prepacked"
+  "ciqualName": "Rolls for burger/hotdog (buns), prepacked",
+  "tags": [
+   "gluten"
+  ]
  },
  {
   "id": "tortilla",
@@ -238,7 +282,10 @@
   "fib": 2.89,
   "source": "ciqual",
   "ciqual": "7815",
-  "ciqualName": "Wheat tortilla wrap, to be filled"
+  "ciqualName": "Wheat tortilla wrap, to be filled",
+  "tags": [
+   "gluten"
+  ]
  },
  {
   "id": "pdt",
@@ -253,7 +300,8 @@
   "fib": 2.2,
   "source": "ciqual",
   "ciqual": "4008",
-  "ciqualName": "Potato, peeled, raw"
+  "ciqualName": "Potato, peeled, raw",
+  "tags": []
  },
  {
   "id": "haricots",
@@ -268,7 +316,8 @@
   "fib": 2.6,
   "source": "ciqual",
   "ciqual": "20070",
-  "ciqualName": "French bean, frozen, raw"
+  "ciqualName": "French bean, frozen, raw",
+  "tags": []
  },
  {
   "id": "brocoli",
@@ -283,7 +332,8 @@
   "fib": 2.6,
   "source": "ciqual",
   "ciqual": "20057",
-  "ciqualName": "Broccoli, raw"
+  "ciqualName": "Broccoli, raw",
+  "tags": []
  },
  {
   "id": "huile",
@@ -298,7 +348,8 @@
   "fib": 0.0,
   "source": "ciqual",
   "ciqual": "17130",
-  "ciqualName": "Rapeseed oil"
+  "ciqualName": "Rapeseed oil",
+  "tags": []
  },
  {
   "id": "mayo",
@@ -313,7 +364,608 @@
   "fib": 0.26,
   "source": "ciqual",
   "ciqual": "11054",
-  "ciqualName": "Mayonnaise (70% fat min.), prepacked"
+  "ciqualName": "Mayonnaise (70% fat min.), prepacked",
+  "tags": [
+   "oeuf"
+  ]
+ },
+ {
+  "id": "tofu",
+  "name": "Tofu nature",
+  "unit": "g",
+  "aisle": "Frais",
+  "family": "tofu",
+  "kcal": 147.0,
+  "p": 13.4,
+  "c": 2.87,
+  "f": 8.5,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "20904",
+  "ciqualName": "Tofu, plain, prepacked",
+  "extra": true,
+  "tags": [
+   "soja"
+  ]
+ },
+ {
+  "id": "tempeh",
+  "name": "Tempeh",
+  "unit": "g",
+  "aisle": "Frais",
+  "family": "tempeh",
+  "kcal": 157.0,
+  "p": 16.1,
+  "c": 7.89,
+  "f": 4.7,
+  "fib": 6.2,
+  "source": "ciqual",
+  "ciqual": "20917",
+  "ciqualName": "Tempeh",
+  "extra": true,
+  "tags": [
+   "soja"
+  ]
+ },
+ {
+  "id": "seitan",
+  "name": "Seitan",
+  "unit": "g",
+  "aisle": "Frais",
+  "family": "seitan",
+  "kcal": 134.0,
+  "p": 20.6,
+  "c": 6.74,
+  "f": 2.5,
+  "fib": 0.9,
+  "source": "ciqual",
+  "ciqual": "25598",
+  "ciqualName": "Seitan, prepacked",
+  "extra": true,
+  "tags": [
+   "gluten"
+  ]
+ },
+ {
+  "id": "lentilles",
+  "name": "Lentilles sèches",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": "lentilles",
+  "kcal": 327.0,
+  "p": 25.1,
+  "c": 44.5,
+  "f": 1.8,
+  "fib": 16.3,
+  "source": "ciqual",
+  "ciqual": "20359",
+  "ciqualName": "Lentil, dried (average)",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "pois_chiches",
+  "name": "Pois chiches en conserve égouttés",
+  "unit": "g",
+  "aisle": "Conserves",
+  "family": "pois_chiches",
+  "kcal": 122.0,
+  "p": 6.74,
+  "c": 15.0,
+  "f": 2.68,
+  "fib": 5.45,
+  "source": "ciqual",
+  "ciqual": "20532",
+  "ciqualName": "Chick pea, canned, drained",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "haricots_rouges",
+  "name": "Haricots rouges en conserve égouttés",
+  "unit": "g",
+  "aisle": "Conserves",
+  "family": "haricots_rouges",
+  "kcal": 108.0,
+  "p": 8.31,
+  "c": 13.0,
+  "f": 0.97,
+  "fib": 7.0,
+  "source": "ciqual",
+  "ciqual": "20524",
+  "ciqualName": "Red kidney bean, canned, drained",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "boisson_soja",
+  "name": "Boisson au soja enrichie en calcium",
+  "unit": "ml",
+  "aisle": "Crémerie",
+  "family": null,
+  "kcal": 44.2,
+  "p": 3.42,
+  "c": 2.18,
+  "f": 2.05,
+  "fib": 1.0,
+  "source": "ciqual",
+  "ciqual": "18901",
+  "ciqualName": "Soy drink, plain, fortified with calcium, prepacked",
+  "extra": true,
+  "tags": [
+   "soja"
+  ]
+ },
+ {
+  "id": "dessert_soja",
+  "name": "Dessert au soja nature",
+  "unit": "g",
+  "aisle": "Crémerie",
+  "family": null,
+  "kcal": 44.7,
+  "p": 3.76,
+  "c": 2.05,
+  "f": 1.9,
+  "fib": 0.8,
+  "source": "ciqual",
+  "ciqual": "19693",
+  "ciqualName": "Soy dessert, plain, no added sugars, not fortified, fermented, refrigerated",
+  "extra": true,
+  "tags": [
+   "soja"
+  ]
+ },
+ {
+  "id": "saumon",
+  "name": "Saumon cru",
+  "unit": "g",
+  "aisle": "Poissonnerie",
+  "family": "saumon",
+  "kcal": 193.0,
+  "p": 20.5,
+  "c": 0.0,
+  "f": 12.4,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "26036",
+  "ciqualName": "Salmon, raw, farmed",
+  "extra": true,
+  "tags": [
+   "poisson"
+  ]
+ },
+ {
+  "id": "cabillaud",
+  "name": "Cabillaud cru",
+  "unit": "g",
+  "aisle": "Poissonnerie",
+  "family": "cabillaud",
+  "kcal": 77.4,
+  "p": 18.1,
+  "c": 0.0,
+  "f": 0.57,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "26043",
+  "ciqualName": "Cod, raw",
+  "extra": true,
+  "tags": [
+   "poisson"
+  ]
+ },
+ {
+  "id": "sardine",
+  "name": "Sardines à l’huile égouttées",
+  "unit": "g",
+  "aisle": "Conserves",
+  "family": "sardine",
+  "kcal": 217.0,
+  "p": 23.3,
+  "c": 0.31,
+  "f": 13.7,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "26034",
+  "ciqualName": "European pilchard or sardine, in oil, canned, drained",
+  "extra": true,
+  "tags": [
+   "poisson"
+  ]
+ },
+ {
+  "id": "crevettes",
+  "name": "Crevettes crues",
+  "unit": "g",
+  "aisle": "Poissonnerie",
+  "family": "crevettes",
+  "kcal": 99.0,
+  "p": 19.7,
+  "c": 3.21,
+  "f": 0.84,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "10021",
+  "ciqualName": "Shrimp or prawn, raw",
+  "extra": true,
+  "tags": [
+   "crustaces"
+  ]
+ },
+ {
+  "id": "porc",
+  "name": "Filet mignon de porc cru",
+  "unit": "g",
+  "aisle": "Boucherie",
+  "family": "porc",
+  "kcal": 123.0,
+  "p": 21.2,
+  "c": 0.4,
+  "f": 4.09,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "28204",
+  "ciqualName": "Pork, filet mignon, raw",
+  "extra": true,
+  "tags": [
+   "porc",
+   "viande"
+  ]
+ },
+ {
+  "id": "fromage_blanc",
+  "name": "Fromage blanc 2 à 3 %",
+  "unit": "g",
+  "aisle": "Crémerie",
+  "family": "laitier",
+  "kcal": 75.7,
+  "p": 7.28,
+  "c": 3.86,
+  "f": 3.23,
+  "fib": 0.02,
+  "source": "ciqual",
+  "ciqual": "19646",
+  "ciqualName": "Quark, plain, 2-3% fat",
+  "extra": true,
+  "tags": [
+   "lait"
+  ]
+ },
+ {
+  "id": "mozzarella",
+  "name": "Mozzarella",
+  "unit": "g",
+  "aisle": "Crémerie",
+  "family": "laitier",
+  "kcal": 227.0,
+  "p": 16.5,
+  "c": 0.7,
+  "f": 17.7,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "19590",
+  "ciqualName": "Mozzarella cheese, from cow's milk",
+  "extra": true,
+  "tags": [
+   "lait"
+  ]
+ },
+ {
+  "id": "feta",
+  "name": "Feta",
+  "unit": "g",
+  "aisle": "Crémerie",
+  "family": "laitier",
+  "kcal": 273.0,
+  "p": 15.4,
+  "c": 1.22,
+  "f": 22.6,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "12060",
+  "ciqualName": "Feta-type cheese, 100% from cow's milk",
+  "extra": true,
+  "tags": [
+   "lait"
+  ]
+ },
+ {
+  "id": "avoine",
+  "name": "Flocons d’avoine",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 369.0,
+  "p": 10.6,
+  "c": 57.7,
+  "f": 7.82,
+  "fib": 11.2,
+  "source": "ciqual",
+  "ciqual": "32140",
+  "ciqualName": "Oat flakes",
+  "extra": true,
+  "tags": [
+   "gluten"
+  ]
+ },
+ {
+  "id": "quinoa",
+  "name": "Quinoa cru",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 358.0,
+  "p": 13.2,
+  "c": 58.1,
+  "f": 6.07,
+  "fib": 7.0,
+  "source": "ciqual",
+  "ciqual": "9340",
+  "ciqualName": "Quinoa, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "semoule",
+  "name": "Semoule de blé crue",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 350.0,
+  "p": 11.8,
+  "c": 69.8,
+  "f": 1.28,
+  "fib": 3.7,
+  "source": "ciqual",
+  "ciqual": "9610",
+  "ciqualName": "Durum wheat semolina, raw",
+  "extra": true,
+  "tags": [
+   "gluten"
+  ]
+ },
+ {
+  "id": "boulgour",
+  "name": "Boulgour cru",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 347.0,
+  "p": 11.7,
+  "c": 65.8,
+  "f": 1.42,
+  "fib": 10.5,
+  "source": "ciqual",
+  "ciqual": "9690",
+  "ciqualName": "Wheat, bulgur, raw",
+  "extra": true,
+  "tags": [
+   "gluten"
+  ]
+ },
+ {
+  "id": "sarrasin",
+  "name": "Sarrasin cru",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 362.0,
+  "p": 13.3,
+  "c": 67.5,
+  "f": 3.4,
+  "fib": 4.0,
+  "source": "ciqual",
+  "ciqual": "9380",
+  "ciqualName": "Buckwheat, wholegrain, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "polenta",
+  "name": "Polenta crue",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 350.0,
+  "p": 7.88,
+  "c": 74.0,
+  "f": 1.8,
+  "fib": 3.2,
+  "source": "ciqual",
+  "ciqual": "9614",
+  "ciqualName": "Polenta or maize/corn semolina, pre-cooked, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "patate_douce",
+  "name": "Patate douce crue",
+  "unit": "g",
+  "aisle": "Légumes",
+  "family": null,
+  "kcal": 81.2,
+  "p": 1.57,
+  "c": 17.1,
+  "f": 0.05,
+  "fib": 3.0,
+  "source": "ciqual",
+  "ciqual": "4101",
+  "ciqualName": "Sweet potato, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "banane",
+  "name": "Banane",
+  "unit": "g",
+  "aisle": "Fruits",
+  "family": null,
+  "kcal": 87.6,
+  "p": 1.06,
+  "c": 19.7,
+  "f": 0.0,
+  "fib": 2.7,
+  "source": "ciqual",
+  "ciqual": "13005",
+  "ciqualName": "Banana, flesh without skin, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "pomme",
+  "name": "Pomme",
+  "unit": "g",
+  "aisle": "Fruits",
+  "family": null,
+  "kcal": 54.0,
+  "p": 0.25,
+  "c": 11.6,
+  "f": 0.25,
+  "fib": 1.4,
+  "source": "ciqual",
+  "ciqual": "13039",
+  "ciqualName": "Apple, flesh and skin, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "fraises",
+  "name": "Fraises",
+  "unit": "g",
+  "aisle": "Fruits",
+  "family": null,
+  "kcal": 35.1,
+  "p": 0.63,
+  "c": 6.03,
+  "f": 0.0,
+  "fib": 3.8,
+  "source": "ciqual",
+  "ciqual": "13014",
+  "ciqualName": "Strawberry, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "carotte",
+  "name": "Carotte crue",
+  "unit": "g",
+  "aisle": "Légumes",
+  "family": null,
+  "kcal": 30.2,
+  "p": 0.78,
+  "c": 5.16,
+  "f": 0.0,
+  "fib": 2.9,
+  "source": "ciqual",
+  "ciqual": "20009",
+  "ciqualName": "Carrot, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "courgette",
+  "name": "Courgette crue",
+  "unit": "g",
+  "aisle": "Légumes",
+  "family": null,
+  "kcal": 16.7,
+  "p": 1.21,
+  "c": 1.75,
+  "f": 0.32,
+  "fib": 1.0,
+  "source": "ciqual",
+  "ciqual": "20020",
+  "ciqualName": "Courgette or zucchini, flesh and skin, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "oignon",
+  "name": "Oignon cru",
+  "unit": "g",
+  "aisle": "Légumes",
+  "family": null,
+  "kcal": 39.0,
+  "p": 1.1,
+  "c": 6.25,
+  "f": 0.62,
+  "fib": 1.7,
+  "source": "ciqual",
+  "ciqual": "20034",
+  "ciqualName": "Onion, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "poivron",
+  "name": "Poivron rouge cru",
+  "unit": "g",
+  "aisle": "Légumes",
+  "family": null,
+  "kcal": 33.6,
+  "p": 1.06,
+  "c": 5.98,
+  "f": 0.0,
+  "fib": 3.2,
+  "source": "ciqual",
+  "ciqual": "20087",
+  "ciqualName": "Sweet pepper, red, raw",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "huile_olive",
+  "name": "Huile d’olive",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 899.0,
+  "p": 0.25,
+  "c": 0.0,
+  "f": 99.9,
+  "fib": 0.0,
+  "source": "ciqual",
+  "ciqual": "17270",
+  "ciqualName": "Olive oil, extra virgin",
+  "extra": true,
+  "tags": []
+ },
+ {
+  "id": "cacahuete",
+  "name": "Beurre de cacahuète",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 643.0,
+  "p": 22.2,
+  "c": 17.3,
+  "f": 51.4,
+  "fib": 5.0,
+  "source": "ciqual",
+  "ciqual": "15202",
+  "ciqualName": "Peanut butter or peanut paste",
+  "extra": true,
+  "tags": [
+   "arachide"
+  ]
+ },
+ {
+  "id": "noix",
+  "name": "Cerneaux de noix",
+  "unit": "g",
+  "aisle": "Épicerie",
+  "family": null,
+  "kcal": 709.0,
+  "p": 13.3,
+  "c": 6.88,
+  "f": 67.3,
+  "fib": 6.7,
+  "source": "ciqual",
+  "ciqual": "15005",
+  "ciqualName": "Walnut, kernel, dried",
+  "extra": true,
+  "tags": [
+   "coque"
+  ]
  },
  {
   "id": "whey",
@@ -326,6 +978,9 @@
   "c": 7.7,
   "f": 5.7,
   "fib": null,
-  "source": "a-verifier"
+  "source": "a-verifier",
+  "tags": [
+   "lait"
+  ]
  }
 ]

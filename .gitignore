@@ -9,3 +9,4 @@ playwright-report/
 .env*
 docs/captures/
 *profil*.json
+coach-eval.json

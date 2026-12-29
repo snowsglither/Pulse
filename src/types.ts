@@ -9,6 +9,10 @@ export interface Food {
   id: string; name: string; unit: 'g' | 'ml' | 'piece'; aisle: string; family: string | null;
   kcal: number; p: number; c: number; f: number; fib: number | null;
   source: 'ciqual' | 'a-verifier' | 'etiquette';
+  /** Ajouté après coup : proposé seulement si le profil l'accepte. */
+  extra?: boolean;
+  /** Allergènes et régimes : gluten, lait, oeuf, poisson, crustaces, soja, arachide, coque, porc, viande. */
+  tags?: string[];
   ciqual?: string; ciqualName?: string; gramsPerUnit?: number;
 }
 export type Role = 'protein' | 'carb' | 'fat' | 'veg' | 'fixed' | 'sauce';
@@ -108,6 +112,8 @@ export interface Settings {
   coachHistory: { role: 'user' | 'assistant'; text: string }[];
   /** Retours personnels : ils orientent les propositions et les menus. */
   likedExercises: string[]; refusedExercises: string[]; refusedRecipes: string[];
+  /** Proposer aussi les aliments et recettes ajoutés au catalogue d'origine. */
+  extendedFoods: boolean;
 }
 export type Constraint = 'genoux' | 'epaules' | 'dos' | 'poignets' | 'coeur' | 'grossesse' | 'alimentaire';
 export interface Profile {

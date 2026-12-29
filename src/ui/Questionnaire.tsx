@@ -89,7 +89,6 @@ export function Questionnaire() {
           {pick('diet', 'Régime', Object.entries(DIETS).map(([k, v]) => [k as Answers['diet'], v.label]))}
           {pick('cookMinutes', 'Temps pour cuisiner', [[15, '15 min'], [30, '30 min'], [60, 'Une heure ou plus']])}
           {num('budget', 'Budget courses par semaine (€, facultatif)')}
-          {(a.diet === 'vegetarien' || a.diet === 'vegetalien') && <p className="note wide">Le catalogue actuel contient peu de recettes sans viande : certains repas risquent de rester vides.</p>}
           <p className="muted wide">Allergies et intolérances</p>{list('allergies', Object.entries(ALLERGIES).map(([k, v]) => [k, v.label]))}
           {a.allergies.length > 0 && <p className="note wide">Les traces d’allergènes ne sont pas vérifiées : lis toujours les étiquettes.</p>}
           <p className="muted wide">Aliments que tu apprécies</p>{list('likedFoods', BASE_FOODS.filter((f) => f.id !== 'whey').map((f) => [f.id, f.name]))}

@@ -34,7 +34,8 @@ describe('catalogue', () => {
   it('chaque ingrédient existe et aucune recette ne contient un aliment exclu', () => {
     for (const r of RECIPES) {
       for (const i of r.items) expect(foods[i.food], `${r.id} ${i.food}`).toBeDefined();
-      if (!r.items.some((i) => i.food === 'whey')) expect(recipeAllowed(r, foods, settings), r.id).toBe(true);
+      // catalogue d'origine seulement : les ajouts sont vérifiés par les tests de régimes
+      if (!r.id.startsWith('x') && !r.items.some((i) => i.food === 'whey')) expect(recipeAllowed(r, foods, settings), r.id).toBe(true);
     }
   });
   it('chaque exercice de séance existe, avec schéma et variante plus facile', () => {

@@ -33,17 +33,31 @@ describe('profils fictifs', () => {
       const menus = generate(range(today, '2027-02-21'), {}, { settings: s, foods });
       const eaten = Object.values(menus.days).flatMap((d) => Object.values(d.meals).flatMap((m) => m.items.map((i) => i.food)));
       for (const banned of s.excludedFoods) expect(eaten).not.toContain(banned);
-      // limite connue : sans lactose ni thon, le catalogue ne laisse que 3 soupers différents
-      expect(new Set(Object.values(menus.days).map((d) => d.meals.dinner?.recipeId)).size).toBeGreaterThanOrEqual(3);
+      expect(new Set(Object.values(menus.days).map((d) => d.meals.dinner?.recipeId)).size).toBeGreaterThanOrEqual(5);
     });
   }
-  for (const allergies of [['lactose'], ['gluten']]) {
-    it(`sans ${allergies[0]} : aucun repas ne reste vide`, () => {
-      const settings = { ...defaultSettings(), ...buildProgram({ ...PROFILS.perte, allergies }, today) };
-      const menus = generate(range(today, '2027-02-28'), {}, { settings, foods });
+  const REGIMES: [string, Partial<typeof PROFILS.perte>][] = [
+    ['sans lactose', { allergies: ['lactose'] }], ['sans gluten', { allergies: ['gluten'] }], ['sans œufs', { allergies: ['oeufs'] }],
+    ['sans poisson', { allergies: ['poisson'] }], ['sans porc', { diet: 'sans-porc' }], ['sans soja ni fruits à coque', { allergies: ['soja', 'coque', 'arachide'] }],
+    ['végétarien', { diet: 'vegetarien' }], ['végétalien', { diet: 'vegetalien' }], ['végétalien sans gluten', { diet: 'vegetalien', allergies: ['gluten'] }],
+    ['sans lactose ni gluten', { allergies: ['lactose', 'gluten'] }],
+  ];
+  for (const [label, patch] of REGIMES) {
+    it(`${label} : huit semaines sans repas vide, variées et sans aliment écarté`, () => {
+      const settings = { ...defaultSettings(), ...buildProgram({ ...PROFILS.perte, ...patch }, today) };
+      const menus = generate(range(today, '2027-03-28'), {}, { settings, foods });
       expect(menus.problems).toEqual([]);
+      const meals = Object.values(menus.days).map((d) => d.meals);
+      for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
+        expect(new Set(meals.map((m) => m[slot]?.recipeId)).size).toBeGreaterThanOrEqual(5);
+        for (const m of meals) for (const item of m[slot]!.items) expect(settings.excludedFoods).not.toContain(item.food);
+      }
     });
   }
+  it('un profil existant ne reçoit aucun nouvel aliment sans l’avoir accepté', () => {
+    const menus = generate(range(today, '2027-02-28'), {}, { settings: defaultSettings(), foods });
+    for (const d of Object.values(menus.days)) for (const m of Object.values(d.meals)) for (const i of m.items) expect(foods[i.food].extra).toBeFalsy();
+  });
   it('perte de graisse et prise de muscle donnent des apports différents', () => {
     const lose = buildProgram(PROFILS.perte, today).daily!, gain = buildProgram({ ...PROFILS.perte, goal: 'masse' }, today).daily!;
     expect(gain.kcal).toBeGreaterThan(lose.kcal + 250);

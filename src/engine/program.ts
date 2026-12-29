@@ -1,5 +1,6 @@
 /** Programme de départ calculé à partir du questionnaire. Déterministe : fonctionne sans IA. */
 import { EQUIPMENT } from '../data/exercises';
+import { BASE_FOODS } from '../data/foods';
 import { addDays, type ISODate } from '../core/date';
 import type { Constraint, Profile, SessionCode, Settings } from '../types';
 
@@ -14,17 +15,22 @@ export const CONSTRAINT_LABEL: Record<Constraint, string> = {
   genoux: 'Genoux sensibles', epaules: 'Épaules sensibles', dos: 'Bas du dos sensible', poignets: 'Poignets sensibles',
   coeur: 'Cœur, tension ou vertiges pendant le sport', grossesse: 'Grossesse ou post-partum', alimentaire: 'Trouble du comportement alimentaire (actuel ou passé)',
 };
-/** Aliments du catalogue écartés par une allergie ou un régime. Les traces ne sont pas couvertes. */
+/** Aliments écartés par une allergie ou un régime, d'après leurs étiquettes de catalogue. Les traces ne sont pas couvertes. */
+const tagged = (...tags: string[]) => BASE_FOODS.filter((f) => f.tags?.some((t) => tags.includes(t))).map((f) => f.id);
 export const ALLERGIES: Record<string, { label: string; foods: string[] }> = {
-  gluten: { label: 'Gluten', foods: ['pates', 'pain', 'bun', 'tortilla'] },
-  lactose: { label: 'Lactose / lait', foods: ['lait', 'gouda', 'creme', 'whey'] },
-  oeufs: { label: 'Œufs', foods: ['oeuf', 'mayo'] },
-  poisson: { label: 'Poisson', foods: ['thon'] },
+  gluten: { label: 'Gluten', foods: tagged('gluten') },
+  lactose: { label: 'Lactose / lait', foods: tagged('lait') },
+  oeufs: { label: 'Œufs', foods: tagged('oeuf') },
+  poisson: { label: 'Poisson', foods: tagged('poisson') },
+  crustaces: { label: 'Crustacés', foods: tagged('crustaces') },
+  soja: { label: 'Soja', foods: tagged('soja') },
+  arachide: { label: 'Arachide', foods: tagged('arachide') },
+  coque: { label: 'Fruits à coque', foods: tagged('coque') },
 };
-const MEAT = ['poulet', 'dinde', 'hache', 'steak', 'lardons', 'jambon_dinde', 'thon'];
+const MEAT = tagged('viande', 'poisson', 'crustaces');
 export const DIETS: Record<Profile['diet'], { label: string; foods: string[] }> = {
-  tout: { label: 'Je mange de tout', foods: [] }, 'sans-porc': { label: 'Sans porc', foods: ['lardons'] },
-  vegetarien: { label: 'Végétarien', foods: MEAT }, vegetalien: { label: 'Végétalien', foods: [...MEAT, 'oeuf', 'mayo', 'lait', 'gouda', 'creme', 'whey'] },
+  tout: { label: 'Je mange de tout', foods: [] }, 'sans-porc': { label: 'Sans porc', foods: tagged('porc') },
+  vegetarien: { label: 'Végétarien', foods: MEAT }, vegetalien: { label: 'Végétalien', foods: [...MEAT, ...tagged('oeuf', 'lait')] },
 };
 const round = (v: number, step: number) => Math.round(v / step) * step;
 
@@ -69,6 +75,7 @@ export function buildProgram(a: Answers, today: ISODate): Partial<Settings> {
     equipment: equipment.filter((id) => known.has(id) && (profile.place === 'both' || EQUIPMENT.find((e) => e.id === id)!.place === profile.place)),
     defaultLocation: profile.place === 'gym' ? 'gym' : 'home',
     likedExercises, refusedExercises,
+    extendedFoods: true,
     excludedFoods: [...new Set([...profile.allergies.flatMap((x) => ALLERGIES[x]?.foods ?? []), ...DIETS[profile.diet].foods])],
     excludedTerms: excluded,
     avoid: [...new Set(profile.constraints.flatMap((c) => AVOID[c] ?? []))],

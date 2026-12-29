@@ -30,6 +30,56 @@ FOODS = [
     ('mayo', '11054', 'Mayonnaise', 'g', 'Épicerie', None, None),
 ]
 
+# Aliments ajoutés ensuite : proposés seulement aux profils qui les acceptent (réglage extendedFoods).
+EXTRA = [
+    ('tofu', '20904', 'Tofu nature', 'g', 'Frais', 'tofu'),
+    ('tempeh', '20917', 'Tempeh', 'g', 'Frais', 'tempeh'),
+    ('seitan', '25598', 'Seitan', 'g', 'Frais', 'seitan'),
+    ('lentilles', '20359', 'Lentilles sèches', 'g', 'Épicerie', 'lentilles'),
+    ('pois_chiches', '20532', 'Pois chiches en conserve égouttés', 'g', 'Conserves', 'pois_chiches'),
+    ('haricots_rouges', '20524', 'Haricots rouges en conserve égouttés', 'g', 'Conserves', 'haricots_rouges'),
+    ('boisson_soja', '18901', 'Boisson au soja enrichie en calcium', 'ml', 'Crémerie', None),
+    ('dessert_soja', '19693', 'Dessert au soja nature', 'g', 'Crémerie', None),
+    ('saumon', '26036', 'Saumon cru', 'g', 'Poissonnerie', 'saumon'),
+    ('cabillaud', '26043', 'Cabillaud cru', 'g', 'Poissonnerie', 'cabillaud'),
+    ('sardine', '26034', 'Sardines à l’huile égouttées', 'g', 'Conserves', 'sardine'),
+    ('crevettes', '10021', 'Crevettes crues', 'g', 'Poissonnerie', 'crevettes'),
+    ('porc', '28204', 'Filet mignon de porc cru', 'g', 'Boucherie', 'porc'),
+    ('fromage_blanc', '19646', 'Fromage blanc 2 à 3 %', 'g', 'Crémerie', 'laitier'),
+    ('mozzarella', '19590', 'Mozzarella', 'g', 'Crémerie', 'laitier'),
+    ('feta', '12060', 'Feta', 'g', 'Crémerie', 'laitier'),
+    ('avoine', '32140', 'Flocons d’avoine', 'g', 'Épicerie', None),
+    ('quinoa', '9340', 'Quinoa cru', 'g', 'Épicerie', None),
+    ('semoule', '9610', 'Semoule de blé crue', 'g', 'Épicerie', None),
+    ('boulgour', '9690', 'Boulgour cru', 'g', 'Épicerie', None),
+    ('sarrasin', '9380', 'Sarrasin cru', 'g', 'Épicerie', None),
+    ('polenta', '9614', 'Polenta crue', 'g', 'Épicerie', None),
+    ('patate_douce', '4101', 'Patate douce crue', 'g', 'Légumes', None),
+    ('banane', '13005', 'Banane', 'g', 'Fruits', None),
+    ('pomme', '13039', 'Pomme', 'g', 'Fruits', None),
+    ('fraises', '13014', 'Fraises', 'g', 'Fruits', None),
+    ('carotte', '20009', 'Carotte crue', 'g', 'Légumes', None),
+    ('courgette', '20020', 'Courgette crue', 'g', 'Légumes', None),
+    ('oignon', '20034', 'Oignon cru', 'g', 'Légumes', None),
+    ('poivron', '20087', 'Poivron rouge cru', 'g', 'Légumes', None),
+    ('huile_olive', '17270', 'Huile d’olive', 'g', 'Épicerie', None),
+    ('cacahuete', '15202', 'Beurre de cacahuète', 'g', 'Épicerie', None),
+    ('noix', '15005', 'Cerneaux de noix', 'g', 'Épicerie', None),
+]
+# Allergènes et régimes. Les traces ne sont pas connues : toujours lire l'étiquette.
+TAGS = {
+    'gluten': 'pates pain bun tortilla seitan avoine semoule boulgour',
+    'lait': 'lait gouda creme whey fromage_blanc mozzarella feta',
+    'oeuf': 'oeuf mayo',
+    'poisson': 'thon saumon cabillaud sardine',
+    'crustaces': 'crevettes',
+    'soja': 'tofu tempeh boisson_soja dessert_soja',
+    'arachide': 'cacahuete',
+    'coque': 'noix',
+    'porc': 'lardons porc',
+    'viande': 'poulet dinde hache steak lardons jambon_dinde porc',
+}
+
 def read_rows(path):
     z = zipfile.ZipFile(path)
     strings = [''.join(t.text or '' for t in si.iter(NS + 't'))
@@ -55,7 +105,7 @@ def num(value):
 
 table = {r.get('G'): r for r in read_rows(sys.argv[1])}
 result = []
-for fid, code, name, unit, aisle, family, piece in FOODS:
+for fid, code, name, unit, aisle, family, piece in FOODS + [(*x, None) for x in EXTRA]:
     r = table[code]
     item = dict(id=fid, name=name, unit=unit, aisle=aisle, family=family,
                 kcal=num(r.get('K')), p=num(r.get('O')), c=num(r.get('Q')),
@@ -64,11 +114,16 @@ for fid, code, name, unit, aisle, family, piece in FOODS:
     if piece:
         item['gramsPerUnit'] = piece
     assert item['kcal'] is not None and item['p'] is not None, fid
+    if any(fid == x[0] for x in EXTRA):
+        item['extra'] = True
     result.append(item)
 # Absent de CIQUAL : valeurs indicatives, à remplacer par celles de l'étiquette.
 result.append(dict(id='whey', name='Whey vanille (facultative)', unit='g', aisle='Compléments',
                    family='whey', kcal=387, p=77, c=7.7, f=5.7, fib=None, source='a-verifier'))
+for item in result:
+    item['tags'] = [tag for tag, ids in TAGS.items() if item['id'] in ids.split()]
 with open('src/data/foods.json', 'w', encoding='utf-8') as fh:
     json.dump(result, fh, ensure_ascii=False, indent=1)
 for i in result:
-    print(i['id'], i['kcal'], i['p'], i['c'], i['f'], i['fib'])
+    if i.get('extra'):
+        print(i['id'], i['kcal'], i['p'], i['c'], i['f'], i['fib'])

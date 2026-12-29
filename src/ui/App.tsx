@@ -8,6 +8,7 @@ import { Coach } from './Coach';
 import { Logo } from './Logo';
 import { Together } from './Together';
 import { Nutrition } from './Nutrition';
+import { Privacy } from './Privacy';
 import { Progress } from './Progress';
 import { Session } from './Session';
 import { Settings } from './Settings';
@@ -20,7 +21,7 @@ const NAV = [
   ['courses', 'Courses', ShoppingCart], ['calendrier', 'Calendrier', CalendarDays], ['progression', 'Progression', ChartNoAxesColumnIncreasing],
 ] as const;
 const PAGES: Record<string, () => React.JSX.Element> = {
-  aujourdhui: Today, entrainement: Training, seance: Session, nutrition: Nutrition, courses: Shopping, calendrier: Calendar, progression: Progress, parametres: Settings, coach: Coach, ensemble: Together, administration: Admin,
+  aujourdhui: Today, entrainement: Training, seance: Session, nutrition: Nutrition, courses: Shopping, calendrier: Calendar, progression: Progress, parametres: Settings, coach: Coach, ensemble: Together, administration: Admin, confidentialite: Privacy,
 };
 const route = () => { const r = location.hash.replace('#/', ''); return PAGES[r] ? r : 'aujourdhui'; };
 

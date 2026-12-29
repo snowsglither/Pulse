@@ -5,7 +5,7 @@ import { supabase } from './client';
 
 export interface PlanItem { slot: number; exercise: string; sets: number; reps: string }
 export interface Shared { id: string; host: string; code: SessionCode; location: Location; date: string; time: string; minutes: number; plan: PlanItem[]; status: 'open' | 'cancelled' }
-export interface Share { niveau?: string; fatigue?: number; contraintes?: string; objectif?: string }
+export interface Share { ia?: boolean; niveau?: string; fatigue?: number; contraintes?: string; objectif?: string }
 export interface Participant { session_id: string; user_id: string; status: 'invited' | 'accepted' | 'declined' | 'left'; share: Share; progress: { done: number[] } }
 export interface Proposal { id: number; session_id: string; user_id: string; slot: number; exercise_id: string; status: string }
 export interface Person { id: string; display_name: string; pulse_id: string }

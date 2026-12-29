@@ -5,7 +5,8 @@ import { SESSION_NAMES } from '../engine/calendar';
 import { createWorkout } from '../engine/training';
 import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
-import { invoke } from '../sync/account';
+import { invoke, notifyPush } from '../sync/account';
+import { getMeta } from '../storage/db';
 import * as api from '../sync/together';
 import type { Location, SessionCode } from '../types';
 import { coachError, useAiStatus } from './Coach';
@@ -23,6 +24,8 @@ export function Together() {
   const [form, setForm] = useState({ code: 'A' as SessionCode, location: 'gym' as Location, date: today, time: '', minutes: 45, friends: [] as string[] });
   const [shareHealth, setShareHealth] = useState(false);
   const [ai] = useAiStatus();
+  const [shareAi, setShareAi] = useState(false);
+  useEffect(() => { getMeta<boolean>('aiConsent').then((v) => setShareAi(!!v)); }, []);
   const me = account?.userId ?? '';
 
   const load = useCallback(() => api.loadTogether().then((s) => { setState(s); setOffline(false); }, () => setOffline(true)), []);
@@ -36,7 +39,7 @@ export function Together() {
   const friends = state?.friendships.filter((f) => f.status === 'accepted').map((f) => (f.requester === me ? f.addressee : f.requester)) ?? [];
   // partage volontaire : niveau, objectif et, seulement si coché, les contraintes physiques
   const share = (): api.Share => ({
-    niveau: data.settings.profile?.level, objectif: data.settings.profile?.goal,
+    niveau: data.settings.profile?.level, objectif: data.settings.profile?.goal, ia: shareAi,
     ...(shareHealth ? { contraintes: (data.settings.profile?.constraints.join(', ') || data.settings.medicalNote).slice(0, 300) } : {}),
   });
 
@@ -53,7 +56,7 @@ export function Together() {
     try {
       const result = await invoke<{ text: string; actions: any[] }>('coach', {
         task: 'together', message: `Prépare la séance commune du ${s.date} (${s.minutes} min). Réponds avec une action adjust pour cette date.`,
-        context: { seance: s.code, lieu: s.location, minutes: s.minutes, exercices: options, participants: participants.filter((p) => p.status === 'accepted').map((p, i) => ({ personne: i + 1, ...p.share })) },
+        context: { seance: s.code, lieu: s.location, minutes: s.minutes, exercices: options, participants: participants.filter((p) => p.status === 'accepted' && p.share.ia).map(({ share: { ia: _, ...share } }, i) => ({ personne: i + 1, ...share })) },
       });
       const exercises: any[] = result.actions.find((a) => a?.type === 'adjust')?.exercises ?? [];
       const plan = exercises.flatMap((x) => {
@@ -62,7 +65,7 @@ export function Together() {
         return slot?.choix.some((c) => c.startsWith(`${x.exercise} =`)) && sets >= 1 && sets <= 5 ? [{ slot: x.slot, exercise: String(x.exercise), sets, reps: String(x.reps).slice(0, 8) }] : [];
       });
       if (!plan.length) return notify('Le coach n’a pas proposé de programme utilisable.');
-      if (confirm(`${result.text}\n\nAppliquer à la séance commune ?`)) await api.setPlan(s.id, plan);
+      if (confirm(`${result.text}\n\nAppliquer à la séance commune ?`)) { await api.setPlan(s.id, plan); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
     } catch (e) { notify(coachError(e)); }
   });
 
@@ -72,7 +75,7 @@ export function Together() {
       {offline && <p className="note">Hors connexion : le partage reprendra avec Internet.</p>}
       <Card title="Mes amis">
         <p>Mon identifiant : <b className="code">{account.pulseId}</b></p>
-        <form className="row" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api.friendRequest(code); notify(r === 'introuvable' ? 'Identifiant introuvable.' : r === 'accepté' ? 'Vous êtes amis.' : 'Demande envoyée.'); setCode(''); }); }}>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api.friendRequest(code); const fresh = await api.loadTogether(); for (const f of fresh.friendships) if (f.requester === me || f.addressee === me) notifyPush({ action: 'friend', to: f.requester === me ? f.addressee : f.requester }); notify(r === 'introuvable' ? 'Identifiant introuvable.' : r === 'accepté' ? 'Vous êtes amis.' : 'Demande envoyée.'); setCode(''); }); }}>
           <label className="field"><span>Identifiant PULSE d’un proche</span><input value={code} placeholder="PLS-XXXXXXXX" onChange={(e) => setCode(e.target.value)} /></label>
           <button type="submit" disabled={code.trim().length < 6}>Ajouter</button>
         </form>
@@ -82,7 +85,7 @@ export function Together() {
             <div key={other} className="account-row">
               <p>{name(other)} <span className="muted small">{f.status === 'accepted' ? 'ami' : f.requester === me ? 'demande envoyée' : 'veut t’ajouter'}</span></p>
               <div className="actions">
-                {f.status === 'pending' && f.addressee === me && <button type="button" className="primary" onClick={() => run(() => api.acceptFriend(f.requester, me))}>Accepter</button>}
+                {f.status === 'pending' && f.addressee === me && <button type="button" className="primary" onClick={() => run(async () => { await api.acceptFriend(f.requester, me); notifyPush({ action: 'friend', to: f.requester }); })}>Accepter</button>}
                 <button type="button" className="link" onClick={() => run(() => api.removeFriend(f))}>Retirer</button>
               </div>
             </div>
@@ -103,12 +106,13 @@ export function Together() {
           const { friends: invited, ...rest } = form;
           const s = await api.createShared(me, { ...rest, plan: api.planFrom(form.code, form.location, form.date, data.settings, form.minutes) }, invited);
           await api.answer(s.id, me, { share: share() });
+          notifyPush({ action: 'session', sessionId: s.id, event: 'invite' });
           setForm({ ...form, friends: [] });
         }, 'Invitation envoyée.')}>Inviter</button>
         {!friends.length && <p className="muted small">Ajoute d’abord un ami.</p>}
       </Card>
 
-      <label className="toggle"><input type="checkbox" checked={shareHealth} onChange={(e) => setShareHealth(e.target.checked)} /> Partager mes contraintes physiques avec les participants des séances que j’accepte ou crée</label>
+      <label className="toggle"><input type="checkbox" checked={shareHealth} onChange={(e) => setShareHealth(e.target.checked)} /> Partager mes contraintes physiques avec les participants des séances que j’accepte ou crée (et avec le coach IA si je l’ai accepté)</label>
       {state && !state.sessions.length && <Empty>Aucune séance commune pour l’instant.</Empty>}
       {state?.sessions.map((s) => {
         const list = state.participants.filter((p) => p.session_id === s.id);
@@ -122,24 +126,24 @@ export function Together() {
             <ol className="small">{s.plan.map((x) => <li key={x.slot}>{EXERCISE_BY_ID[x.exercise]?.name} · {x.sets}×{x.reps}</li>)}</ol>
             {open.map((p) => (
               <p key={p.id} className="note">{name(p.user_id)} propose : {EXERCISE_BY_ID[p.exercise_id]?.name}
-                {host && <span className="actions"><button type="button" onClick={() => run(() => api.decide(p, s, true))}>Accepter</button><button type="button" onClick={() => run(() => api.decide(p, s, false))}>Refuser</button></span>}</p>
+                {host && <span className="actions"><button type="button" onClick={() => run(async () => { await api.decide(p, s, true); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); })}>Accepter</button><button type="button" onClick={() => run(() => api.decide(p, s, false))}>Refuser</button></span>}</p>
             ))}
             {mine?.status === 'invited' ? (
               <div className="actions">
-                <button type="button" className="primary" onClick={() => run(() => api.answer(s.id, me, { status: 'accepted', share: share() }))}>Participer</button>
+                <button type="button" className="primary" onClick={() => run(async () => { await api.answer(s.id, me, { status: 'accepted', share: share() }); notifyPush({ action: 'session', sessionId: s.id, event: 'joined' }); })}>Participer</button>
                 <button type="button" onClick={() => run(() => api.answer(s.id, me, { status: 'declined' }))}>Refuser</button>
               </div>
             ) : (
               <>
                 <label className="field"><span>Proposer un autre exercice</span>
-                  <select value="" onChange={(e) => { const [slot, ex] = e.target.value.split(':'); run(() => api.propose(s.id, Number(slot), ex), 'Proposition envoyée.'); }}>
+                  <select value="" onChange={(e) => { const [slot, ex] = e.target.value.split(':'); run(async () => { await api.propose(s.id, Number(slot), ex); notifyPush({ action: 'session', sessionId: s.id, event: 'proposal' }); }, 'Proposition envoyée.'); }}>
                     <option value="">Choisir…</option>
                     {api.mySession(s, data.settings).flatMap((r) => r.options.filter((o) => o.id !== r.exercise.id).map((o) => <option key={`${r.slot}:${o.id}`} value={`${r.slot}:${o.id}`}>{r.exercise.name} → {o.name}</option>))}
                   </select></label>
                 <div className="actions">
                   {s.date === today && <button type="button" className="primary" onClick={() => start(s)}>{data.active ? 'Reprendre ma séance' : 'Démarrer ma séance'}</button>}
                   {host && ai?.enabled && <button type="button" onClick={() => adapt(s, list)}>Adapter avec le coach</button>}
-                  {host ? <button type="button" className="danger" onClick={() => { if (confirm('Annuler cette séance pour tout le monde ?')) run(() => api.cancelShared(s.id)); }}>Annuler</button>
+                  {host ? <button type="button" className="danger" onClick={() => { if (confirm('Annuler cette séance pour tout le monde ?')) run(async () => { await api.cancelShared(s.id); notifyPush({ action: 'session', sessionId: s.id, event: 'cancel' }); }); }}>Annuler</button>
                     : <button type="button" onClick={() => run(() => api.answer(s.id, me, { status: 'left' }))}>Quitter</button>}
                 </div>
               </>

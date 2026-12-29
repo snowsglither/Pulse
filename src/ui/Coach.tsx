@@ -4,21 +4,21 @@ import { shortDate } from '../core/date';
 import { planFor, SESSION_NAMES } from '../engine/calendar';
 import { apply, buildContext, describe, validate, type Action, type World } from '../engine/coach';
 import { useStore } from '../state/store';
-import { getMeta, setMeta } from '../storage/db';
-import { invoke } from '../sync/account';
+import { setMeta } from '../storage/db';
+import { giveConsent, invoke } from '../sync/account';
 import { supabase } from '../sync/client';
 import type { Location } from '../types';
 import { Card, DateSwitch, Empty, PageHead, Segmented } from './common';
 
 export const COACH_ERRORS: Record<string, string> = {
   'ia désactivée': 'Le coach IA n’est pas encore activé par l’administrateur.', 'quota atteint': 'Ton quota de demandes du mois est atteint.',
-  'clé absente': 'Le coach IA n’est pas encore configuré.', 'crédit épuisé': 'Le crédit IA est épuisé pour le moment.',
+  'clé absente': 'Le coach IA n’est pas encore configuré.', 'budget atteint': 'Le budget IA du mois est atteint.', 'consentement requis': 'Accepte d’abord l’envoi de tes données au coach.', 'crédit épuisé': 'Le crédit IA est épuisé pour le moment.',
 };
 export const coachError = (e: unknown) => COACH_ERRORS[(e as Error).message] ?? 'Le coach est indisponible. Le reste de PULSE fonctionne normalement.';
 const EXAMPLES = ['Je n’ai que 30 minutes aujourd’hui.', 'Je préfère m’entraîner à la maison aujourd’hui.', 'Remplace mon souper par quelque chose avec du poulet.', 'Déplace ma séance à demain.', 'Construis-moi une semaine type adaptée à mon profil.'];
 
 export function useAiStatus() {
-  const [status, setStatus] = useState<{ enabled: boolean; used: number; quota: number } | null>(null);
+  const [status, setStatus] = useState<{ enabled: boolean; used: number; quota: number; cost: number; budget: number; consent: boolean } | null>(null);
   const read = () => supabase.rpc('ai_status').then(({ data }) => setStatus(data?.[0] ?? null));
   useEffect(() => { read(); }, []);
   return [status, read] as const;
@@ -27,14 +27,12 @@ export function useAiStatus() {
 export function Coach() {
   const { data, foods, today, date, day, updateDay, updateSettings, notify } = useStore();
   const [status, readStatus] = useAiStatus();
-  const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [proposals, setProposals] = useState<{ action: Action; keep: boolean }[]>([]);
   const record = day(date);
   const [minutes, setMinutes] = useState(record.adjust?.minutes ?? data.settings.profile?.minutes ?? 45);
   const [fatigue, setFatigue] = useState(record.adjust?.fatigue ?? 2);
-  useEffect(() => { getMeta<boolean>('aiConsent').then((v) => setConsent(!!v)); }, []);
   const world: World = { settings: data.settings, days: data.days, workouts: data.workouts, foods, today };
   const location = record.location ?? data.settings.defaultLocation;
   const code = planFor(date, data.settings).code;
@@ -86,10 +84,13 @@ export function Coach() {
 
       <Card title="Demander au coach IA" action={status && <span className="muted small">{status.used} / {status.quota} ce mois-ci</span>}>
         {!status?.enabled ? <Empty>Le coach IA n’est pas encore activé (ou tu n’es pas connecté). Tout le reste fonctionne sans lui.</Empty>
-          : !consent ? (
+          : !status.consent ? (
             <>
               <p>Pour répondre, le coach envoie à Ollama Cloud (serveurs surtout aux États-Unis) ta demande, ton objectif, tes contraintes de santé, ton calendrier, tes menus et tes dernières séances. Ni ton nom, ni ton e-mail, ni tes photos.</p>
-              <button type="button" className="primary" onClick={async () => { await setMeta('aiConsent', true); setConsent(true); }}>J’accepte</button>
+              <a href="#/confidentialite">Lire la politique de confidentialité</a>
+              <button type="button" className="primary" onClick={async () => {
+                try { await giveConsent('ai', true); await setMeta('aiConsent', true); await readStatus(); } catch { notify('Impossible pour le moment.'); }
+              }}>J’accepte</button>
             </>
           ) : (
             <>

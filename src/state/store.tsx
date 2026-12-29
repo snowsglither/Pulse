@@ -141,7 +141,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const next = { ...current, settings };
       commit(next);
       storage.saveSettings(settings).catch(fail);
-      const rules = (s: Settings) => JSON.stringify([s.excludedTerms, s.excludedFoods, s.useWhey, s.potatoMax, s.targets, s.refusedRecipes]);
+      const rules = (s: Settings) => JSON.stringify([s.excludedTerms, s.excludedFoods, s.useWhey, s.potatoMax, s.targets, s.refusedRecipes, s.extendedFoods]);
       if (rules(before) !== rules(settings)) {
         const ctx = buildContext(settings);
         const targetsChanged = JSON.stringify([before.targets, before.potatoMax]) !== JSON.stringify([settings.targets, settings.potatoMax]);

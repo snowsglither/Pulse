@@ -1,4 +1,5 @@
 import type { Item, Recipe, RecipeSlot, Role, SauceId } from '../types';
+import { EXTRA_RECIPES } from './recipes-extra';
 
 export const SAUCES: Record<SauceId, { name: string; items: Item[] }> = {
   none: { name: 'Sans sauce', items: [] },
@@ -19,7 +20,7 @@ function r(slot: RecipeSlot, id: string, name: string, protein: string, prep: nu
   return { id, name, slot, protein, prep, cook, items: items(spec), sauce, steps, economic, quick, airfryer };
 }
 
-export const RECIPES: Recipe[] = [
+const BASE_RECIPES: Recipe[] = [
   // ——— Déjeuners ———
   r('breakfast', 'b-omelette-tartines', 'Omelette et tartines', 'oeufs', 5, 5, 'p:oeuf:3 c:pain:80 x:lait:250', 'none',
     ['Battre les œufs avec une pincée de sel.', 'Cuire à feu moyen 3 à 4 min dans une poêle antiadhésive, jusqu’à ce que le centre soit pris.', 'Griller le pain et servir avec le verre de lait.'],
@@ -152,4 +153,5 @@ export const RECIPES: Recipe[] = [
   r('snack', 's-shake', 'Shake de whey au lait', 'whey', 2, 0, 'p:whey:30 x:lait:250', 'none',
     ['Secouer la whey avec le lait.'], 'Facultatif.', '2 minutes.'),
 ];
+export const RECIPES: Recipe[] = [...BASE_RECIPES, ...EXTRA_RECIPES];
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((x) => [x.id, x]));

@@ -5,14 +5,16 @@ import { supabase } from '../sync/client';
 import { useAccess } from './Gate';
 import { Card, Empty, fmt, NumberField, PageHead } from './common';
 
-interface Row { id: string; email: string; display_name: string; pulse_id: string; role: string; status: string; confirmed: boolean; ai_limit: number; ai_requests: number; ai_tokens: number }
+interface Row { id: string; email: string; display_name: string; pulse_id: string; role: string; status: string; confirmed: boolean; ai_limit: number; ai_budget: number; ai_requests: number; ai_tokens: number; ai_cost: number }
+interface Config { ai_enabled: boolean; ai_monthly_requests: number; ai_monthly_budget_usd: number }
+const usd = (v: number) => `${Number(v).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} $`;
 const STATUS: Record<string, string> = { pending: 'En attente', approved: 'Accepté', rejected: 'Refusé', suspended: 'Suspendu', revoked: 'Révoqué' };
 
 export function Admin() {
   const { account } = useAccess();
   const { notify } = useStore();
   const [rows, setRows] = useState<Row[]>([]);
-  const [config, setConfig] = useState<{ ai_enabled: boolean; ai_monthly_requests: number } | null>(null);
+  const [config, setConfig] = useState<Config | null>(null);
   const [ollama, setOllama] = useState<string>('');
 
   const load = async () => {
@@ -25,14 +27,15 @@ export function Admin() {
   useEffect(() => { if (account?.role === 'owner') load(); }, [account?.role]);
   if (account?.role !== 'owner') return <div><h1>Administration</h1><Empty>Réservé à l’administrateur.</Empty></div>;
 
-  const set = async (row: Row, status: string, limit = row.ai_limit) => {
-    const { error } = await supabase.rpc('admin_set_account', { target: row.id, new_status: status, new_limit: Math.min(1000, Math.round(limit)) });
+  const set = async (row: Row, status: string, limit = row.ai_limit, budget = Number(row.ai_budget)) => {
+    const { error } = await supabase.rpc('admin_set_account', { target: row.id, new_status: status, new_limit: Math.min(100000, Math.round(limit)), new_budget: Math.min(1000, budget) });
     if (error) notify(error.message.includes('confirmée') ? 'Cette adresse e-mail n’est pas encore confirmée.' : 'Modification impossible.');
     load();
   };
-  const setAi = async (enabled: boolean, requests: number) => {
-    if (enabled && !config?.ai_enabled && !confirm('Activer l’IA peut consommer du crédit payant sur ton compte Ollama. Continuer ?')) return;
-    const { error } = await supabase.rpc('admin_set_config', { enabled, requests: Math.round(requests) });
+  const setAi = async (patch: Partial<Config>) => {
+    const next = { ...config!, ...patch };
+    if (next.ai_enabled && !config!.ai_enabled && !confirm('Activer l’IA consomme le crédit de ton compte Ollama, dans les limites fixées ici. Continuer ?')) return;
+    const { error } = await supabase.rpc('admin_set_config', { enabled: next.ai_enabled, requests: Math.min(100000, Math.round(next.ai_monthly_requests)), budget: Math.min(10000, Number(next.ai_monthly_budget_usd)) });
     if (error) notify('Modification impossible.');
     load();
   };
@@ -52,8 +55,9 @@ export function Admin() {
         {rows.map((r) => (
           <div key={r.id} className="account-row">
             <p><b>{r.display_name || r.email}</b> <span className="muted small">{r.email} · {r.pulse_id}</span><br />
-              <span className="muted small">{r.role === 'owner' ? 'Administrateur' : STATUS[r.status]}{r.confirmed ? '' : ' · e-mail non confirmé'} · IA ce mois : {r.ai_requests} demandes, {fmt(r.ai_tokens)} jetons</span></p>
-            <NumberField label="Demandes IA / mois" value={r.ai_limit} max={1000} onCommit={(v) => set(r, r.status, v ?? 0)} />
+              <span className="muted small">{r.role === 'owner' ? 'Administrateur' : STATUS[r.status]}{r.confirmed ? '' : ' · e-mail non confirmé'} · IA ce mois : {r.ai_requests} demandes, {fmt(r.ai_tokens)} jetons, {usd(r.ai_cost)}</span></p>
+            <NumberField label="Demandes IA / mois" value={r.ai_limit} max={100000} onCommit={(v) => set(r, r.status, v ?? 0)} />
+            <NumberField label="Budget IA / mois ($)" value={Number(r.ai_budget)} max={1000} onCommit={(v) => set(r, r.status, r.ai_limit, v ?? 0)} />
             {r.role !== 'owner' && (
               <div className="actions">
                 {r.status !== 'approved' && <button type="button" className="primary" disabled={!r.confirmed} onClick={() => set(r, 'approved')}>{r.status === 'pending' ? 'Accepter' : 'Réactiver'}</button>}
@@ -71,9 +75,12 @@ export function Admin() {
       </Card>
       {config && (
         <Card title="Consommation IA">
-          <label className="toggle"><input type="checkbox" checked={config.ai_enabled} onChange={(e) => setAi(e.target.checked, config.ai_monthly_requests)} /> Coach IA activé</label>
-          <NumberField label="Plafond de demandes par mois, tous comptes confondus" value={config.ai_monthly_requests} max={100000} onCommit={(v) => setAi(config.ai_enabled, v ?? 0)} />
-          <p className="muted">Ce mois-ci : {rows.reduce((n, r) => n + r.ai_requests, 0)} demandes, {fmt(rows.reduce((n, r) => n + Number(r.ai_tokens), 0))} jetons.</p>
+          <label className="toggle"><input type="checkbox" checked={config.ai_enabled} onChange={(e) => setAi({ ai_enabled: e.target.checked })} /> Coach IA activé</label>
+          <div className="row">
+            <NumberField label="Demandes par mois, tous comptes" value={config.ai_monthly_requests} max={100000} onCommit={(v) => setAi({ ai_monthly_requests: v ?? 0 })} />
+            <NumberField label="Budget par mois, tous comptes ($)" value={Number(config.ai_monthly_budget_usd)} max={10000} onCommit={(v) => setAi({ ai_monthly_budget_usd: v ?? 0 })} />
+          </div>
+          <p className="muted">Ce mois-ci : {rows.reduce((n, r) => n + r.ai_requests, 0)} demandes, {fmt(rows.reduce((n, r) => n + Number(r.ai_tokens), 0))} jetons, {usd(rows.reduce((n, r) => n + Number(r.ai_cost), 0))} estimés d’après le tarif public.</p>
           <button type="button" onClick={balance}>Voir mon solde Ollama (gratuit)</button>
           {ollama && <pre className="small">{ollama}</pre>}
         </Card>

@@ -107,6 +107,10 @@ export function Settings() {
     <div>
       <PageHead title="Paramètres" />
       <Account />
+      <a href="#/confidentialite">Politique de confidentialité</a>
+      <Card title="Variété des repas">
+        <label className="toggle"><input type="checkbox" checked={data.settings.extendedFoods} onChange={(e) => updateSettings((s) => ({ ...s, extendedFoods: e.target.checked }))} /> Proposer aussi les aliments ajoutés (poissons, légumineuses, fruits, céréales…)</label>
+      </Card>
       {(data.settings.refusedExercises.length > 0 || data.settings.refusedRecipes.length > 0) && (
         <Card title="Propositions écartées">
           <p className="muted">{data.settings.refusedExercises.length} exercice(s), {data.settings.refusedRecipes.length} recette(s).</p>

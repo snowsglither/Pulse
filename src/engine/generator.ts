@@ -12,6 +12,7 @@ const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\
 
 export function foodExcluded(foodId: string, foods: Record<string, Food>, settings: Settings): boolean {
   if (settings.excludedFoods.includes(foodId)) return true;
+  if (!settings.extendedFoods && foods[foodId]?.extra) return true;
   if (foodId === 'whey' && !settings.useWhey) return true;
   const name = ' ' + plain(foods[foodId]?.name ?? foodId) + ' ';
   return settings.excludedTerms.some((term) => {

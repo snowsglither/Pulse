@@ -34,3 +34,18 @@ PWA (GitHub Pages) ── session ──> Supabase : Postgres + RLS, Auth, Stora
 
 SMTP dédié (l’envoi intégré de Supabase n’atteint que l’équipe du projet), obligations RGPD pour des données de santé,
 plus de recettes pour les régimes restrictifs.
+
+## Fermeture, consentements, budget et notifications
+
+- **Fermé par défaut** : sans compte approuvé, seuls la connexion et la politique de confidentialité s’affichent. Hors connexion, le dernier compte approuvé sur l’appareil reste admis.
+- **Consentements** : santé (exigé par les règles de la base avant toute écriture) et IA (exigé par la fonction `coach` et `ai_reserve`), horodatés et retirables.
+- **Budget IA** : demandes et dollars, par compte et au total, réglables dans Administration. Le coût maximal est réservé avant l’appel puis remplacé par le coût réel, estimé au tarif public.
+- **Isolation de l’IA** : la fonction `coach` ne lit aucune donnée d’utilisateur ; elle reçoit ce que l’application du compte connecté lui envoie. En séance commune, seuls les participants ayant accepté l’IA sont transmis.
+- **Notifications** : la fonction `push` choisit les destinataires d’après la base (demande, invitation, séance), sans répétition sous 10 minutes. Sur iPhone : application ajoutée à l’écran d’accueil, puis « Activer les notifications ».
+- **Variété** : les aliments ajoutés au catalogue d’origine ne servent qu’aux profils qui les acceptent (questionnaire ou Paramètres).
+
+E-mails : [SMTP.md](SMTP.md). Base de connaissances : [CONNAISSANCES.md](CONNAISSANCES.md).
+
+## Évaluation du modèle
+
+`tests/coach.eval.test.ts` : 25 appels (6 profils fictifs × 4 situations, plus une séance commune). Payante, ignorée par défaut. Jetons et coûts sont écrits dans `coach-eval.json`.

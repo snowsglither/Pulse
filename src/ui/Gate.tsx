@@ -2,20 +2,20 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { defaultSettings } from '../data/defaults';
 import { loadData, wipeAll } from '../storage/db';
 import { useStore } from '../state/store';
-import { invoke, readAccess, type Access } from '../sync/account';
+import { giveConsent, invoke, readAccess, signOut, type Access } from '../sync/account';
 import { linkedUser, recovering, supabase, syncNow } from '../sync/client';
 import { Account } from './Account';
 import { Logo } from './Logo';
+import { HealthConsent, Privacy } from './Privacy';
 import { Questionnaire } from './Questionnaire';
 import { Card } from './common';
 
-const Ctx = createContext<Access>({ isPrivate: false, account: null });
+const Ctx = createContext<Access>({ account: null });
 export const useAccess = () => useContext(Ctx);
 
 const REFUSED: Record<string, string> = {
   rejected: 'Ta demande d’inscription a été refusée.', suspended: 'Ton accès est suspendu.', revoked: 'Ton accès a été retiré.',
 };
-const signOut = () => supabase.auth.signOut({ scope: 'local' });
 
 export function Gate({ children }: { children: ReactNode }) {
   const { data, reload, notify, toast } = useStore();
@@ -24,6 +24,12 @@ export function Gate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
   const [recover, setRecover] = useState(recovering);
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const change = () => setHash(location.hash);
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
 
   const check = useCallback(async () => { setAccess(await readAccess()); setLinked((await linkedUser()) ?? null); }, []);
   useEffect(() => {
@@ -40,7 +46,7 @@ export function Gate({ children }: { children: ReactNode }) {
   }, [check]);
 
   const account = access?.account ?? null;
-  const waiting = !!access?.isPrivate && account?.status === 'pending';
+  const waiting = account?.status === 'pending';
   useEffect(() => {
     if (!waiting || !account) return;
     invoke('push', { action: 'signup' }).catch(() => {}); // prévient l’administrateur une seule fois
@@ -52,12 +58,13 @@ export function Gate({ children }: { children: ReactNode }) {
 
   if (!access || linked === undefined) return <div className="boot"><span className="spinner" />Ouverture de PULSE…</div>;
   const inside = <Ctx.Provider value={access}>{children}</Ctx.Provider>;
-  if (!access.isPrivate) return inside;
 
   const page = (content: ReactNode) => (
     <div className="gate"><Logo />{content}<div className="toast" role="status">{toast && <span>{toast}</span>}</div></div>
   );
-  if (!account || recover) return page(<><p className="muted">Application privée : connecte-toi ou demande un accès.</p><Account required /></>);
+  // lisible avant toute inscription
+  if (hash === '#/confidentialite' && (!account || account.status !== 'approved' || !linked)) return page(<><Privacy /><a href="#/">Retour</a></>);
+  if (!account || recover) return page(<><p className="muted">Application privée : connecte-toi ou demande un accès.</p><Account required /><a href="#/confidentialite">Confidentialité</a></>);
   if (account.status !== 'approved') {
     return page(
       <Card title={account.status === 'pending' ? 'En attente d’approbation' : 'Accès fermé'}>
@@ -82,6 +89,7 @@ export function Gate({ children }: { children: ReactNode }) {
     try {
       if (!send) await wipeAll();
       if (!send) await loadData(defaultSettings());
+      await giveConsent('health', true);
       const { data: auth } = await supabase.auth.getSession();
       if (!(await syncNow(auth.session, true))) throw new Error('hors connexion');
       await reload();
@@ -109,7 +117,7 @@ export function Gate({ children }: { children: ReactNode }) {
         <p>Tes données (profil, santé, repas, séances) sont enregistrées dans ton compte en ligne, visibles par toi seul dans l’application. L’hébergeur est Supabase, à Francfort.</p>
         {personal && <p className="note">Cet appareil contient déjà des données. Ne les envoie que si elles sont à toi.</p>}
         <div className="actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => link(true)}>{personal ? 'Ce sont les miennes : les envoyer' : 'Continuer'}</button>
+          <HealthConsent disabled={busy} label={personal ? 'Ce sont les miennes : les envoyer' : 'Continuer'} onAccept={() => link(true)} />
           {personal && <button type="button" className="danger" disabled={busy} onClick={() => { if (confirm('Effacer définitivement les données de cet appareil ?')) link(false); }}>Repartir de zéro</button>}
           <button type="button" onClick={signOut}>Se déconnecter</button>
         </div>

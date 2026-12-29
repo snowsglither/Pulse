@@ -9,13 +9,11 @@ const cors = {
 };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// Un seul modèle (le plus économique qui sache appeler des outils) ; seuls le budget de réponse et la réflexion changent.
-const TASKS: Record<string, { maxTokens: number; think: boolean }> = {
-  chat: { maxTokens: 1500, think: false },
-  adjust: { maxTokens: 1500, think: false },
-  programme: { maxTokens: 4000, think: true },
-  together: { maxTokens: 3000, think: true },
-};
+// La qualité prime : le modèle réfléchit avant de répondre ; seul le budget de réponse varie.
+const TASKS: Record<string, { maxTokens: number }> = { chat: { maxTokens: 4000 }, adjust: { maxTokens: 4000 }, programme: { maxTokens: 10000 }, together: { maxTokens: 8000 } };
+// Tarif Ollama Cloud de gemma4, en dollars par million de jetons (relevé le 29/12/2026).
+const PRICE = { input: 0.14, output: 0.40 };
+const cost = (input: number, output: number) => (input * PRICE.input + output * PRICE.output) / 1e6;
 const TOOL = {
   type: 'function',
   function: {
@@ -52,7 +50,7 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: auth } = await admin.auth.getUser(req.headers.get('Authorization')?.replace('Bearer ', '') ?? '');
   if (!auth.user) return reply(401, { error: 'non connecté' });
-  const { data: profile } = await admin.from('profiles').select('status, role').eq('id', auth.user.id).single();
+  const { data: profile } = await admin.from('profiles').select('status, role, ai_consent_at').eq('id', auth.user.id).single();
   if (profile?.status !== 'approved') return reply(403, { error: 'compte non approuvé' });
 
   const raw = await req.text();
@@ -75,7 +73,10 @@ Deno.serve(async (req) => {
   const task = TASKS[body.task ?? ''];
   if (!task || typeof body.message !== 'string' || !body.message.trim() || body.message.length > 2000) return reply(400, { error: 'demande incomplète' });
   if (!key) return reply(503, { error: 'clé absente' });
-  const reserved = await admin.rpc('ai_reserve', { account: auth.user.id, task: body.task, model: MODEL });
+  if (!profile.ai_consent_at) return reply(403, { error: 'consentement requis' });
+  // on réserve le coût maximal possible avant l'appel, puis on le remplace par le coût réel
+  const estimate = cost((SYSTEM.length + raw.length) / 3, task.maxTokens);
+  const reserved = await admin.rpc('ai_reserve', { account: auth.user.id, task: body.task, model: MODEL, estimate });
   if (reserved.error) return reply(429, { error: reserved.error.message });
 
   const history = (Array.isArray(body.history) ? body.history.slice(-6) : [])
@@ -86,7 +87,7 @@ Deno.serve(async (req) => {
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(120000),
       body: JSON.stringify({
-        model: MODEL, stream: false, think: task.think, options: { num_predict: task.maxTokens }, tools: [TOOL],
+        model: MODEL, stream: false, think: true, options: { num_predict: task.maxTokens }, tools: [TOOL],
         messages: [
           { role: 'system', content: SYSTEM },
           { role: 'system', content: `Données : ${JSON.stringify(body.context ?? {})}` },
@@ -95,12 +96,16 @@ Deno.serve(async (req) => {
         ],
       }),
     });
+    if (!response.ok) await admin.from('ai_usage').update({ cost_usd: 0 }).eq('id', reserved.data); // refusé par Ollama : rien n'est facturé
     if (!response.ok) return reply(502, { error: response.status === 402 || response.status === 429 ? 'crédit épuisé' : 'modèle indisponible' });
     const result = await response.json();
     let args = result.message?.tool_calls?.[0]?.function?.arguments;
     if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = undefined; } }
-    await admin.from('ai_usage').update({ ok: true, prompt_tokens: result.prompt_eval_count ?? 0, completion_tokens: result.eval_count ?? 0 }).eq('id', reserved.data);
+    const usage = { prompt: result.prompt_eval_count ?? 0, completion: result.eval_count ?? 0 };
+    const spent = cost(usage.prompt, usage.completion);
+    await admin.from('ai_usage').update({ ok: true, prompt_tokens: usage.prompt, completion_tokens: usage.completion, cost_usd: spent }).eq('id', reserved.data);
     return reply(200, {
+      usage: { ...usage, cost: spent },
       text: String(args?.explication ?? result.message?.content ?? '').slice(0, 2000),
       actions: Array.isArray(args?.actions) ? args.actions : [],
     });

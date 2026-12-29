@@ -20,9 +20,21 @@ async function importProfile(page: Page) {
 }
 const names = (page: Page) => page.locator('.meal-name span').allTextContents();
 
+const SERVER = 'https://klkptrgpmdgitleteuml.supabase.co';
+async function fakeSession(page: Page) {
+  await page.route(`${SERVER}/**`, (route) => (route.request().url().includes('/rest/v1/profiles')
+    ? route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { role: 'owner', status: 'approved', pulse_id: 'PLS-ESSAI000', display_name: 'Essai' } })
+    : route.abort()));
+  await page.addInitScript(() => localStorage.setItem('sb-klkptrgpmdgitleteuml-auth-token', JSON.stringify({
+    access_token: 'essai', refresh_token: 'essai', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800,
+    user: { id: '00000000-0000-0000-0000-000000000000', email: 'essai@test.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+  })));
+}
+// le service worker contournerait le faux serveur (WebKit) : bloqué, sauf pour le parcours hors connexion
+test.use({ serviceWorkers: 'block' });
 test.beforeEach(async ({ page }) => {
-  // les parcours locaux ne dépendent pas du serveur
-  await page.route('**/klkptrgpmdgitleteuml.supabase.co/**', (route) => route.abort());
+  // session et compte fictifs : le serveur n'est jamais joint pendant ces parcours
+  await fakeSession(page);
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('dialog', (d) => d.accept());
@@ -272,7 +284,16 @@ for (const width of [320, 375, 390, 430, 768, 1366, 1920, 2560]) {
   });
 }
 
-test('hors connexion après installation ; sans compte, rien ne sort hormis la question « application privée ? »', async ({ page, context }) => {
+test.describe('installation', () => {
+test.use({ serviceWorkers: 'allow' });
+test('hors connexion après installation ; seule la vérification du compte sort', async ({ page, context }) => {
+  // le service worker de WebKit échappe à page.route : la réponse fictive est donnée dans la page
+  await page.addInitScript((server) => {
+    const real = window.fetch.bind(window);
+    window.fetch = (input, init) => (String(input instanceof Request ? input.url : input).startsWith(`${server}/rest/v1/profiles`) && navigator.onLine
+      ? Promise.resolve(new Response(JSON.stringify({ role: 'owner', status: 'approved', pulse_id: 'PLS-ESSAI000', display_name: 'Essai' }), { headers: { 'content-type': 'application/json' } }))
+      : real(input, init));
+  }, SERVER);
   const external: string[] = [];
   context.on('request', (r) => { if (!r.url().startsWith('http://localhost:4173/') && !/^(data|blob):/.test(r.url())) external.push(r.url()); });
   await open(page);
@@ -291,7 +312,8 @@ test('hors connexion après installation ; sans compte, rien ne sort hormis la q
     return images.length;
   });
   expect(missing).toBeGreaterThan(0);
-  expect(external.filter((url) => url !== 'https://klkptrgpmdgitleteuml.supabase.co/rest/v1/rpc/app_is_private')).toEqual([]);
+  expect(external.filter((url) => !url.startsWith(`${SERVER}/rest/v1/profiles`))).toEqual([]);
+});
 });
 
 test('sans IA, moins de temps donne une séance plus courte', async ({ page }) => {
@@ -307,11 +329,26 @@ test('sans IA, moins de temps donne une séance plus courte', async ({ page }) =
   expect(await page.locator('article.exercise').count()).toBeLessThan(count);
 });
 
-test('coach et Together restent utilisables sans compte, sans débordement', async ({ page }) => {
+test('coach, Together et confidentialité s’affichent sans débordement', async ({ page }) => {
   for (const [hash, title] of [['coach', 'Coach'], ['ensemble', 'PULSE Together'], ['administration', 'Administration']]) {
     await open(page, `#/${hash}`);
     await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
-  await expect(page.getByText('Réservé à l’administrateur.')).toBeVisible();
+  await page.goto('./#/confidentialite');
+  await expect(page.getByRole('heading', { name: 'Confidentialité', exact: true })).toBeVisible();
+});
+
+test('fermé par défaut : sans compte, aucune donnée ni menu, même si le serveur ne répond pas', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.route(`${SERVER}/**`, (route) => route.abort());
+  for (const hash of ['', '#/entrainement', '#/parametres', '#/administration']) {
+    await page.goto(`http://localhost:4173/${hash}`);
+    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
+    await expect(page.locator('.meal-name')).toHaveCount(0);
+  }
+  await page.goto('http://localhost:4173/#/confidentialite');
+  await expect(page.getByRole('heading', { name: 'Confidentialité', exact: true })).toBeVisible();
+  await context.close();
 });

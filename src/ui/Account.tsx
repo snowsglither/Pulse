@@ -5,6 +5,8 @@ import { useStore } from '../state/store';
 import { linkedUser, recovering, redirectTo, supabase, syncNow } from '../sync/client';
 import { Card } from './common';
 import { useAccess } from './Gate';
+import { HealthConsent } from './Privacy';
+import { enableNotifications, giveConsent, signOut } from '../sync/account';
 import { syncPhotos } from '../sync/photos';
 
 const MESSAGES: Record<string, string> = {
@@ -66,7 +68,8 @@ export function Account({ required = false }: { required?: boolean }) {
     if (linked && linked !== session!.user.id) {
       if (!confirm('Cet appareil contient les données d’un autre compte. Les effacer d’ici avant de continuer ?')) return;
       await wipeAll();
-    } else if (!confirm('Envoyer les données de cet appareil (repas, séances, mesures, profil, santé) vers ton compte en ligne ?')) return;
+    }
+    try { await giveConsent('health', true); } catch { return notify('Impossible pour le moment : ton compte doit être accepté et le réseau disponible.'); }
     await synchronize(true);
   };
   const removeAccount = () => act(async () => {
@@ -114,11 +117,20 @@ export function Account({ required = false }: { required?: boolean }) {
                 }} /> Synchroniser aussi mes photos de progression (espace privé)</label>
               </>
             : <p className="muted">Synchronisation pas encore activée sur cet appareil : rien n’a été envoyé.</p>}
+          {linked !== session.user.id && access.account?.status === 'approved' && <HealthConsent disabled={busy} label="Activer la synchronisation" onAccept={enable} />}
           <div className="actions">
             {linked === session.user.id
               ? <button type="button" className="primary" disabled={busy} onClick={() => synchronize(false)}>Synchroniser maintenant</button>
-              : <button type="button" className="primary" disabled={busy} onClick={enable}>Activer la synchronisation</button>}
-            <button type="button" disabled={busy} onClick={() => act(() => supabase.auth.signOut({ scope: 'local' }))}>Se déconnecter</button>
+              : null}
+            <button type="button" disabled={busy} onClick={() => act(signOut)}>Se déconnecter</button>
+            {access.account?.status === 'approved' && <button type="button" onClick={() => enableNotifications().then(notify, () => notify('Activation impossible.'))}>Activer les notifications</button>}
+            {linked === session.user.id && <button type="button" onClick={() => act(async () => {
+              if (!confirm('Retirer ton consentement ? La synchronisation et le coach IA s’arrêtent. Les données déjà en ligne restent jusqu’à la suppression du compte.')) return;
+              await giveConsent('health', false);
+              await setMeta('syncUser', null);
+              await setMeta('aiConsent', false);
+              notify('Consentement retiré.');
+            })}>Retirer mon consentement</button>}
             {access.account?.role !== 'owner' && <button type="button" className="danger" disabled={busy} onClick={removeAccount}>Supprimer mon compte</button>}
             {access.account?.role === 'owner' && <a className="button" href="#/administration">Administration</a>}
           </div>
