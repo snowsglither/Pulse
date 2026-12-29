@@ -2,6 +2,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { getMeta, localStore, setMeta, trackExisting } from '../storage/db';
 import { sync, type Remote, type RemoteRow } from './engine';
+import type { Choice } from './merge';
 
 const URL = 'https://klkptrgpmdgitleteuml.supabase.co';
 const KEY = 'sb_publishable_mzDukzSVutFwf2xa0Ywqcw_bhT6-TAd';
@@ -39,7 +40,7 @@ const remote: Remote = {
 };
 
 export const linkedUser = () => getMeta<string>('syncUser');
-let running: Promise<{ pulled: number; pushed: number; lost: string[]; aside?: unknown }> | null = null;
+let running: Promise<{ pulled: number; pushed: number; lost: string[]; choices: Choice[] }> | null = null;
 /** Une seule synchronisation à la fois. Ne fait rien tant que l’appareil n’est pas rattaché au compte connecté. */
 export async function syncNow(session: Session | null, first = false) {
   if (!session || !navigator.onLine) return null;
@@ -47,8 +48,11 @@ export async function syncNow(session: Session | null, first = false) {
     await trackExisting();
   } else if ((await linkedUser()) !== session.user.id) return null;
   running ??= sync(localStore, remote, { first }).then(async (r) => {
-    // une version mise de côté n'est jamais écrasée par une suivante : la première est la plus ancienne
-    if (r.aside && !(await getMeta('avantMiseAJour'))) await setMeta('avantMiseAJour', r.aside);
+    // les choix restent proposés, même après fermeture, jusqu'à ce qu'ils soient faits
+    if (r.choices.length) {
+      const before = (await getMeta<Choice[]>('conflits')) ?? [];
+      await setMeta('conflits', [...before.filter((x) => !r.choices.some((y) => y.id === x.id)), ...r.choices]);
+    }
     // ce que la fusion n'a pas pu garder reste affiché jusqu'à ce qu'on l'ait lu
     if (r.lost.length) window.dispatchEvent(new CustomEvent('pulse-conflit', { detail: r.lost }));
     return r;

@@ -18,6 +18,7 @@ const LABEL: Record<string, string> = {
 export function mergeSettings(base: Obj, local: Obj, remote: Obj, localNewer: boolean, name: (id: string) => string = (id) => id) {
   const data: Obj = {};
   const lost: string[] = [];
+  const choices: Choice[] = [];
   const pick = (a: unknown, b: unknown) => (localNewer ? a : b);
   /** Trois versions d'une même valeur ; `conflict` seulement si les deux côtés l'ont changée différemment. */
   const three = (b: unknown, l: unknown, r: unknown) => (same(l, r) || same(r, b) ? { value: l, conflict: false } : same(l, b) ? { value: r, conflict: false } : { value: pick(l, r), conflict: true });
@@ -25,7 +26,11 @@ export function mergeSettings(base: Obj, local: Obj, remote: Obj, localNewer: bo
   // sans nouveau plan d'un côté ou de l'autre, chaque valeur se fusionne seule (les calories ne suivent pas l'eau)
   const newPlan = !same(local.goalPlan ?? null, base.goalPlan ?? null) || !same(remote.goalPlan ?? null, base.goalPlan ?? null);
   const goalBoth = newPlan && GOAL.some((k) => !same(local[k], base[k])) && GOAL.some((k) => !same(remote[k], base[k])) && GOAL.some((k) => !same(local[k], remote[k]));
-  if (goalBoth) lost.push(LABEL.objectif);
+  if (goalBoth) {
+    lost.push(LABEL.objectif);
+    const goalOf = (s: Obj) => Object.fromEntries(GOAL.map((k) => [k, s[k]]));
+    choices.push({ id: 'goal', key: 'goal', here: goalOf(local), there: goalOf(remote) });
+  }
   for (const key of new Set([...Object.keys(local), ...Object.keys(remote)])) {
     const b = base[key], l = local[key], r = remote[key];
     if (goalBoth && GOAL.includes(key)) {
@@ -33,7 +38,9 @@ export function mergeSettings(base: Obj, local: Obj, remote: Obj, localNewer: bo
       // l'eau n'est pas liée à l'objectif : la seule modification qui en a été faite est gardée
       if (key === 'daily') {
         const [bw, lw, rw] = [b, l, r].map((x) => (x as Obj | undefined)?.waterMl);
-        data[key] = { ...(data[key] as Obj), waterMl: three(bw, lw, rw).value };
+        const water = three(bw, lw, rw);
+        data[key] = { ...(data[key] as Obj), waterMl: water.value };
+        if (water.conflict) choices.push({ id: 'daily.waterMl', key: 'daily', field: 'waterMl', here: lw, there: rw });
       }
       continue;
     }
@@ -45,7 +52,10 @@ export function mergeSettings(base: Obj, local: Obj, remote: Obj, localNewer: bo
       for (const id of new Set([...Object.keys(lm), ...Object.keys(rm)])) {
         const one = three(bm[id], lm[id], rm[id]);
         if (one.value !== undefined) out[id] = one.value;
-        if (one.conflict) lost.push(`${LABEL[key] ?? key} : ${name(id)}`);
+        if (one.conflict) {
+          lost.push(`${LABEL[key] ?? key} : ${name(id)}`);
+          if (key === 'daily' || key === 'pantry') choices.push({ id: `${key}.${id}`, key, field: id, here: lm[id], there: rm[id] });
+        }
       }
       data[key] = out;
     } else if (SETS.includes(key)) {
@@ -65,26 +75,30 @@ export function mergeSettings(base: Obj, local: Obj, remote: Obj, localNewer: bo
       lost.push(LABEL[key] ?? key);
     }
   }
-  return { data, lost: [...new Set(lost)] };
+  return { data, lost: [...new Set(lost)], choices };
 }
 
-export interface Difference { label: string; mine: string; theirs: string; restore: (current: Obj) => Obj }
-const DAILY: [string, string, string][] = [['kcal', 'Calories par jour', 'kcal'], ['proteinMin', 'Protéines minimum', 'g'], ['proteinMax', 'Protéines maximum', 'g'], ['carbs', 'Glucides', 'g'], ['fat', 'Lipides', 'g'], ['waterMl', 'Eau', 'ml']];
+/** Deux valeurs différentes d'un même réglage : celle de cet appareil (here) et celle de l'autre (there). */
+export interface Choice { id: string; key: 'daily' | 'pantry' | 'goal'; field?: string; here: unknown; there: unknown }
+const DAILY: Record<string, [string, string]> = { kcal: ['Calories par jour', 'kcal'], proteinMin: ['Protéines minimum', 'g'], proteinMax: ['Protéines maximum', 'g'], carbs: ['Glucides', 'g'], fat: ['Lipides', 'g'], waterMl: ['Eau', 'ml'] };
 
-/** Ce que cet appareil avait avant la fusion et qui diffère de la version retenue : chaque valeur peut être reprise. */
-export function differences(aside: Obj, current: Obj, name: (id: string) => string = (id) => id): Difference[] {
-  const out: Difference[] = [];
-  const text = (v: unknown, unit: string) => (v == null ? 'rien' : `${Math.round(Number(v))} ${unit}`.trim());
-  const [a, c] = [aside, current].map((x) => (x.daily ?? {}) as Obj);
-  for (const [key, label, unit] of DAILY) {
-    if (a[key] != null && !same(a[key], c[key])) out.push({ label, mine: text(a[key], unit), theirs: text(c[key], unit), restore: (s) => ({ ...s, daily: { ...(s.daily as Obj), [key]: a[key] } }) });
+export function describeChoice(choice: Choice, name: (id: string) => string = (id) => id) {
+  const [label, unit] = choice.key === 'daily' ? DAILY[choice.field!] ?? [choice.field!, ''] : [choice.key === 'pantry' ? `Frigo : ${name(choice.field!)}` : 'Objectif', ''];
+  const text = (v: unknown) => (v == null ? 'rien'
+    : choice.key === 'goal' ? `${Math.round(Number((v as { daily?: { kcal?: number } }).daily?.kcal))} kcal par jour`
+    : `${Math.round(Number(v))} ${unit}`.trim());
+  return { label, here: text(choice.here), there: text(choice.there) };
+}
+
+/** Les réglages après avoir gardé une des deux valeurs. */
+export function applyChoice(settings: Obj, choice: Choice, side: 'here' | 'there'): Obj {
+  const value = choice[side];
+  if (choice.key === 'goal') {
+    const chosen = value as Obj;
+    const water = (settings.daily as Obj | undefined)?.waterMl; // l'eau n'est pas liée à l'objectif
+    return { ...settings, ...chosen, daily: { ...(chosen.daily as Obj), waterMl: water } };
   }
-  const [mine, theirs] = [aside, current].map((x) => (x.pantry ?? {}) as Obj);
-  for (const id of Object.keys(mine)) {
-    if (!same(mine[id], theirs[id])) out.push({ label: `Frigo : ${name(id)}`, mine: text(mine[id], ''), theirs: text(theirs[id], ''), restore: (s) => ({ ...s, pantry: { ...(s.pantry as Obj), [id]: mine[id] } }) });
-  }
-  if (!same(aside.goalPlan ?? null, current.goalPlan ?? null) && aside.goalPlan) {
-    out.push({ label: 'Objectif', mine: 'celui de cet appareil', theirs: 'celui de l’autre appareil', restore: (s) => ({ ...s, ...Object.fromEntries(GOAL.map((k) => [k, aside[k]])) }) });
-  }
-  return out;
+  const map = { ...(settings[choice.key] as Obj) };
+  if (value === undefined) delete map[choice.field!]; else map[choice.field!] = value;
+  return { ...settings, [choice.key]: map };
 }

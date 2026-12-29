@@ -4,7 +4,7 @@ import { useStore } from '../state/store';
 import { useSync } from '../sync/useSync';
 import { Admin } from './Admin';
 import { BASE_FOODS } from '../data/foods';
-import { Aside } from './Aside';
+import { Conflicts } from './Conflicts';
 import { updateApp } from './common';
 import { Calendar } from './Calendar';
 import { Chef } from './Chef';
@@ -100,7 +100,7 @@ export function App() {
         {!online && <p className="offline" role="status">Hors connexion : l’application reste utilisable, tes données sont enregistrées sur l’appareil.</p>}
         {updated && <p className="note" role="status">Une nouvelle version de PULSE est prête. Tes données restent sur l’appareil. <button type="button" onClick={updateApp}>Mettre PULSE à jour</button></p>}
         {lost.length > 0 && <p className="warning" role="alert"><span>Modifié sur deux appareils à la fois ; seule la version la plus récente est gardée pour : {lost.map((x) => x.replace(/: (.+)$/, (_, id) => `: ${BASE_FOODS.find((f) => f.id === id)?.name ?? id}`)).join(', ')}. Vérifie ces valeurs.</span><button type="button" onClick={() => setLost([])}>Vu</button></p>}
-        <Aside signal={lost} />
+        <Conflicts signal={lost} />
         <PageBoundary key={page}><Page /></PageBoundary>
       </main>
       <nav className="tabbar" aria-label="Navigation">

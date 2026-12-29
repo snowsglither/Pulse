@@ -1,6 +1,6 @@
 /** Synchronisation indépendante de l’interface et de Supabase (testable avec de faux appareils). */
 import type { Day, Meal, Slot } from '../types';
-import { mergeSettings } from './merge';
+import { mergeSettings, type Choice } from './merge';
 
 export type Kind = 'settings' | 'day' | 'workout' | 'active';
 export interface Row { kind: Kind; id: string; data: unknown; modified_at: string }
@@ -48,7 +48,7 @@ export async function sync(local: Local, remote: Remote, { first = false, now = 
   const rows = await remote.pull(since);
   let changed = 0, latest = since;
   const lost: string[] = [];
-  let aside: unknown;
+  const choices: Choice[] = [];
   for (const row of rows) {
     if (!latest || row.synced_at > latest) latest = row.synced_at;
     const remoteAt = Date.parse(row.modified_at);
@@ -73,9 +73,8 @@ export async function sync(local: Local, remote: Remote, { first = false, now = 
       // sans version commune (modification faite avant la mise à jour), rien n'est retiré : les deux côtés sont gardés
       const merged = mergeSettings((mine.base ?? {}) as Record<string, unknown>, mine.data as Record<string, unknown>, row.data as Record<string, unknown>, mine.at > remoteAt);
       lost.push(...merged.lost);
+      choices.push(...merged.choices);
       if (!mine.base && !same(merged.data, row.data)) lost.push(UNSHARED);
-      // sans version commune, on ne sait pas qui a changé quoi : la version de l'appareil est gardée de côté
-      if (!mine.base && !same(merged.data, mine.data)) aside = mine.data;
       if (same(merged.data, row.data)) await takeRemote();
       else {
         if (!same(merged.data, mine.data)) changed++;
@@ -91,5 +90,5 @@ export async function sync(local: Local, remote: Remote, { first = false, now = 
     for (const entry of pending) await local.clean(entry);
   }
   if (latest) await local.setSince(latest);
-  return { pulled: changed, pushed: pending.length, lost, aside };
+  return { pulled: changed, pushed: pending.length, lost, choices };
 }

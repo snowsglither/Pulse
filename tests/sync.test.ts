@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { differences } from '../src/sync/merge';
+import { applyChoice, describeChoice } from '../src/sync/merge';
 import { mergeDay, sync, type Entry, type Local, type Remote, type RemoteRow } from '../src/sync/engine';
 import type { Day, Meal } from '../src/types';
 
@@ -151,34 +151,49 @@ describe('réglages modifiés sur deux appareils', () => {
   });
 });
 
-describe('modifications faites avant la mise à jour (aucune version commune)', () => {
+describe('réglages modifiés sur deux appareils', () => {
   const start = { daily: { kcal: 2700, waterMl: 2000 }, pantry: {}, goalPlan: null };
-  async function pair(withBase: boolean) {
+  /** Le PC modifie d'abord, hors connexion ; le téléphone modifie ensuite et envoie. */
+  async function pair(withBase: boolean, pcDaily: object, phoneDaily: object) {
     const cloud = server(), phone = device(), pc = device();
     phone.store.set('settings:settings', { kind: 'settings', id: 'settings', data: structuredClone(start), at: T, dirty: true });
     await sync(phone.local, cloud, { now: T });
     await sync(pc.local, cloud, { first: true, now: T + 1 });
     const edit = (d: ReturnType<typeof device>, daily: object, at: number) => {
       const e = d.store.get('settings:settings')!;
+      // sans base : la modification a été faite sous l'ancienne version, qui n'en gardait pas
       d.store.set('settings:settings', { ...e, ...(withBase ? {} : { base: undefined }), data: { ...(e.data as typeof start), daily }, at, dirty: true });
     };
-    edit(pc, { kcal: 2345, waterMl: 2000 }, T + 1000);
-    edit(phone, { kcal: 2700, waterMl: 2750 }, T + 2000);
+    edit(pc, pcDaily, T + 1000);
+    edit(phone, phoneDaily, T + 2000);
     await sync(phone.local, cloud, { now: T + 3000 });
     const result = await sync(pc.local, cloud, { now: T + 4000 });
-    return { result, data: pc.store.get('settings:settings')!.data as typeof start };
+    const data = () => pc.store.get('settings:settings')!.data as typeof start;
+    const keep = async (id: string, side: 'here' | 'there') => {
+      const e = pc.store.get('settings:settings')!;
+      pc.store.set('settings:settings', { ...e, data: applyChoice(e.data as any, result.choices.find((c) => c.id === id)!, side), at: T + 5000, dirty: true });
+      await sync(pc.local, cloud, { now: T + 6000 });
+      await sync(phone.local, cloud, { now: T + 7000 });
+      return { pc: data().daily, phone: (phone.store.get('settings:settings')!.data as typeof start).daily };
+    };
+    return { result, data, keep };
   }
-  it('avec une version commune : les calories d’un appareil et l’eau de l’autre sont gardées', async () => {
-    const { result, data } = await pair(true);
-    expect(data.daily).toEqual({ kcal: 2345, waterMl: 2750 });
-    expect(result.aside).toBeUndefined();
+  it('réglages différents, version commune : les deux sont gardés sans rien demander', async () => {
+    const { result, data } = await pair(true, { kcal: 2345, waterMl: 2000 }, { kcal: 2700, waterMl: 2750 });
+    expect(data().daily).toEqual({ kcal: 2345, waterMl: 2750 });
+    expect(result.choices).toEqual([]);
   });
-  it('sans version commune : la version de l’appareil est mise de côté et chaque valeur peut être reprise', async () => {
-    const { result, data } = await pair(false);
-    expect(result.lost).toContain('objectif du jour : kcal');
-    const list = differences(result.aside as Record<string, unknown>, data as unknown as Record<string, unknown>);
-    const calories = list.find((d) => d.label === 'Calories par jour')!;
-    expect(calories.mine).toBe('2345 kcal');
-    expect((calories.restore(data as any).daily as typeof start.daily).kcal).toBe(2345);
+  it('même réglage : le conflit montre les deux valeurs et le choix s’applique aux deux appareils', async () => {
+    for (const side of ['here', 'there'] as const) {
+      const { result, keep } = await pair(true, { kcal: 2345, waterMl: 2000 }, { kcal: 2450, waterMl: 2000 });
+      expect(result.choices.map((c) => describeChoice(c))).toEqual([{ label: 'Calories par jour', here: '2345 kcal', there: '2450 kcal' }]);
+      const kcal = side === 'here' ? 2345 : 2450;
+      expect(await keep('daily.kcal', side)).toEqual({ pc: { kcal, waterMl: 2000 }, phone: { kcal, waterMl: 2000 } });
+    }
+  });
+  it('sans version commune : rien n’est perdu, chaque valeur différente est proposée', async () => {
+    const { result, keep } = await pair(false, { kcal: 2345, waterMl: 2000 }, { kcal: 2700, waterMl: 2750 });
+    expect(result.choices.map((c) => c.id).sort()).toEqual(['daily.kcal', 'daily.waterMl']);
+    expect(await keep('daily.kcal', 'here')).toEqual({ pc: { kcal: 2345, waterMl: 2750 }, phone: { kcal: 2345, waterMl: 2750 } });
   });
 });
