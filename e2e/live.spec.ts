@@ -164,6 +164,7 @@ test.describe.serial('parcours réels', () => {
     const [{ pulse_id }] = await b.get('profiles?select=pulse_id');
     await pc.goto('./#/ensemble');
     await friend.goto('./#/ensemble');
+    await friend.waitForTimeout(4000);
     await pc.getByLabel('Identifiant PULSE d’un proche').fill(pulse_id);
     await pc.getByRole('button', { name: 'Ajouter' }).click();
     await friend.getByRole('button', { name: 'Accepter' }).click({ timeout: 30000 }); // sans rechargement
@@ -178,7 +179,16 @@ test.describe.serial('parcours réels', () => {
     await pc.getByRole('button', { name: 'Adapter avec le coach' }).click();
     const reply = await (await answered).json();
     log('séance commune :', reply.usage?.prompt, '+', reply.usage?.completion, 'jetons ;', reply.text?.slice(0, 200));
-    await expect.poll(async () => JSON.stringify((await b.get(`shared_sessions?select=plan&id=eq.${shared.id}`))[0].plan), { timeout: 30000 }).not.toBe(JSON.stringify(shared.plan));
+    const proposed = (reply.actions ?? []).find((x: any) => Array.isArray(x.exercises))?.exercises ?? [];
+    log('proposé :', proposed.map((x: any) => `${x.exercise} ${x.sets}×${x.reps}`).join(', '));
+    expect(proposed.length, 'le coach propose un programme commun').toBeGreaterThan(0);
+    // les deux comptes lisent le même plan, et il correspond à la proposition acceptée
+    await expect.poll(async () => (await b.get(`shared_sessions?select=plan&id=eq.${shared.id}`))[0].plan.map((x: any) => x.exercise), { timeout: 30000 })
+      .toEqual(expect.arrayContaining([proposed[0].exercise]));
+    const [{ plan }] = await b.get(`shared_sessions?select=plan&id=eq.${shared.id}`);
+    expect((await a.get(`shared_sessions?select=plan&id=eq.${shared.id}`))[0].plan).toEqual(plan);
+    const shares = await a.get('shared_participants?select=share');
+    expect(shares.map((s: any) => s.share.ia), 'les deux niveaux sont transmis au coach').toEqual([true, true]);
     const personal = JSON.stringify((await settings(pc)).sessions);
     for (const page of [pc, friend]) {
       await page.getByRole('button', { name: 'Démarrer ma séance' }).click();

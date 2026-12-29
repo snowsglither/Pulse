@@ -74,9 +74,12 @@ export const decide = async (p: Proposal, shared: Shared, accept: boolean) => {
 /** Recharge à chaque changement visible par ce compte (les règles RLS s’appliquent aussi au temps réel). */
 export function watch(onChange: () => void) {
   let channel = supabase.channel(`together-${Math.random().toString(36).slice(2)}`);
-  for (const table of ['shared_sessions', 'shared_participants', 'shared_proposals']) {
+  for (const table of ['shared_sessions', 'shared_participants', 'shared_proposals', 'friendships']) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, onChange);
   }
-  channel.subscribe();
-  return () => { void supabase.removeChannel(channel); };
+  // ce qui arrive pendant la connexion, ou pendant que l'iPhone dort, ne serait jamais diffusé : on relit
+  channel.subscribe((status) => { if (status === 'SUBSCRIBED') onChange(); });
+  const visible = () => { if (document.visibilityState === 'visible') onChange(); };
+  document.addEventListener('visibilitychange', visible);
+  return () => { document.removeEventListener('visibilitychange', visible); void supabase.removeChannel(channel); };
 }

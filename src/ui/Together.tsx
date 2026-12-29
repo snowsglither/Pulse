@@ -7,7 +7,6 @@ import { available, createWorkout, fits } from '../engine/training';
 import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
 import { invoke, notifyPush } from '../sync/account';
-import { getMeta } from '../storage/db';
 import * as api from '../sync/together';
 import type { Location, SessionCode } from '../types';
 import { coachError, useAiStatus } from './Coach';
@@ -25,8 +24,6 @@ export function Together() {
   const [form, setForm] = useState({ code: 'A' as SessionCode, location: 'gym' as Location, date: today, time: '', minutes: 45, friends: [] as string[] });
   const [shareHealth, setShareHealth] = useState(false);
   const [ai] = useAiStatus();
-  const [shareAi, setShareAi] = useState(false);
-  useEffect(() => { getMeta<boolean>('aiConsent').then((v) => setShareAi(!!v)); }, []);
   const me = account?.userId ?? '';
 
   const load = useCallback(() => api.loadTogether().then((s) => { setState(s); setOffline(false); }, () => setOffline(true)), []);
@@ -40,7 +37,7 @@ export function Together() {
   const friends = state?.friendships.filter((f) => f.status === 'accepted').map((f) => (f.requester === me ? f.addressee : f.requester)) ?? [];
   // partage volontaire : niveau, objectif et, seulement si coché, les contraintes physiques
   const share = (): api.Share => ({
-    niveau: data.settings.profile?.level, objectif: data.settings.profile?.goal, ia: shareAi,
+    niveau: data.settings.profile?.level, objectif: data.settings.profile?.goal, ia: !!ai?.consent, // consentement enregistré sur le compte, identique sur tous les appareils
     ...(shareHealth ? { contraintes: (data.settings.profile?.constraints.join(', ') || data.settings.medicalNote).slice(0, 300) } : {}),
   });
 
