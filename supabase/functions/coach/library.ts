@@ -131,3 +131,16 @@ export function consenting(rows: ParticipantRow[], consented: Set<string>): Reco
   return rows.filter((r) => r.status === 'accepted' && consented.has(r.user_id))
     .map((r, i) => ({ personne: i + 1, ...Object.fromEntries(SHARED.filter((k) => r.share?.[k] != null).map((k) => [k, r.share![k]])) }));
 }
+
+/** Consignes rendues par le modèle pour une séance commune : une par personne transmise, texte court. */
+export function advice(raw: unknown, people: number): { personne: number; consigne: string }[] {
+  let list: unknown = raw;
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch { return []; } }
+  if (!Array.isArray(list)) return [];
+  const seen = new Map<number, string>();
+  for (const x of list as { personne?: unknown; consigne?: unknown }[]) {
+    const n = Number(x?.personne), text = String(x?.consigne ?? '').trim().slice(0, 220);
+    if (Number.isInteger(n) && n >= 1 && n <= people && text && !seen.has(n)) seen.set(n, text);
+  }
+  return [...seen].sort((a, b) => a[0] - b[0]).map(([personne, consigne]) => ({ personne, consigne }));
+}

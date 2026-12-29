@@ -52,8 +52,8 @@ export function Together() {
     const exercises = EXERCISES.filter((e) => !e.source && fits(e, s.location) && available(e, data.settings)) // l'invité n'a pas mes fiches de bibliothèque
      .map((e) => `${e.id} | ${e.name} | ${e.muscles.join(', ')}`);
     try {
-      const result = await invoke<{ text: string; actions: any[]; participants?: unknown[] }>('coach', {
-        task: 'together', message: `Prépare la séance commune du ${s.date}, ${s.minutes} min maximum, adaptée au niveau de chaque participant. Dans l’explication, dis en une phrase par personne (personne 1, personne 2…) son niveau et ce qu’elle ajuste (séries, répétitions, charge ou effort). Réponds avec une seule action create (name, location ${s.location}, exercises).`,
+      const result = await invoke<{ text: string; actions: any[]; participants?: { niveau?: string }[]; ordre?: string[]; consignes?: { personne: number; consigne: string }[] }>('coach', {
+        task: 'together', message: `Prépare la séance commune du ${s.date}, ${s.minutes} min maximum, adaptée au niveau de chaque participant. Réponds avec une seule action create (name, location ${s.location}, exercises).`,
         // les participants ne sont pas envoyés d'ici : le serveur les lit en base et vérifie l'accord de chacun à cet instant
         context: { sessionId: s.id, seancePrevue: s.name, lieu: s.location, minutes: s.minutes, exercices: exercises, planActuel: s.plan },
       });
@@ -77,7 +77,14 @@ export function Together() {
       const left = participants.filter((p) => p.status === 'accepted').length - (result.participants?.length ?? 0);
       const without = left > 0 ? `\n\nPréparée sans les informations de ${left} participant${left > 1 ? 's' : ''} qui n’utilise${left > 1 ? 'nt' : ''} pas le coach.` : '';
       const names = plan.map((x: any) => `${EXERCISE_BY_ID[x.exercise].name} ${x.sets}×${x.reps}`).join('\n');
-      if (confirm(`${result.text}\n\n${names}${shortened}${without}\n\nAppliquer à la séance commune ? (Tes programmes personnels ne changent pas.)`)) { await api.setPlan(s.id, plan, `Commune · ${summarize(plan.map((x: any) => ({ exercise: EXERCISE_BY_ID[x.exercise], sets: x.sets, reps: x.reps }))).dominant}`); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
+      // une ligne par personne transmise au coach, avec ce qu'il conseille ; sinon la règle que l'application applique vraiment
+      const each = (result.participants ?? []).map((p, i) => {
+        const level = { debutant: 'débutant', intermediaire: 'intermédiaire', avance: 'avancé' }[p.niveau ?? ''] ?? 'niveau non précisé';
+        const advised = result.consignes?.find((c) => c.personne === i + 1)?.consigne;
+        const who = result.ordre?.[i];
+        return `${who ? name(who) : `Personne ${i + 1}`} (${level}) : ${advised ?? `pas de consigne du coach ; ${p.niveau === 'debutant' ? '3 séries maximum' : 'dosage commun'}, ses propres charges.`}`;
+      }).join('\n');
+      if (confirm(`${result.text}\n\n${each}\n\n${names}${shortened}${without}\n\nAppliquer à la séance commune ? (Tes programmes personnels ne changent pas.)`)) { await api.setPlan(s.id, plan, `Commune · ${summarize(plan.map((x: any) => ({ exercise: EXERCISE_BY_ID[x.exercise], sets: x.sets, reps: x.reps }))).dominant}`); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
     } catch (e) { notify(coachError(e)); }
   });
 

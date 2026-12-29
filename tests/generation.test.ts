@@ -5,7 +5,7 @@ import { EXERCISES, type Exercise } from '../src/data/exercises';
 import { foodTable } from '../src/data/foods';
 import { planFor } from '../src/engine/calendar';
 import { apply, askedMinutes, choices, describe as tell, proposalMinutes, review, validate, type Action, type World } from '../src/engine/coach';
-import { consenting } from '../supabase/functions/coach/library';
+import { advice, consenting } from '../supabase/functions/coach/library';
 import { available, fits, resolveSession, totalMinutes } from '../src/engine/training';
 
 const today = '2027-02-01';
@@ -178,5 +178,14 @@ describe('séance commune : ce qui part au modèle', () => {
     const sent = JSON.stringify(consenting(rows, new Set(['a'])));
     expect(sent).not.toMatch(/MARQUEUR|debutant|seche/);
     expect(sent).not.toMatch(/user_id|"ia"/);
+  });
+});
+
+describe('séance commune : une consigne par personne', () => {
+  it('garde une phrase par participant, écarte le reste', () => {
+    const raw = [{ personne: 2, consigne: 'b' }, { personne: 1, consigne: ' a ' }, { personne: 3, consigne: 'inconnue' }, { personne: 1, consigne: 'doublon' }, { personne: 0 }];
+    expect(advice(raw, 2)).toEqual([{ personne: 1, consigne: 'a' }, { personne: 2, consigne: 'b' }]);
+    expect(advice(JSON.stringify(raw), 1)).toEqual([{ personne: 1, consigne: 'a' }]);
+    expect(advice('pas du JSON', 2)).toEqual([]);
   });
 });

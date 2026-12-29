@@ -273,7 +273,8 @@ test.describe.serial('parcours réels', () => {
     const request = response.request().postDataJSON();
     expect(request.context.participants, 'l’application n’envoie aucune donnée de participant').toBeUndefined();
     log('envoyé au modèle :', JSON.stringify(reply.participants), '|', reply.usage?.prompt, '+', reply.usage?.completion, 'jetons |', reply.text?.slice(0, 260));
-    return { sent: reply.participants as any[], text: String(reply.text ?? ''), message: asked, sessionId: request.context.sessionId as string };
+    log('consignes :', JSON.stringify(reply.consignes));
+    return { sent: reply.participants as any[], advice: reply.consignes as { personne: number; consigne: string }[], text: String(reply.text ?? ''), message: asked, sessionId: request.context.sessionId as string };
   }
   async function invite() {
     await pc.goto('./#/ensemble');
@@ -318,7 +319,7 @@ test.describe.serial('parcours réels', () => {
     await pc.goto('./#/ensemble');
     const alone = await adapt();
     expect(alone.sent.map((p) => p.niveau)).toEqual(['intermediaire']);
-    expect(JSON.stringify(alone.sent)).not.toMatch(/debutant|masse/);
+    expect(JSON.stringify(alone.sent), 'rien de la personne qui refuse').not.toContain('debutant'); // « masse » peut être l’objectif de l’hôte
     expect(alone.message).toContain('Préparée sans les informations de 1 participant');
     await pc.getByRole('button', { name: 'Annuler', exact: true }).click();
     await expect(pc.getByRole('button', { name: 'Adapter avec le coach' })).toHaveCount(0);
@@ -330,8 +331,11 @@ test.describe.serial('parcours réels', () => {
     await invite();
     const both = await adapt();
     expect(both.sent.map((p) => p.niveau).sort()).toEqual(['debutant', 'intermediaire']);
-    expect(both.text.toLowerCase(), 'le coach dit ce que chacun ajuste').toMatch(/débutant|personne 2/);
-    expect(both.text.toLowerCase()).toMatch(/intermédiaire|personne 1/);
+    expect(both.advice.map((c) => c.personne), 'une consigne du coach par personne').toEqual([1, 2]);
+    expect(both.advice[0].consigne).not.toBe(both.advice[1].consigne);
+    expect(both.message).toMatch(/\(débutant\) : /);
+    expect(both.message).toMatch(/\(intermédiaire\) : /);
+    expect(both.message).not.toContain('pas de consigne du coach');
     const [{ plan }] = await b.get(`shared_sessions?select=plan&id=eq.${both.sessionId}`);
     expect((await a.get(`shared_sessions?select=plan&id=eq.${both.sessionId}`))[0].plan).toEqual(plan);
     expect(plan.length).toBeGreaterThan(0);
@@ -351,7 +355,12 @@ test.describe.serial('parcours réels', () => {
   });
 
   test('isolation : un compte ne lit pas les données de l’autre', async () => {
+    // un souvenir propre à l'hôte : sans lui, l'absence de fuite ne prouverait rien
+    if (!JSON.stringify(await settings(pc)).toLowerCase().includes('burpee')) await coach(pc, 'Retiens que je déteste les burpees.');
+    await expect.poll(async () => JSON.stringify(await settings(pc)).toLowerCase()).toContain('burpee');
+    await syncNow(pc);
     const a = await api('essai-c@test.invalid'), b = await api('essai-d@test.invalid');
+    expect(JSON.stringify(await a.get('records?select=data&kind=eq.settings')).toLowerCase(), 'le souvenir est bien sur le serveur').toContain('burpee');
     for (const table of ['records', 'profiles', 'ai_usage']) {
       const rows = await b.get(`${table}?select=*`);
       const leaked = Array.isArray(rows) ? rows.filter((r) => (r.user_id ?? r.id) === a.id) : [];

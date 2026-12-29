@@ -1,7 +1,7 @@
 // Seul point qui parle à Ollama Cloud. La clé vit dans les secrets de la fonction, jamais dans l'application.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { MODEL, SYSTEM } from './knowledge.ts';
-import { unwrap, consenting } from './library.ts';
+import { unwrap, consenting, advice } from './library.ts';
 import { resolveLogs, search, searchExercises, searchStudies, type Found, type Safety } from './search.ts';
 
 const cors = {
@@ -114,13 +114,16 @@ Deno.serve(async (req) => {
   if (!profile.ai_consent_at) return reply(403, { error: 'consentement requis' });
   // séance commune : la liste envoyée par l'application est ignorée, le serveur la reconstruit
   let participants: Record<string, unknown>[] | undefined;
+  let order: string[] | undefined; // qui est « personne 1, 2… » : rendu à l'hôte, jamais envoyé au modèle
   if (body.task === 'together') {
     const { sessionId, participants: _ignored, ...context } = (body.context ?? {}) as Record<string, unknown>;
     const { data: shared } = await admin.from('shared_sessions').select('id').eq('id', String(sessionId)).eq('host', auth.user.id).maybeSingle();
     if (!shared) return reply(403, { error: 'séance commune introuvable : recharge l’application' });
     const { data: rows } = await admin.from('shared_participants').select('user_id, status, share').eq('session_id', shared.id);
     const { data: agreed } = await admin.from('profiles').select('id').in('id', (rows ?? []).map((r) => r.user_id)).eq('status', 'approved').not('ai_consent_at', 'is', null);
-    participants = consenting(rows ?? [], new Set((agreed ?? []).map((p) => p.id)));
+    const consented = new Set((agreed ?? []).map((p) => p.id));
+    participants = consenting(rows ?? [], consented);
+    order = (rows ?? []).filter((r) => r.status === 'accepted' && consented.has(r.user_id)).map((r) => r.user_id);
     body.context = { ...context, participants };
   }
   // on réserve un coût large avant l'appel (plusieurs tours possibles), puis on le remplace par le coût réel
@@ -155,6 +158,12 @@ Deno.serve(async (req) => {
         return data.map((k: any) => `## ${k.title} (${k.stance} ; preuve : ${k.evidence} ; vérifié : ${k.checked}, sans relecture humaine)\n${k.body}${k.risk ? `\nPrécautions : ${k.risk}` : ''}`).join('\n');
       } catch { return 'Recherche indisponible pour le moment : ne complète pas de mémoire les valeurs manquantes.'; }
     };
+    // séance commune : une consigne par personne est exigée, avec son niveau
+    const people = body.task === 'together' ? participants?.length ?? 0 : 0;
+    const propose = !people ? TOOL : { ...TOOL, function: { ...TOOL.function, parameters: { ...TOOL.function.parameters,
+      required: ['explication', 'actions', 'parPersonne'],
+      properties: { ...TOOL.function.parameters.properties, parPersonne: list(object({ personne: { type: 'number' },
+        consigne: str('une phrase : son niveau et ce que cette personne ajuste (séries, répétitions, charge ou effort)') }), `exactement ${people} élément(s), un par participant`) } } } };
     let result: any;
     let proposal: any;
     let retries = 0;
@@ -162,7 +171,7 @@ Deno.serve(async (req) => {
       const response = await fetch('https://ollama.com/api/chat', {
         method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000),
         // au dernier tour, plus de recherche : il faut conclure
-        body: JSON.stringify({ model: MODEL, stream: false, think: retries === 0, options: { num_predict: task.maxTokens }, tools: round < ROUNDS - 1 && !retries ? [...LOOKUPS, TOOL] : [TOOL], messages }),
+        body: JSON.stringify({ model: MODEL, stream: false, think: retries === 0, options: { num_predict: task.maxTokens }, tools: round < ROUNDS - 1 && !retries ? [...LOOKUPS, propose] : [propose], messages }),
       });
       if (!response.ok) {
         await save(false); // un appel refusé par Ollama n'est pas facturé ; les tours précédents le sont
@@ -173,6 +182,12 @@ Deno.serve(async (req) => {
       usage.completion += result.eval_count ?? 0;
       const calls: any[] = result.message?.tool_calls ?? [];
       proposal = calls.find((c) => c.function?.name === 'proposer');
+      if (proposal && people && retries < 1 && advice(parse(proposal.function.arguments).parPersonne, people).length < people) {
+        messages.push(result.message, { role: 'tool', tool_name: 'proposer', content: `Incomplet : rappelle « proposer » avec la même séance et « parPersonne », une consigne pour chacune des ${people} personnes.` });
+        proposal = undefined;
+        retries++;
+        continue;
+      }
       if (proposal) break;
       const searches = calls.filter((c) => LOOKUPS.some((l) => l.function.name === c.function?.name)).slice(0, 8);
       if (searches.length) {
@@ -218,6 +233,8 @@ Deno.serve(async (req) => {
       sources: [...sources].slice(0, 4).map(([url, titre]) => ({ url, titre })),
       // l'hôte voit exactement ce qui a été transmis au modèle sur les participants
       participants,
+      ordre: order,
+      consignes: people ? advice(args.parPersonne, people) : undefined,
     });
   } catch {
     return reply(502, { error: 'modèle indisponible' });
