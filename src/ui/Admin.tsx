@@ -90,13 +90,13 @@ export function Admin() {
   );
 }
 
-interface Sheet { id: number; title: string; body: string; status: string; evidence: string; sources: { titre: string; url: string }[] }
+interface Sheet { id: number; title: string; body: string; status: string; evidence: string; stance: string; checked: string; sources: { titre: string; url: string }[] }
 /** Les fiches du coach : rédigées par IA d'après des sources, à relire avant de les marquer vérifiées. */
 function Knowledge() {
   const [sheets, setSheets] = useState<Sheet[]>([]);
   const [gaps, setGaps] = useState<{ query: string; hits: number }[]>([]);
   const load = () => Promise.all([
-    supabase.from('knowledge').select('id, title, body, status, evidence, sources').order('status').order('title'),
+    supabase.from('knowledge').select('id, title, body, status, evidence, stance, checked, sources').order('status').order('title'),
     supabase.from('knowledge_gaps').select('query, hits').order('hits', { ascending: false }).limit(20),
   ]).then(([a, b]) => { setSheets((a.data ?? []) as Sheet[]); setGaps(b.data ?? []); });
   useEffect(() => { load(); }, []);
@@ -106,7 +106,7 @@ function Knowledge() {
       {sheets.map((s) => (
         <details key={s.id} className="history">
           <summary>{s.title} · {s.status === 'verifie' ? 'relue' : s.status === 'propose' ? 'en attente' : 'sourcée, non relue'}</summary>
-          <p>{s.body}</p><p className="muted small">Niveau de preuve : {s.evidence}</p>
+          <p>{s.body}</p><p className="muted small">Niveau de preuve : {s.evidence} · {s.stance} · vérifiée sur : {s.checked}</p>
           <ul>{s.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer">{x.titre}</a></li>)}</ul>
           <div className="actions">
             {s.status !== 'verifie' && <button type="button" onClick={() => set(s.id, 'verifie')}>Marquer comme relue</button>}

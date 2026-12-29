@@ -914,3 +914,202 @@ Schémas d'exercices et silhouettes : créés pour ce projet.
 - `w741.webp` : TRX/Rings Face Pull — tuna2, CC BY-SA 4.0, https://wger.de/fr/exercise/2766/view/
 - `w742.webp` : TRX/Rings Dip — tuna2, CC BY-SA 4.0, https://wger.de/fr/exercise/2767/view/
 - `w743.webp` : Single-Arm Backpack Row — AlejandroOS, CC BY-SA 4.0, https://wger.de/fr/exercise/2773/view/
+
+### Illustrations (Everkinetic, fond blanc ajouté et converties en WebP)
+
+Source : https://github.com/everkinetic/data — Everkinetic (Greg Priday), CC BY-SA 4.0.
+
+- `ek0005-1.webp` : Haussement d'épaules — Everkinetic, CC BY-SA 4.0
+- `ek0005-2.webp` : Haussement d'épaules — Everkinetic, CC BY-SA 4.0
+- `ek0008-1.webp` : Front Raise (Cable) — Everkinetic, CC BY-SA 4.0
+- `ek0008-2.webp` : Front Raise (Cable) — Everkinetic, CC BY-SA 4.0
+- `ek0013-1.webp` : Smith Machine Upright Row — Everkinetic, CC BY-SA 4.0
+- `ek0013-2.webp` : Smith Machine Upright Row — Everkinetic, CC BY-SA 4.0
+- `ek0014-1.webp` : Upright Barbell Row — Everkinetic, CC BY-SA 4.0
+- `ek0014-2.webp` : Upright Barbell Row — Everkinetic, CC BY-SA 4.0
+- `ek0015-1.webp` : Upright Cable Row — Everkinetic, CC BY-SA 4.0
+- `ek0015-2.webp` : Upright Cable Row — Everkinetic, CC BY-SA 4.0
+- `ek0025-1.webp` : Seated Cable Rows — Everkinetic, CC BY-SA 4.0
+- `ek0025-2.webp` : Seated Cable Rows — Everkinetic, CC BY-SA 4.0
+- `ek0029-1.webp` : T-Bar row — Everkinetic, CC BY-SA 4.0
+- `ek0029-2.webp` : T-Bar row — Everkinetic, CC BY-SA 4.0
+- `ek0030-1.webp` : Barbell Shrug — Everkinetic, CC BY-SA 4.0
+- `ek0030-2.webp` : Barbell Shrug — Everkinetic, CC BY-SA 4.0
+- `ek0033-1.webp` : Front Dumbbell Raise — Everkinetic, CC BY-SA 4.0
+- `ek0033-2.webp` : Front Dumbbell Raise — Everkinetic, CC BY-SA 4.0
+- `ek0034-1.webp` : Cable Internal Rotation — Everkinetic, CC BY-SA 4.0
+- `ek0034-2.webp` : Cable Internal Rotation — Everkinetic, CC BY-SA 4.0
+- `ek0038-1.webp` : Dumbbell One-Arm Shoulder Press — Everkinetic, CC BY-SA 4.0
+- `ek0038-2.webp` : Dumbbell One-Arm Shoulder Press — Everkinetic, CC BY-SA 4.0
+- `ek0039-1.webp` : Dumbbell One-Arm Upright Row — Everkinetic, CC BY-SA 4.0
+- `ek0039-2.webp` : Dumbbell One-Arm Upright Row — Everkinetic, CC BY-SA 4.0
+- `ek0046-1.webp` : Bent-Arm Dumbbell Pullover — Everkinetic, CC BY-SA 4.0
+- `ek0046-2.webp` : Bent-Arm Dumbbell Pullover — Everkinetic, CC BY-SA 4.0
+- `ek0049-1.webp` : Close-Grip Barbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0049-2.webp` : Close-Grip Barbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0051-1.webp` : Decline Barbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0051-2.webp` : Decline Barbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0052-1.webp` : Développé couché décliné aux haltères — Everkinetic, CC BY-SA 4.0
+- `ek0052-2.webp` : Développé couché décliné aux haltères — Everkinetic, CC BY-SA 4.0
+- `ek0055-1.webp` : Dumbbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0055-2.webp` : Dumbbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0059-1.webp` : Hammer Grip Incline DB Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0059-2.webp` : Hammer Grip Incline DB Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0064-1.webp` : Wide-Grip Decline Barbell Pullover — Everkinetic, CC BY-SA 4.0
+- `ek0064-2.webp` : Wide-Grip Decline Barbell Pullover — Everkinetic, CC BY-SA 4.0
+- `ek0066-1.webp` : Machine Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0066-2.webp` : Machine Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0068-1.webp` : One Arm Dumbbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0068-2.webp` : One Arm Dumbbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0075-1.webp` : Push-Ups With Feet Elevated — Everkinetic, CC BY-SA 4.0
+- `ek0075-2.webp` : Push-Ups With Feet Elevated — Everkinetic, CC BY-SA 4.0
+- `ek0076-1.webp` : Push-Ups With Feet On An Exercise Ball — Everkinetic, CC BY-SA 4.0
+- `ek0076-2.webp` : Push-Ups With Feet On An Exercise Ball — Everkinetic, CC BY-SA 4.0
+- `ek0078-1.webp` : Smith Machine Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0078-2.webp` : Smith Machine Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0079-1.webp` : Straight-Arm Dumbbell Pullover — Everkinetic, CC BY-SA 4.0
+- `ek0079-2.webp` : Straight-Arm Dumbbell Pullover — Everkinetic, CC BY-SA 4.0
+- `ek0080-1.webp` : Incline Dumbbell Press — Everkinetic, CC BY-SA 4.0
+- `ek0080-2.webp` : Incline Dumbbell Press — Everkinetic, CC BY-SA 4.0
+- `ek0081-1.webp` : Smith Machine Incline Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0081-2.webp` : Smith Machine Incline Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0082-1.webp` : Wide-Grip Barbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0082-2.webp` : Wide-Grip Barbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0083-1.webp` : Wide-Grip Decline Barbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0083-2.webp` : Wide-Grip Decline Barbell Bench Press — Everkinetic, CC BY-SA 4.0
+- `ek0094-1.webp` : Upright Row - With Bands — Everkinetic, CC BY-SA 4.0
+- `ek0094-2.webp` : Upright Row - With Bands — Everkinetic, CC BY-SA 4.0
+- `ek0105-1.webp` : Superman — Everkinetic, CC BY-SA 4.0
+- `ek0105-2.webp` : Superman — Everkinetic, CC BY-SA 4.0
+- `ek0113-1.webp` : Planche latérale gauche — Everkinetic, CC BY-SA 4.0
+- `ek0113-2.webp` : Planche latérale gauche — Everkinetic, CC BY-SA 4.0
+- `ek0114-1.webp` : Barbell Lunge — Everkinetic, CC BY-SA 4.0
+- `ek0114-2.webp` : Barbell Lunge — Everkinetic, CC BY-SA 4.0
+- `ek0116-1.webp` : Battements de jambes — Everkinetic, CC BY-SA 4.0
+- `ek0116-2.webp` : Battements de jambes — Everkinetic, CC BY-SA 4.0
+- `ek0119-1.webp` : Seated Leg Curl — Everkinetic, CC BY-SA 4.0
+- `ek0119-2.webp` : Seated Leg Curl — Everkinetic, CC BY-SA 4.0
+- `ek0120-1.webp` : Standing Leg Curl — Everkinetic, CC BY-SA 4.0
+- `ek0120-2.webp` : Standing Leg Curl — Everkinetic, CC BY-SA 4.0
+- `ek0124-1.webp` : Squat à la machine Smith — Everkinetic, CC BY-SA 4.0
+- `ek0124-2.webp` : Squat à la machine Smith — Everkinetic, CC BY-SA 4.0
+- `ek0127-1.webp` : Presse à cuisses — Everkinetic, CC BY-SA 4.0
+- `ek0127-2.webp` : Presse à cuisses — Everkinetic, CC BY-SA 4.0
+- `ek0134-1.webp` : Barbell Step Ups — Everkinetic, CC BY-SA 4.0
+- `ek0134-2.webp` : Barbell Step Ups — Everkinetic, CC BY-SA 4.0
+- `ek0137-1.webp` : Dumbbell Step Ups — Everkinetic, CC BY-SA 4.0
+- `ek0137-2.webp` : Dumbbell Step Ups — Everkinetic, CC BY-SA 4.0
+- `ek0142-1.webp` : Leg Extensions — Everkinetic, CC BY-SA 4.0
+- `ek0142-2.webp` : Leg Extensions — Everkinetic, CC BY-SA 4.0
+- `ek0143-1.webp` : Narrow Stance Leg Press — Everkinetic, CC BY-SA 4.0
+- `ek0143-2.webp` : Narrow Stance Leg Press — Everkinetic, CC BY-SA 4.0
+- `ek0145-1.webp` : Narrow Stance Hack Squats — Everkinetic, CC BY-SA 4.0
+- `ek0145-2.webp` : Narrow Stance Hack Squats — Everkinetic, CC BY-SA 4.0
+- `ek0147-1.webp` : One Leg Barbell Squat — Everkinetic, CC BY-SA 4.0
+- `ek0147-2.webp` : One Leg Barbell Squat — Everkinetic, CC BY-SA 4.0
+- `ek0156-1.webp` : Thigh Abductor — Everkinetic, CC BY-SA 4.0
+- `ek0156-2.webp` : Thigh Abductor — Everkinetic, CC BY-SA 4.0
+- `ek0157-1.webp` : Thigh Adductor — Everkinetic, CC BY-SA 4.0
+- `ek0157-2.webp` : Thigh Adductor — Everkinetic, CC BY-SA 4.0
+- `ek0162-1.webp` : Bench Dips — Everkinetic, CC BY-SA 4.0
+- `ek0162-2.webp` : Bench Dips — Everkinetic, CC BY-SA 4.0
+- `ek0163-1.webp` : Cable Incline Pushdown — Everkinetic, CC BY-SA 4.0
+- `ek0163-2.webp` : Cable Incline Pushdown — Everkinetic, CC BY-SA 4.0
+- `ek0164-1.webp` : Cable Incline Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0164-2.webp` : Cable Incline Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0165-1.webp` : Cable Lying Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0165-2.webp` : Cable Lying Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0166-1.webp` : Cable One Arm Tricep Extension — Everkinetic, CC BY-SA 4.0
+- `ek0166-2.webp` : Cable One Arm Tricep Extension — Everkinetic, CC BY-SA 4.0
+- `ek0168-1.webp` : Decline Close-Grip Bench To Skull Crusher — Everkinetic, CC BY-SA 4.0
+- `ek0168-2.webp` : Decline Close-Grip Bench To Skull Crusher — Everkinetic, CC BY-SA 4.0
+- `ek0169-1.webp` : Decline Dumbbell Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0169-2.webp` : Decline Dumbbell Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0173-1.webp` : Dumbbell One-Arm Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0173-2.webp` : Dumbbell One-Arm Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0174-1.webp` : Incline Barbell Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0174-2.webp` : Incline Barbell Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0175-1.webp` : JM Press — Everkinetic, CC BY-SA 4.0
+- `ek0175-2.webp` : JM Press — Everkinetic, CC BY-SA 4.0
+- `ek0176-1.webp` : Kneeling Cable Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0176-2.webp` : Kneeling Cable Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0178-1.webp` : Low Cable Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0178-2.webp` : Low Cable Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0179-1.webp` : Lying Close-Grip Barbell Triceps Extension Behind The Head — Everkinetic, CC BY-SA 4.0
+- `ek0179-2.webp` : Lying Close-Grip Barbell Triceps Extension Behind The Head — Everkinetic, CC BY-SA 4.0
+- `ek0180-1.webp` : Lying Close-Grip Barbell Triceps Press To Chin — Everkinetic, CC BY-SA 4.0
+- `ek0180-2.webp` : Lying Close-Grip Barbell Triceps Press To Chin — Everkinetic, CC BY-SA 4.0
+- `ek0189-1.webp` : Reverse Grip Triceps Pushdown — Everkinetic, CC BY-SA 4.0
+- `ek0189-2.webp` : Reverse Grip Triceps Pushdown — Everkinetic, CC BY-SA 4.0
+- `ek0195-1.webp` : Développé couché prise serrée à la machine Smith — Everkinetic, CC BY-SA 4.0
+- `ek0195-2.webp` : Développé couché prise serrée à la machine Smith — Everkinetic, CC BY-SA 4.0
+- `ek0198-1.webp` : Standing Dumbbell Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0198-2.webp` : Standing Dumbbell Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0201-1.webp` : Standing Overhead Barbell Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0201-2.webp` : Standing Overhead Barbell Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0202-1.webp` : Standing Towel Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0202-2.webp` : Standing Towel Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0208-1.webp` : Weighted Ball Side Bend — Everkinetic, CC BY-SA 4.0
+- `ek0208-2.webp` : Weighted Ball Side Bend — Everkinetic, CC BY-SA 4.0
+- `ek0210-1.webp` : Machine Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0210-2.webp` : Machine Triceps Extension — Everkinetic, CC BY-SA 4.0
+- `ek0212-1.webp` : Standing Biceps Cable Curl — Everkinetic, CC BY-SA 4.0
+- `ek0212-2.webp` : Standing Biceps Cable Curl — Everkinetic, CC BY-SA 4.0
+- `ek0217-1.webp` : Cable Preacher Curl — Everkinetic, CC BY-SA 4.0
+- `ek0217-2.webp` : Cable Preacher Curl — Everkinetic, CC BY-SA 4.0
+- `ek0220-1.webp` : Curl biceps avec haltère — Everkinetic, CC BY-SA 4.0
+- `ek0220-2.webp` : Curl biceps avec haltère — Everkinetic, CC BY-SA 4.0
+- `ek0221-1.webp` : DB Cross Body Hammer Curls — Everkinetic, CC BY-SA 4.0
+- `ek0221-2.webp` : DB Cross Body Hammer Curls — Everkinetic, CC BY-SA 4.0
+- `ek0228-1.webp` : Flexor Incline Dumbbell Curls — Everkinetic, CC BY-SA 4.0
+- `ek0228-2.webp` : Flexor Incline Dumbbell Curls — Everkinetic, CC BY-SA 4.0
+- `ek0236-1.webp` : Preacher Curl Machine — Everkinetic, CC BY-SA 4.0
+- `ek0236-2.webp` : Preacher Curl Machine — Everkinetic, CC BY-SA 4.0
+- `ek0237-1.webp` : One Arm Dumbbell Preacher Curl — Everkinetic, CC BY-SA 4.0
+- `ek0237-2.webp` : One Arm Dumbbell Preacher Curl — Everkinetic, CC BY-SA 4.0
+- `ek0238-1.webp` : Overhead Cable Curl — Everkinetic, CC BY-SA 4.0
+- `ek0238-2.webp` : Overhead Cable Curl — Everkinetic, CC BY-SA 4.0
+- `ek0240-1.webp` : Preacher Hammer Dumbbell Curl — Everkinetic, CC BY-SA 4.0
+- `ek0240-2.webp` : Preacher Hammer Dumbbell Curl — Everkinetic, CC BY-SA 4.0
+- `ek0242-1.webp` : Seated Close-Grip Concentration Barbell Curl — Everkinetic, CC BY-SA 4.0
+- `ek0242-2.webp` : Seated Close-Grip Concentration Barbell Curl — Everkinetic, CC BY-SA 4.0
+- `ek0244-1.webp` : Seated Dumbbell Inner Biceps Curl — Everkinetic, CC BY-SA 4.0
+- `ek0244-2.webp` : Seated Dumbbell Inner Biceps Curl — Everkinetic, CC BY-SA 4.0
+- `ek0248-1.webp` : Standing One-Arm Dumbbell Curl Over Incline Bench — Everkinetic, CC BY-SA 4.0
+- `ek0248-2.webp` : Standing One-Arm Dumbbell Curl Over Incline Bench — Everkinetic, CC BY-SA 4.0
+- `ek0249-1.webp` : Two-Arm Dumbbell Preacher Curl — Everkinetic, CC BY-SA 4.0
+- `ek0249-2.webp` : Two-Arm Dumbbell Preacher Curl — Everkinetic, CC BY-SA 4.0
+- `ek0253-1.webp` : Machine à curl biceps — Everkinetic, CC BY-SA 4.0
+- `ek0253-2.webp` : Machine à curl biceps — Everkinetic, CC BY-SA 4.0
+- `ek0270-1.webp` : Ankle Circles — Everkinetic, CC BY-SA 4.0
+- `ek0270-2.webp` : Ankle Circles — Everkinetic, CC BY-SA 4.0
+- `ek0272-1.webp` : Barbell Seated Calf Raise — Everkinetic, CC BY-SA 4.0
+- `ek0272-2.webp` : Barbell Seated Calf Raise — Everkinetic, CC BY-SA 4.0
+- `ek0274-1.webp` : Calf Raises - With Bands — Everkinetic, CC BY-SA 4.0
+- `ek0274-2.webp` : Calf Raises - With Bands — Everkinetic, CC BY-SA 4.0
+- `ek0275-1.webp` : Donkey Calf Raises — Everkinetic, CC BY-SA 4.0
+- `ek0275-2.webp` : Donkey Calf Raises — Everkinetic, CC BY-SA 4.0
+- `ek0276-1.webp` : Dumbbell Seated One-Leg Calf Raise — Everkinetic, CC BY-SA 4.0
+- `ek0276-2.webp` : Dumbbell Seated One-Leg Calf Raise — Everkinetic, CC BY-SA 4.0
+- `ek0277-1.webp` : Knee Circles — Everkinetic, CC BY-SA 4.0
+- `ek0277-2.webp` : Knee Circles — Everkinetic, CC BY-SA 4.0
+- `ek0280-1.webp` : Smith Machine Reverse Calf Raises — Everkinetic, CC BY-SA 4.0
+- `ek0280-2.webp` : Smith Machine Reverse Calf Raises — Everkinetic, CC BY-SA 4.0
+- `ek0281-1.webp` : Standing Barbell Calf Raise — Everkinetic, CC BY-SA 4.0
+- `ek0281-2.webp` : Standing Barbell Calf Raise — Everkinetic, CC BY-SA 4.0
+- `ek0284-1.webp` : Air Bike — Everkinetic, CC BY-SA 4.0
+- `ek0284-2.webp` : Air Bike — Everkinetic, CC BY-SA 4.0
+- `ek0285-1.webp` : Rollout abdominal à la barre — Everkinetic, CC BY-SA 4.0
+- `ek0285-2.webp` : Rollout abdominal à la barre — Everkinetic, CC BY-SA 4.0
+- `ek0286-1.webp` : Barbell Ab Rollout - On Knees — Everkinetic, CC BY-SA 4.0
+- `ek0286-2.webp` : Barbell Ab Rollout - On Knees — Everkinetic, CC BY-SA 4.0
+- `ek0287-1.webp` : Bent-Knee Hip Raise — Everkinetic, CC BY-SA 4.0
+- `ek0287-2.webp` : Bent-Knee Hip Raise — Everkinetic, CC BY-SA 4.0
+- `ek0289-1.webp` : Cross-Body Crunch — Everkinetic, CC BY-SA 4.0
+- `ek0289-2.webp` : Cross-Body Crunch — Everkinetic, CC BY-SA 4.0
+- `ek0292-1.webp` : Decline Crunch — Everkinetic, CC BY-SA 4.0
+- `ek0292-2.webp` : Decline Crunch — Everkinetic, CC BY-SA 4.0
+- `ek0293-1.webp` : Decline Oblique Crunch — Everkinetic, CC BY-SA 4.0
+- `ek0293-2.webp` : Decline Oblique Crunch — Everkinetic, CC BY-SA 4.0
+- `ek0296-1.webp` : Exercise Ball Pull-In — Everkinetic, CC BY-SA 4.0
+- `ek0296-2.webp` : Exercise Ball Pull-In — Everkinetic, CC BY-SA 4.0

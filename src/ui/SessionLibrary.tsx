@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { EXERCISE_BY_ID, EXERCISES, MUSCLE_LABEL, registerExercises, type Exercise } from '../data/exercises';
-import { allowed, gearFor, searchLibrary, toExercise, type LibraryEntry } from '../../supabase/functions/coach/library';
+import { allowed, gearFor, localize, searchLibrary, toExercise, type LibraryEntry } from '../../supabase/functions/coach/library';
 import { sessionInfo, setSession, TEMPLATES } from '../engine/calendar';
 import { uid } from '../engine/generator';
 import { available, fits, impactBlocked, parseDose, resolveSession } from '../engine/training';
@@ -10,7 +10,9 @@ import type { Location, SavedSession, SessionItem } from '../types';
 import { Card, Empty, Segmented } from './common';
 
 let catalogue: Promise<LibraryEntry[]> | null = null;
-const loadLibrary = () => (catalogue ??= fetch(`${import.meta.env.BASE_URL}library.json`).then((r) => r.json()).catch((e) => { catalogue = null; throw e; }));
+const get = (path: string) => fetch(`${import.meta.env.BASE_URL}${path}`).then((r) => r.json());
+const loadLibrary = () => (catalogue ??= Promise.all([get('library.json'), get('i18n/exercices.fr.json').catch(() => ({}))])
+  .then(([entries, fr]) => localize(entries, fr)).catch((e) => { catalogue = null; throw e; }));
 
 /** Les 1 800 fiches de la bibliothèque, chargées à la première recherche, filtrées selon le matériel et les contraintes. */
 function LibraryPicker({ location, onPick }: { location: Location; onPick: (exercise: Exercise) => void }) {

@@ -1,6 +1,6 @@
 // Recherche d'aliments : le modèle n'a pas accès à Internet, c'est la fonction qui consulte les bases.
 // Seuls les mots recherchés sortent ; rien qui identifie la personne.
-import { allowed, gearFor, libraryId, searchLibrary, toExercise, type LibraryEntry, type Place } from './library.ts';
+import { allowed, gearFor, libraryId, localize, searchLibrary, toExercise, type LibraryEntry, type Place } from './library.ts';
 
 export interface Found { ref: string; name: string; kcal: number; p: number; c: number; f: number; fib: number | null; source: string }
 type Row = [string, string, number, number, number | null, number | null, number | null];
@@ -67,10 +67,11 @@ export function resolveLogs(actions: any[], found: Map<string, Found>): { action
   return { actions: out, missing };
 }
 
-const LIBRARY_URL = 'https://snowsglither.github.io/Pulse/library.json';
+const SITE = 'https://snowsglither.github.io/Pulse/';
 let entries: Promise<LibraryEntry[]> | null = null;
-const library = () => (entries ??= fetch(LIBRARY_URL, { signal: AbortSignal.timeout(10000) })
-  .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+const file = (path: string) => fetch(SITE + path, { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+const library = () => (entries ??= Promise.all([file('library.json'), file('i18n/exercices.fr.json').catch(() => ({}))])
+  .then(([list, fr]) => localize(list, fr))
   .catch((e) => { entries = null; throw e; }));
 
 export interface Safety { contraintes?: unknown; medical?: unknown; niveau?: unknown; equipement?: unknown; refuses?: unknown }

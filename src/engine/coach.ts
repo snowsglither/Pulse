@@ -165,7 +165,8 @@ function cleanItems(raw: unknown, location: Location, settings: Settings): Sessi
     const dose = parseDose(ex.dose);
     const sets = Math.round(Number(x.sets)) || dose.sets;
     const reps = REPS.test(x.reps) ? String(x.reps) : dose.reps;
-    const rest = Number(x.rest) >= 0 && Number(x.rest) <= 300 && x.rest != null ? Math.round(Number(x.rest)) : undefined;
+    const seconds = Number(x.rest) > 0 && Number(x.rest) < 10 ? Number(x.rest) * 60 : Number(x.rest); // « 2 » veut dire 2 minutes
+    const rest = seconds >= 0 && seconds <= 300 && x.rest != null ? Math.round(seconds) : undefined;
     return [{ exercise: ex.id, sets: Math.min(8, Math.max(1, sets)), reps, rest, load: text(x.load, 30) || undefined }];
   });
 }

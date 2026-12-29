@@ -49,16 +49,17 @@ const TOOL = {
       properties: {
         explication: str('Pourquoi ces changements, en quelques phrases.'),
         actions: list({
-          type: 'object', required: ['type'],
+          type: 'object', required: ['action'],
           properties: {
-            type: { type: 'string', enum: ['create', 'update', 'delete', 'session', 'move', 'adjust', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget'] },
-            date: str('AAAA-MM-JJ'), from: str(), to: str(),
+            // « action » et non « type » : une propriété nommée « type » est perdue par le modèle
+            action: { type: 'string', enum: ['create', 'update', 'delete', 'session', 'move', 'adjust', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget'] },
+            date: str('AAAA-MM-JJ du jour concerné ; obligatoire pour demain ou un autre jour'), from: str(), to: str(),
             code: str('code d’une séance enregistrée ou d’un modèle, ou aucune'),
             name: str('nom de la séance ou du plat'),
             location: { type: 'string', enum: ['home', 'gym'] },
             weekday: { type: 'number', description: 'create : jour habituel, 0 = lundi' },
             minutes: { type: 'number' }, fatigue: { type: 'number' },
-            exercises: list(object({ slot: { type: 'number' }, exercise: str(), sets: { type: 'number' }, reps: str('nombre ou fourchette, ex. 8–12, 40 s, 10 min'), rest: { type: 'number' }, load: str() }), 'Liste COMPLÈTE des exercices de la séance.'),
+            exercises: list(object({ slot: { type: 'number' }, exercise: str(), sets: { type: 'number' }, reps: str('nombre ou fourchette, ex. 8–12, 40 s, 10 min'), rest: { type: 'number', description: 'repos en SECONDES, ex. 90' }, load: str() }), 'Liste COMPLÈTE des exercices de la séance.'),
             slot: { type: 'string', enum: ['breakfast', 'lunch', 'dinner'] }, recipe: str('identifiant de recette'),
             ingredients: list(object({ food: str('identifiant d’aliment'), qty: { type: 'number', description: 'grammes, millilitres ou pièces' } })),
             steps: list(str()),
@@ -139,7 +140,7 @@ Deno.serve(async (req) => {
         const { data } = await admin.rpc('search_knowledge', { query });
         if (!data?.length) { await admin.rpc('note_gap', { query }); return 'Aucune fiche. Cherche une étude, ou dis que tu n’as pas de source fiable.'; }
         for (const k of data) for (const s of k.sources) sources.set(s.url, s.titre);
-        return data.map((k: any) => `## ${k.title} (preuve : ${k.evidence})\n${k.body}${k.risk ? `\nPrécautions : ${k.risk}` : ''}`).join('\n');
+        return data.map((k: any) => `## ${k.title} (${k.stance} ; preuve : ${k.evidence} ; vérifié : ${k.checked}, sans relecture humaine)\n${k.body}${k.risk ? `\nPrécautions : ${k.risk}` : ''}`).join('\n');
       } catch { return 'Recherche indisponible pour le moment : ne complète pas de mémoire les valeurs manquantes.'; }
     };
     let result: any;
@@ -173,7 +174,8 @@ Deno.serve(async (req) => {
     }
     if (leaked(result) && !proposal) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
     const args = parse(proposal?.function.arguments);
-    const logged = resolveLogs(Array.isArray(args.actions) ? args.actions : [], found);
+    const named = (Array.isArray(args.actions) ? args.actions : []).map((a: any) => (a?.action ? (({ action, ...rest }) => ({ ...rest, type: action }))(a) : a));
+    const logged = resolveLogs(named, found);
     const note = logged.missing.length ? ` Sans valeurs fiables, non comptés : ${logged.missing.join(', ')}.` : '';
     await save(true);
     return reply(200, {

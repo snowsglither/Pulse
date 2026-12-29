@@ -3,6 +3,17 @@ export interface LibraryEntry {
   id: string; n: string; en: string; alt: string[]; lang: 'fr' | 'en'; m: string[]; m2: string[]; g: string[];
   cat: 'force' | 'cardio' | 'mobilite'; imp: boolean; adv: boolean; desc: string;
   img: { f: string; by: string; lic: string }[]; src: string; by: string; lic: string; url: string;
+  /** nom et consignes traduits automatiquement */
+  auto?: boolean;
+}
+/** Traductions exportées de la base : identifiant → [nom, consignes]. */
+export type Translations = Record<string, [string, string]>;
+/** Applique une langue ; le nom d'origine reste un nom alternatif, donc trouvable. */
+export function localize(entries: LibraryEntry[], translations: Translations): LibraryEntry[] {
+  return entries.map((e) => {
+    const t = e.lang === 'en' ? translations[e.id] : undefined;
+    return t ? { ...e, n: t[0], alt: [...new Set([...e.alt, e.n, e.en])], desc: t[1] || e.desc, lang: 'fr', auto: true } : e;
+  });
 }
 export type Place = 'home' | 'gym';
 
@@ -45,7 +56,7 @@ export function toExercise(entry: LibraryEntry, place: Place) {
     cues: entry.desc || 'La source ne donne pas de consignes : demande-les au coach ou choisis un autre exercice.',
     errors: 'Non renseignées par la source.', easier: libraryId(entry, place), mobility: mobility || undefined, timed: timed || undefined,
     impact: entry.imp || undefined, advanced: entry.adv || undefined,
-    source: { text: `${entry.src} · ${entry.by} · ${entry.lic}`, url: entry.url, english: entry.lang === 'en', images: entry.img },
+    source: { text: `${entry.src} · ${entry.by} · ${entry.lic}${entry.auto ? ' · traduction automatique non relue' : ''}`, url: entry.url, english: entry.lang === 'en', images: entry.img },
   };
 }
 

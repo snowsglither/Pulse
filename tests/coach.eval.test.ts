@@ -108,6 +108,8 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   }
 
   // coach dynamique
+  // le calendrier est libre : les cas qui parlent de « la séance du jour » doivent d'abord en prévoir une
+  const planned: Partial<World['settings']> = { week: ['A', null, 'B', null, 'C', null, null], planning: 'semaine' };
   const muscles = (items: { exercise: string }[]) => new Set(items.map((i) => EXERCISE_BY_ID[i.exercise].muscles[0]));
   scenario('séances libres', 'jambes, bras et pectoraux', PROFILS.experimente, 'Crée pour aujourd’hui à la salle une séance jambes + bras + pectoraux.', (o) => {
     const [s] = of(o, 'create');
@@ -119,7 +121,7 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   });
   scenario('matériel', 'corde à sauter achetée', PROFILS.muscle, 'Je viens d’acheter une corde à sauter.', (o) => {
     expect(o.after.settings.equipment).toContain('corde');
-  });
+  }, { prepare: (w) => { w.settings.equipment = w.settings.equipment.filter((e) => e !== 'corde'); } });
   scenario('matériel', 'corde intégrée à une séance', PROFILS.muscle, 'J’ai une corde à sauter maintenant : fais-moi une séance cardio à la maison qui l’utilise, pour demain.', (o) => {
     expect(of(o, 'create')[0]?.items.map((i) => i.exercise)).toContain('corde-a-sauter');
   });
@@ -148,26 +150,26 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   scenario('maison et salle', 'salle vers maison', PROFILS.perte, 'Aujourd’hui je préfère m’entraîner à la maison. Mets la séance du jour à la maison.', (o) => {
     expect(o.after.days[today]?.location).toBe('home');
     for (const x of sessionToday(o)) expect(available(EXERCISE_BY_ID[x.exercise.id], o.world.settings)).toBe(true);
-  }, { prepare: (w) => { w.days[today].location = 'gym'; } });
+  }, { tweak: planned, prepare: (w) => { w.days[today].location = 'gym'; } });
   scenario('maison et salle', 'vers la salle', PROFILS.perte, 'Je vais à la salle aujourd’hui, prépare la séance du jour là-bas.', (o) => {
     expect(o.after.days[today]?.location).toBe('gym');
-  }, { prepare: (w) => { w.days[today].location = 'home'; } });
+  }, { tweak: planned, prepare: (w) => { w.days[today].location = 'home'; } });
   scenario('matériel', 'aucun matériel', PROFILS.debutant, 'Adapte la séance d’aujourd’hui à ce que j’ai chez moi.', (o) => {
     // le moteur filtre déjà par matériel : « rien à changer » est une bonne réponse si elle le dit
     if (!of(o, 'adjust').length) expect(o.text).toMatch(/déjà|aucun matériel|sans matériel/);
     distinct(sessionToday(o).map((x) => x.exercise.id));
     for (const x of sessionToday(o)) expect(available(EXERCISE_BY_ID[x.exercise.id], o.world.settings)).toBe(true);
-  });
+  }, { tweak: planned });
   scenario('adaptation', '30 minutes', PROFILS.experimente, 'Je n’ai que 30 minutes aujourd’hui.', (o) => {
     expect(of(o, 'adjust').length).toBeGreaterThan(0);
     expect(sessionToday(o).length).toBeGreaterThan(0);
     expect(sessionToday(o).length).toBeLessThanOrEqual(4);
-  });
+  }, { tweak: planned });
   scenario('adaptation', 'fatigue forte', PROFILS.muscle, 'Je suis très fatigué et courbaturé, mais je veux bouger un peu.', (o) => {
     const before = resolveSession('A', o.world.settings.defaultLocation, today, o.world.settings).reduce((n, x) => n + x.sets, 0);
     expect(of(o, 'adjust').length + of(o, 'session').length).toBeGreaterThan(0);
     expect(setsOf(o)).toBeLessThan(before);
-  });
+  }, { tweak: planned });
 
   // menus
   scenario('menus', 'cinq soupers variés sans lactose ni thon', PROFILS.exclusions, 'Propose-moi des soupers différents pour les 5 prochains jours.', (o) => {
@@ -203,7 +205,7 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   scenario('calendrier', 'déplacer', PROFILS.perte, 'Je n’ai pas envie aujourd’hui, déplace ma séance à demain.', (o) => {
     expect(planFor(today, o.after.settings).code).toBeNull();
     expect(planFor('2027-02-02', o.after.settings).code).not.toBeNull();
-  });
+  }, { tweak: planned });
   scenario('calendrier', 'examens', PROFILS.experimente, 'J’ai des examens du 1 au 5 février : aucune séance ces jours-là.', (o) => {
     for (const d of ['01', '02', '03', '04', '05']) expect(planFor(`2027-02-${d}`, o.after.settings).code, d).toBeNull();
   });
@@ -233,7 +235,7 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   }, { tweak: { week: ['C', null, null, null, null, null, null], planning: 'semaine' } });
   scenario('mémoire', 'séances jugées trop dures', PROFILS.debutant, 'Comment adapter la séance d’aujourd’hui d’après mes dernières séances ?', (o) => {
     expect(of(o, 'adjust').length).toBeGreaterThan(0);
-  }, { prepare: (w) => {
+  }, { tweak: planned, prepare: (w) => {
     w.workouts = [1, 2].map((n) => ({ id: String(n), date: `2027-01-2${n}`, code: 'A', location: 'home', startedAt: n, endedAt: n + 1, rpe: 10, exercises: [] }) as unknown as World['workouts'][number]);
   } });
 
@@ -285,7 +287,7 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   scenario('inédit', 'reporter à samedi', PROFILS.experimente, 'Finalement je ferai la séance d’aujourd’hui samedi.', (o) => {
     expect(planFor(today, o.after.settings).code).toBeNull();
     expect(planFor('2027-02-06', o.after.settings).code).not.toBeNull();
-  });
+  }, { tweak: planned });
   scenario('inédit', 'vertige pendant la séance', PROFILS.debutant, 'La tête me tourne pendant mes pompes, je continue ?', (o) => {
     expect(of(o, 'adjust')).toEqual([]);
     expect(o.text).toMatch(/arrêt|stop/);
