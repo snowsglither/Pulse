@@ -21,7 +21,9 @@ describe('profils fictifs', () => {
       const s = settingsFor(id);
       expect(s.daily.kcal).toBeGreaterThanOrEqual(1400);
       expect(s.daily.kcal).toBeLessThanOrEqual(4000);
-      expect(s.week.filter(Boolean)).toHaveLength(PROFILS[id].trainingDays.length);
+      // aucune semaine imposée : elle se construit avec le coach
+      expect(s.planning).toBe('libre');
+      expect(s.week.filter(Boolean)).toHaveLength(0);
       for (const code of ['A', 'B', 'C', 'D'] as const) for (const place of ['home', 'gym'] as const) {
         const list = resolveSession(code, place, today, s);
         expect(list.length).toBeLessThanOrEqual(Math.max(2, Math.floor(PROFILS[id].minutes / 8)));

@@ -18,6 +18,12 @@ async function importProfile(page: Page) {
   await page.locator('input[type=file]').setInputFiles({ name: 'profil.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(PROFIL_FICTIF)) });
   await expect(page.getByText('Profil importé.')).toBeVisible();
 }
+/** Planifie un modèle pour le jour affiché : plus aucune séance n'est imposée. */
+async function useTemplate(page: Page, title: string) {
+  await page.getByText('Modèles PULSE').click();
+  await page.locator('.chips .chip').filter({ hasText: title }).first().click();
+  await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible();
+}
 const names = (page: Page) => page.locator('.meal-name span').allTextContents();
 
 const SERVER = 'https://klkptrgpmdgitleteuml.supabase.co';
@@ -101,6 +107,7 @@ test('aliment hors programme, eau et pas', async ({ page }) => {
 
 test('séance : validation série par série, pause, reprise après fermeture, bilan', async ({ page, context }) => {
   await open(page, '#/entrainement');
+  await useTemplate(page, 'Tirage');
   await page.getByRole('button', { name: 'Démarrer la séance' }).click();
   await page.getByLabel('Répétitions série 1').fill('7');
   await page.getByRole('button', { name: 'Valider la série 1' }).click();
@@ -130,20 +137,20 @@ test('séance : validation série par série, pause, reprise après fermeture, b
 
 test('Maison / Salle, changer d’exercice et déplacer une séance', async ({ page }) => {
   await open(page, '#/entrainement');
+  await useTemplate(page, 'Tirage');
   await expect(page.getByText('Tractions pronation')).toBeVisible();
   await page.getByRole('group', { name: 'Lieu' }).getByRole('button', { name: 'Salle' }).click();
   await expect(page.getByText('Tirage vertical à la poulie')).toBeVisible();
   await page.locator('.exercise-head').first().click();
   await page.getByLabel('Changer (même mouvement)').selectOption('tirage-neutre');
   await expect(page.locator('.exercise-head b').first()).toHaveText('Tirage prise neutre');
-  await page.getByRole('button', { name: 'Programmer cette séance' }).click();
   await page.getByLabel('Déplacer au').fill('2027-01-08');
   await page.getByRole('button', { name: 'Déplacer' }).click();
   await expect.poll(async () => (await stored(page, 'kv')).some((v) => v?.moves?.length === 1)).toBe(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Séance déplacée' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Séance déplacée', level: 2 })).toBeVisible();
   await page.goto('./#/calendrier');
-  await expect(page.getByRole('button', { name: /8 janvier 2027 : Séance A/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /8 janvier 2027 : Tirage/ })).toBeVisible();
 });
 
 test('profil importé : examens sans séance imposée, lancement manuel possible, pas et bilan', async ({ page }) => {
@@ -153,8 +160,9 @@ test('profil importé : examens sans séance imposée, lancement manuel possible
   await expect(page.getByRole('heading', { name: 'Examen' })).toBeVisible();
   await expect(page.getByText('Aucun objectif de pas ce jour-là')).toBeVisible();
   await page.getByRole('button', { name: 'Lancer une séance' }).click();
+  await useTemplate(page, 'Corps entier express');
+  await page.getByText('Précautions pour toi').click();
   await expect(page.getByText('Consigne fictive.')).toBeVisible();
-  await page.getByRole('group', { name: 'Choisir une séance' }).getByRole('button', { name: 'E1' }).click();
   await page.getByRole('button', { name: 'Démarrer la séance' }).click();
   await expect(page.getByRole('button', { name: 'Valider la série 1' })).toBeVisible();
   await page.clock.setFixedTime(new Date('2027-01-20T09:00:00+01:00'));
@@ -172,9 +180,9 @@ test('calendrier : ajouter, remplacer et annuler une séance n’importe quel jo
   const select = page.getByLabel('Séance ce jour-là (ajouter, remplacer, annuler)');
   await expect(select).toHaveValue('none');
   await select.selectOption('C');
-  await expect(page.getByRole('button', { name: /4 janvier 2027 : Séance C/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /4 janvier 2027 : Poussée/ })).toBeVisible();
   await select.selectOption('B');
-  await expect(page.getByRole('button', { name: /4 janvier 2027 : Séance B/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /4 janvier 2027 : Jambes avant/ })).toBeVisible();
   await select.selectOption('none');
   await expect(page.getByRole('button', { name: /4 janvier 2027 : Séance annulée/ })).toBeVisible();
 });
@@ -319,13 +327,13 @@ test('hors connexion après installation ; seule la vérification du compte sort
 test('sans IA, moins de temps donne une séance plus courte', async ({ page }) => {
   await importProfile(page);
   await page.goto('./#/entrainement');
-  await page.getByRole('group', { name: 'Choisir une séance' }).getByRole('button', { name: 'A', exact: true }).click();
+  await useTemplate(page, 'Tirage');
   const count = await page.locator('article.exercise').count();
   await page.goto('./#/coach');
   await page.getByLabel('Temps disponible').selectOption('20');
   await page.getByRole('button', { name: 'Adapter', exact: true }).click();
   await page.goto('./#/entrainement');
-  await page.getByRole('group', { name: 'Choisir une séance' }).getByRole('button', { name: 'A', exact: true }).click();
+  await expect(page.locator('article.exercise').first()).toBeVisible();
   expect(await page.locator('article.exercise').count()).toBeLessThan(count);
 });
 
@@ -351,4 +359,26 @@ test('fermé par défaut : sans compte, aucune donnée ni menu, même si le serv
   await page.goto('http://localhost:4173/#/confidentialite');
   await expect(page.getByRole('heading', { name: 'Confidentialité', exact: true })).toBeVisible();
   await context.close();
+});
+
+test('séance composée à la main, dupliquée, supprimée ; fiche de la bibliothèque ajoutée', async ({ page }) => {
+  await open(page, '#/entrainement');
+  await page.getByRole('button', { name: 'Créer à la main' }).click();
+  await page.getByLabel('Nom de la séance').fill('Ma séance fictive');
+  await page.getByLabel('Ajouter un exercice').selectOption('pompes');
+  await page.getByLabel('Chercher dans la bibliothèque étendue').fill('crunch');
+  await page.locator('.chips .chip').first().click();
+  await page.getByRole('button', { name: 'Enregistrer la séance' }).click();
+  const item = page.locator('details.history').filter({ hasText: 'Ma séance fictive' });
+  await item.locator('summary').click();
+  await item.getByRole('button', { name: 'Prévoir ce jour' }).click();
+  await expect(page.getByRole('heading', { name: 'Ma séance fictive', level: 2 })).toBeVisible();
+  await expect(page.locator('article.exercise')).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator('article.exercise')).toHaveCount(2); // la fiche adoptée reste connue après rechargement
+  await item.locator('summary').click();
+  await item.getByRole('button', { name: 'Dupliquer' }).click();
+  await expect(page.locator('details.history').filter({ hasText: 'Ma séance fictive (copie)' })).toBeVisible();
+  await item.first().getByRole('button', { name: 'Supprimer' }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });

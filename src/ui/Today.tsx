@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Clock, Droplet, Footprints, Plus, ShoppingCart } from 'lucide-react';
 import { addDays, addMonths, endOfMonth, longDate, monthKey, monthLabel, range, type ISODate } from '../core/date';
-import { cycleFor, nextCycle, planFor, SESSION_NAMES, stepTarget, suggestSession, weighDue } from '../engine/calendar';
+import { cycleFor, nextCycle, planFor, sessionInfo, stepTarget, suggestSession, weighDue } from '../engine/calendar';
 import { compromise } from '../engine/generator';
 import { allMeals, dayTotals, proteinState } from '../engine/nutrition';
 import { needs } from '../engine/shopping';
@@ -58,8 +58,8 @@ export function SessionCard({ date }: { date: ISODate }) {
   const active = data.active?.date === date ? data.active : null;
   const suggestion = date >= today ? suggestSession(date, data.settings, data.workouts) : null;
   const code = active?.code ?? plan.code ?? suggestion;
-  const name = code ? SESSION_NAMES[code] : null;
-  const heroId = !code ? 'hero-rest' : code.startsWith('E') ? 'hero-E' : `hero-${code}`;
+  const name = code ? sessionInfo(code, data.settings) : null;
+  const heroId = !code ? 'hero-rest' : /^[A-D]$/.test(code) ? `hero-${code}` : 'hero-E';
   const hero = IMAGES[heroId]?.[0];
   return (
     <section className="card session-card">
@@ -67,7 +67,7 @@ export function SessionCard({ date }: { date: ISODate }) {
       <div className="session-text">
         {name ? (
           <>
-            <h2>{name.short}<br />{name.title}</h2>
+            <h2>{name.title}{!name.saved && <><br /><small>{name.dominant}</small></>}</h2>
             <p><Clock size={18} />{name.minutes} min{!plan.code && !active ? ' · suggestion' : plan.optional ? ' · facultative' : ''}{done ? ' · terminée' : ''}</p>
             <Segmented label="Lieu de la séance" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={(v) => updateDay(date, (d) => ({ ...d, location: v }))} />
             <button type="button" className="primary" onClick={() => go(active ? 'seance' : 'entrainement')}>{active ? 'Reprendre la séance' : 'Voir la séance'} <ArrowRight size={20} /></button>

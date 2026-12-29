@@ -58,7 +58,10 @@ export function Questionnaire() {
   );
   const finish = () => {
     updateSettings((s) => ({ ...s, ...buildProgram(full, today), medicalAck: false }));
-    notify('Ton programme est prêt.');
+    notify('Tes repères sont prêts.');
+    // le programme se construit avec le coach : la demande est préparée, rien n'est envoyé sans ton accord
+    sessionStorage.setItem('coachPreset', 'Construis mon programme d’après mon questionnaire.');
+    location.hash = '#/coach';
   };
 
   return (

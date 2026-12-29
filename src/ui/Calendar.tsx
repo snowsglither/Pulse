@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { addDays, addMonths, endOfMonth, format, longDate, mondayOf, monthLabel, range, shortDate, startOfMonth } from '../core/date';
-import { adjacencyWarning, cycleFor, EXCEPTION_LABEL, moveSession, planFor, resetSession, SESSION_NAMES, setSession, stepTarget } from '../engine/calendar';
+import { adjacencyWarning, cycleFor, EXCEPTION_LABEL, moveSession, planFor, resetSession, sessionChoices, sessionInfo, setSession, stepTarget } from '../engine/calendar';
 import { allMeals } from '../engine/nutrition';
 import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
@@ -56,7 +56,7 @@ export function Calendar() {
             const kind = p.code ? 'train' : p.exception?.type === 'exam' ? 'exam' : '';
             const tag = finished?.code ?? p.code ?? (p.exception ? EXCEPTION_LABEL[p.exception.type] : '—');
             return (
-              <button type="button" key={d} aria-label={`${longDate(d)} : ${p.code ? SESSION_NAMES[p.code].short : p.label}`} aria-pressed={d === date}
+              <button type="button" key={d} aria-label={`${longDate(d)} : ${p.code ? sessionInfo(p.code, data.settings).short : p.label}`} aria-pressed={d === date}
                 className={`${kind} ${d.slice(0, 7) !== month.slice(0, 7) ? 'out' : ''} ${d === date ? 'on' : ''} ${d === today ? 'now' : ''} ${cycleFor(d, s) ? 'in-cycle' : ''}`}
                 onClick={() => setDate(d)}>
                 <span>{format(d, { day: 'numeric' })}</span><small>{tag}</small>
@@ -69,12 +69,12 @@ export function Calendar() {
       </Card>
 
       <Card title={longDate(date)}>
-        <p><b>{plan.code ? `${SESSION_NAMES[plan.code].short} · ${SESSION_NAMES[plan.code].title}` : plan.label}</b>{plan.optional && plan.code ? ' (facultative)' : ''}{plan.exception ? ` · ${EXCEPTION_LABEL[plan.exception.type]}` : ''}</p>
+        <p><b>{plan.code ? sessionInfo(plan.code, data.settings).title : plan.label}</b>{plan.optional && plan.code ? ' (facultative)' : ''}{plan.exception ? ` · ${EXCEPTION_LABEL[plan.exception.type]}` : ''}</p>
         {plan.movedFrom && <p className="muted">Déplacée depuis le {shortDate(plan.movedFrom)}.</p>}
         {plan.movedTo && <p className="muted">Déplacée au {shortDate(plan.movedTo)}.</p>}
         {warning && <p className="note">{warning}</p>}
         <p className="muted">Objectif de pas : {stepTarget(date, s)?.toLocaleString('fr-BE') ?? 'aucun'}.
-          {workout && ` Réalisé : ${SESSION_NAMES[workout.code].short}, ${Math.round((workout.durationSec ?? 0) / 60)} min.`}
+          {workout && ` Réalisé : ${workout.name ?? sessionInfo(workout.code, data.settings).short}, ${Math.round((workout.durationSec ?? 0) / 60)} min.`}
           {day && ` Repas cochés : ${allMeals(day).filter((m) => m.status === 'eaten').length} / ${allMeals(day).length}.`}</p>
         <div className="actions">
           <button type="button" onClick={() => go('nutrition')}>Menu du jour</button>
@@ -85,7 +85,7 @@ export function Calendar() {
           <label className="field"><span>Séance ce jour-là (ajouter, remplacer, annuler)</span>
             <select value={plan.code ?? 'none'} onChange={(e) => updateSettings((x) => setSession(x, date, e.target.value === 'none' ? null : (e.target.value as SessionCode)))}>
               <option value="none">Aucune</option>
-              {(Object.keys(SESSION_NAMES) as SessionCode[]).map((k) => <option key={k} value={k}>{SESSION_NAMES[k].short} · {SESSION_NAMES[k].title}</option>)}
+              {sessionChoices(data.settings).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select></label>
           {plan.chosen && <button type="button" onClick={() => updateSettings((x) => resetSession(x, date))}>Revenir au planning</button>}
         </div>
@@ -109,7 +109,7 @@ export function Calendar() {
           <label className="field"><span>Séance ce jour-là</span>
             <select value={form.session} onChange={(e) => setForm({ ...form, session: e.target.value })}>
               <option value="keep">Selon le type</option><option value="none">Aucune</option>
-              {(Object.keys(SESSION_NAMES) as SessionCode[]).map((k) => <option key={k} value={k}>{SESSION_NAMES[k].short}</option>)}
+              {sessionChoices(data.settings).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select></label>
           <label className="field"><span>Jusqu’au (facultatif)</span><input type="date" min={date} value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} /></label>
           <label className="field"><span>Note</span><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>

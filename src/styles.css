@@ -387,3 +387,5 @@ img.photo[alt$="(dessin)"] { object-fit: contain; background: #fff; }
 .chat p.user { align-self: flex-end; background: var(--surface-2); }
 .account-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 8px 0; }
 pre.small { overflow: auto; max-height: 260px; }
+
+.precautions summary { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--fats); font-size: 14px; }

@@ -2,7 +2,7 @@
 import { EQUIPMENT } from '../data/exercises';
 import { BASE_FOODS } from '../data/foods';
 import { addDays, type ISODate } from '../core/date';
-import type { Constraint, Profile, SessionCode, Settings } from '../types';
+import type { Constraint, Profile, Settings } from '../types';
 
 const AVOID: Partial<Record<Constraint, string[]>> = {
   genoux: ['fentes-statiques', 'fentes-arriere', 'split-squat-assiste', 'leg-extension', 'goblet-squat'],
@@ -55,13 +55,6 @@ export function nutritionTargets(p: Profile): Pick<Settings, 'daily' | 'targets'
   };
 }
 
-/** Jours choisis (0 = lundi) → séances A à D en alternance. */
-export function weekPlan(days: number[]): (SessionCode | null)[] {
-  const codes: SessionCode[] = ['A', 'B', 'C', 'D'];
-  let n = 0;
-  return Array.from({ length: 7 }, (_, i) => (days.includes(i) ? codes[n++ % 4] : null));
-}
-
 export interface Answers extends Profile { equipment: string[]; excluded: string[]; likedExercises: string[]; refusedExercises: string[]; }
 
 export function buildProgram(a: Answers, today: ISODate): Partial<Settings> {
@@ -79,7 +72,8 @@ export function buildProgram(a: Answers, today: ISODate): Partial<Settings> {
     excludedFoods: [...new Set([...profile.allergies.flatMap((x) => ALLERGIES[x]?.foods ?? []), ...DIETS[profile.diet].foods])],
     excludedTerms: excluded,
     avoid: [...new Set(profile.constraints.flatMap((c) => AVOID[c] ?? []))],
-    planning: 'semaine', week: weekPlan(profile.trainingDays),
+    // aucune semaine imposée : elle se construit avec le coach, ou à la main
+    planning: 'libre', week: Array(7).fill(null),
     budgetWeek: profile.budgetWeek,
     medicalNote: needsAdvice(profile)
       ? 'Ton profil demande un avis médical avant de commencer. Arrête au moindre symptôme.'

@@ -16,7 +16,14 @@ for (const [id, list] of Object.entries(images)) for (const p of list) {
   if (!allowed.test(p.license) || /\b(NC|ND)\b/.test(p.license)) problems.push(`${id} : licence non admise ${p.license}`);
   if (!p.author || !p.source || !p.retrieved || !credits.includes(p.source)) problems.push(`${id} : crédit incomplet`);
 }
-for (const f of readdirSync('public/img')) if (!used.has(f)) problems.push(`image sans crédit : ${f}`);
+for (const f of readdirSync('public/img')) if (f !== 'lib' && !used.has(f)) problems.push(`image sans crédit : ${f}`);
+// illustrations de la bibliothèque : auteur et licence portés par chaque fiche
+const library = JSON.parse(readFileSync('public/library.json', 'utf8'));
+const libraryImages = new Map(library.flatMap((e) => e.img.map((i) => [i.f, i])));
+for (const f of readdirSync('public/img/lib')) {
+  const i = libraryImages.get(f);
+  if (!i?.by || !allowed.test(i.lic) || /\b(NC|ND)\b/.test(i.lic) || !credits.includes(`\`${f}\``)) problems.push(`illustration sans crédit : ${f}`);
+}
 for (const p of prices) if (!(p.price > 0 && p.packQty > 0 && p.checkedAt && /^https:\/\/www\.(aldi|lidl|colruyt)\.be\//.test(p.url))) problems.push(`prix invalide : ${p.id}`);
 
 if (process.argv.includes('--links')) {

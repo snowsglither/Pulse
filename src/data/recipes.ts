@@ -154,4 +154,6 @@ const BASE_RECIPES: Recipe[] = [
     ['Secouer la whey avec le lait.'], 'Facultatif.', '2 minutes.'),
 ];
 export const RECIPES: Recipe[] = [...BASE_RECIPES, ...EXTRA_RECIPES];
-export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((x) => [x.id, x]));
+export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((x) => [x.id, x]));
+/** Les plats créés par le coach restent consultables, sans entrer dans la génération automatique des menus. */
+export const registerRecipes = (list: Recipe[]) => { for (const r of list) RECIPE_BY_ID[r.id] = r; };

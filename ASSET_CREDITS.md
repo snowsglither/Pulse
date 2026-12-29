@@ -636,3 +636,281 @@ Schémas d'exercices et silhouettes : créés pour ce projet.
 - Plateforme : Wikimedia Commons
 - Licence : CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0)
 - Récupérée le : 2026-12-29
+
+## Bibliothèque d’exercices (`public/library.json`)
+
+- Fiches wger : https://wger.de, licence indiquée par fiche (CC BY-SA 3.0 ou 4.0, CC BY 4.0, CC0), auteur et lien dans chaque fiche. La compilation de ces fiches reste sous CC BY-SA 4.0.
+- Fiches free-exercise-db : https://github.com/yuhonas/free-exercise-db (commit a304abf), textes dans le domaine public (Unlicense). Ses images, d’origine incertaine, ne sont pas reprises.
+- Récupérées le 2026-12-29. Fiches non relues par PULSE.
+- Table de recherche `public/ciqual.json` : CIQUAL 2025 (ANSES), CC BY 4.0, noms français du fichier officiel alim_2025_11_03.xml.
+
+### Illustrations (wger, redimensionnées et converties en WebP)
+
+- `w359.webp` : Extension des triceps à la barre — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/50/view/
+- `w360.webp` : Extension des triceps à la barre — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/50/view/
+- `w68.webp` : Développé couché — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/73/view/
+- `w70.webp` : Développé couché — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/73/view/
+- `w113.webp` : Développé couché avec haltères — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/75/view/
+- `w15.webp` : Développé couché prise serrée — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/76/view/
+- `w648.webp` : Développé couché prise serrée — nishant0712, CC BY-SA 4.0, https://wger.de/fr/exercise/76/view/
+- `w410.webp` : Rowing avec haltères buste penché — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/81/view/
+- `w84.webp` : Rowing buste penché — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/83/view/
+- `w90.webp` : Rowing buste penché — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/83/view/
+- `w91.webp` : Rowing penché en supination — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/84/view/
+- `w92.webp` : Rowing penché en supination — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/84/view/
+- `w27.webp` : Curl biceps à la barre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/91/view/
+- `w28.webp` : Curl biceps à la barre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/91/view/
+- `w23.webp` : Curl biceps avec haltères — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/92/view/
+- `w24.webp` : Curl biceps avec haltères — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/92/view/
+- `w379.webp` : Curl biceps avec barre SZ — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/94/view/
+- `w19.webp` : Curl biceps à la poulie — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/95/view/
+- `w20.webp` : Curl biceps à la poulie — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/95/view/
+- `w593.webp` : Exercice de développé pectoral à la machine — roneydya, CC BY-SA 4.0, https://wger.de/fr/exercise/129/view/
+- `w111.webp` : Butterfly — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/135/view/
+- `w112.webp` : Butterfly — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/135/view/
+- `w744.webp` : Rotation externe à la poulie — gustavo5, CC BY-SA 4.0, https://wger.de/fr/exercise/142/view/
+- `w73.webp` : Traction en supination — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/152/view/
+- `w75.webp` : Traction en supination — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/152/view/
+- `w391.webp` : Tirage vertical prise serrée — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/158/view/
+- `w4.webp` : Abdominaux — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/167/view/
+- `w135.webp` : Crunchs sur banc incliné — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/171/view/
+- `w136.webp` : Crunchs sur banc incliné — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/171/view/
+- `w332.webp` : Soulevés de terre — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/184/view/
+- `w115.webp` : Développé couché décliné à la barre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/185/view/
+- `w116.webp` : Développé couché décliné à la barre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/185/view/
+- `w211.webp` : Dips — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/194/view/
+- `w35.webp` : Dips entre deux bancs — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/197/view/
+- `w36.webp` : Dips entre deux bancs — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/197/view/
+- `w328.webp` : Squat goblet avec haltère — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/203/view/
+- `w329.webp` : Squat goblet avec haltère — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/203/view/
+- `w745.webp` : Curl incliné aux haltères — gustavo5, CC BY-SA 4.0, https://wger.de/fr/exercise/204/view/
+- `w734.webp` : Curl incliné aux haltères — yuhonas/free-exercise-db, CC0 1.0, https://wger.de/fr/exercise/204/view/
+- `w121.webp` : Fentes marchées avec haltères — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/206/view/
+- `w652.webp` : Fentes marchées avec haltères — nishant0712, CC BY-SA 4.0, https://wger.de/fr/exercise/206/view/
+- `w119.webp` : Fly With Cable — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/237/view/
+- `w120.webp` : Fly With Cable — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/237/view/
+- `w212.webp` : Écarté aux haltères — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/238/view/
+- `w213.webp` : Écarté aux haltères — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/238/view/
+- `w60.webp` : Barre au front à la barre EZ — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/246/view/
+- `w61.webp` : Barre au front à la barre EZ — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/246/view/
+- `w337.webp` : Élévations frontales — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/256/view/
+- `w149.webp` : Front Squats — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/257/view/
+- `w150.webp` : Front Squats — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/257/view/
+- `w47.webp` : Curls marteau — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/272/view/
+- `w48.webp` : Curls marteau — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/272/view/
+- `w51.webp` : Curl marteau à la poulie — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/275/view/
+- `w52.webp` : Curl marteau à la poulie — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/275/view/
+- `w747.webp` : Hip thrust — gustavo5, CC BY-SA 4.0, https://wger.de/fr/exercise/294/view/
+- `w748.webp` : Extensions lombaires (hyperextensions) — gustavo5, CC BY-SA 4.0, https://wger.de/fr/exercise/301/view/
+- `w11.webp` : Extensions lombaires (hyperextensions) — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/301/view/
+- `w732.webp` : Écarté incliné aux haltères — yuhonas/free-exercise-db, CC0 1.0, https://wger.de/fr/exercise/308/view/
+- `w733.webp` : Écarté incliné aux haltères — yuhonas/free-exercise-db, CC0 1.0, https://wger.de/fr/exercise/308/view/
+- `w127.webp` : Écarté à la poulie (cable cross-over) — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/323/view/
+- `w128.webp` : Écarté à la poulie (cable cross-over) — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/323/view/
+- `w177.webp` : Élévations latérales — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/348/view/
+- `w178.webp` : Élévations latérales — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/348/view/
+- `w338.webp` : Tirage latéral à la poulie, à un bras — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/349/view/
+- `w339.webp` : Tirage latéral à la poulie, à un bras — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/349/view/
+- `w399.webp` : Leg curl — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/364/view/
+- `w746.webp` : Leg curl (allongé) — gustavo5, CC BY-SA 4.0, https://wger.de/fr/exercise/365/view/
+- `w179.webp` : Leg curl (allongé) — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/365/view/
+- `w749.webp` : Leg Curls (sitting) — gustavo5, CC BY-SA 4.0, https://wger.de/fr/exercise/366/view/
+- `w181.webp` : Leg Curls (sitting) — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/366/view/
+- `w183.webp` : Leg Curls (standing) — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/367/view/
+- `w184.webp` : Leg Curls (standing) — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/367/view/
+- `w750.webp` : Extension des jambes (leg extension) — gustavo5, CC BY-SA 4.0, https://wger.de/fr/exercise/369/view/
+- `w386.webp` : Extension des jambes (leg extension) — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/369/view/
+- `w384.webp` : Presse à cuisses (serrée) — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/373/view/
+- `w125.webp` : Leg Press on Hackenschmidt Machine — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/375/view/
+- `w126.webp` : Leg Press on Hackenschmidt Machine — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/375/view/
+- `w139.webp` : Relevés de jambes, allongé — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/377/view/
+- `w140.webp` : Relevés de jambes, allongé — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/377/view/
+- `w143.webp` : Tirage à la poulie basse (rowing bas) — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/394/view/
+- `w371.webp` : Développé militaire à la barre EZ — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/418/view/
+- `w432.webp` : Pistol squats gauches — wakanda90, CC BY-SA 4.0, https://wger.de/fr/exercise/456/view/
+- `w433.webp` : Pistol squats gauches — wakanda90, CC BY-SA 4.0, https://wger.de/fr/exercise/456/view/
+- `w346.webp` : Planche pour les avant-bras — utkb, CC BY-SA 4.0, https://wger.de/fr/exercise/458/view/
+- `w347.webp` : Planche pour les avant-bras — utkb, CC BY-SA 4.0, https://wger.de/fr/exercise/458/view/
+- `w93.webp` : Curls au pupitre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/465/view/
+- `w94.webp` : Curls au pupitre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/465/view/
+- `w323.webp` : Tractions — Imobard, CC BY-SA 4.0, https://wger.de/fr/exercise/475/view/
+- `w331.webp` : Push press — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/478/view/
+- `w145.webp` : Soulevé de terre au rack — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/484/view/
+- `w146.webp` : Soulevé de terre au rack — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/484/view/
+- `w218.webp` : Élévations pour deltoïdes postérieurs — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/487/view/
+- `w219.webp` : Élévations pour deltoïdes postérieurs — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/487/view/
+- `w77.webp` : Rowing à la T-bar — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/513/view/
+- `w79.webp` : Rowing à la T-bar — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/513/view/
+- `w105.webp` : Développé incliné - haltères — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/537/view/
+- `w457.webp` : Développé incliné - haltères — erikocobra, CC BY-SA 4.0, https://wger.de/fr/exercise/537/view/
+- `w129.webp` : Incline Bench Press - Barbell — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/538/view/
+- `w130.webp` : Incline Bench Press - Barbell — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/538/view/
+- `w107.webp` : Incline Bench Press - MP — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/539/view/
+- `w108.webp` : Incline Bench Press - MP — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/539/view/
+- `w195.webp` : Shoulder Press, on Machine — wger.de, CC BY-SA 3.0, https://wger.de/fr/exercise/543/view/
+- `w196.webp` : Shoulder Press, on Machine — wger.de, CC BY-SA 3.0, https://wger.de/fr/exercise/543/view/
+- `w171.webp` : Développé épaules, barre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/566/view/
+- `w172.webp` : Développé épaules, barre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/566/view/
+- `w173.webp` : Développé épaules, haltères — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/567/view/
+- `w174.webp` : Développé épaules, haltères — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/567/view/
+- `w43.webp` : Shrugs à la barre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/571/view/
+- `w44.webp` : Shrugs à la barre — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/571/view/
+- `w39.webp` : Shrugs aux haltères — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/572/view/
+- `w585.webp` : Shrugs aux haltères — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/572/view/
+- `w147.webp` : Side Crunch — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/576/view/
+- `w148.webp` : Side Crunch — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/576/view/
+- `w437.webp` : Extension des mollets debout — clafal, CC BY-SA 4.0, https://wger.de/fr/exercise/622/view/
+- `w438.webp` : Extension des mollets debout — clafal, CC BY-SA 4.0, https://wger.de/fr/exercise/622/view/
+- `w395.webp` : Extensions des triceps à la poulie — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/659/view/
+- `w416.webp` : Tirage menton, à la Smith machine — anto.kreegyr, CC BY-SA 4.0, https://wger.de/fr/exercise/691/view/
+- `w417.webp` : Tirage menton, à la Smith machine — anto.kreegyr, CC BY-SA 4.0, https://wger.de/fr/exercise/691/view/
+- `w220.webp` : Tirage menton avec haltères — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/694/view/
+- `w221.webp` : Tirage menton avec haltères — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/694/view/
+- `w216.webp` : Oiseau à la poulie — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/822/view/
+- `w217.webp` : Oiseau à la poulie — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/822/view/
+- `w214.webp` : Oiseau sur banc incliné — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/828/view/
+- `w215.webp` : Oiseau sur banc incliné — cshep442, CC BY-SA 4.0, https://wger.de/fr/exercise/828/view/
+- `w271.webp` : Élévation bras et jambe à quatre pattes — utkb, CC BY-SA 4.0, https://wger.de/fr/exercise/957/view/
+- `w429.webp` : Biceps au TRX — cynomops, CC BY-SA 4.0, https://wger.de/fr/exercise/958/view/
+- `w430.webp` : Biceps au TRX — cynomops, CC BY-SA 4.0, https://wger.de/fr/exercise/958/view/
+- `w272.webp` : TRX Rows — clafal, CC BY-SA 4.0, https://wger.de/fr/exercise/959/view/
+- `w364.webp` : Fentes — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/984/view/
+- `w383.webp` : Squats bulgares gauches — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/988/view/
+- `w335.webp` : Fentes arrière — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/999/view/
+- `w336.webp` : Fentes arrière — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/999/view/
+- `w388.webp` : Dips au sol — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1000/view/
+- `w406.webp` : Curls biceps alternés — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1012/view/
+- `w322.webp` : Pompes hindoues — Imobard, CC BY-SA 4.0, https://wger.de/fr/exercise/1080/view/
+- `w326.webp` : Pompes prise serrée — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/1086/view/
+- `w327.webp` : Épaulés-jetés en puissance avec haltères depuis la suspension — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/1087/view/
+- `w330.webp` : Soulevé de terre sumo avec haltère — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/1088/view/
+- `w333.webp` : Rotation avec ballon médicinal — clafal, CC BY-SA 4.0, https://wger.de/fr/exercise/1089/view/
+- `w334.webp` : Touchers d'épaules en planche — clafal, CC BY-SA 4.0, https://wger.de/fr/exercise/1091/view/
+- `w342.webp` : Seated rear delt rise — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/1098/view/
+- `w343.webp` : Wall balls — philip, CC BY-SA 4.0, https://wger.de/fr/exercise/1100/view/
+- `w344.webp` : Seated Knee Tuck — utkb, CC BY-SA 4.0, https://wger.de/fr/exercise/1105/view/
+- `w378.webp` : Curl concentration à la poulie — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1109/view/
+- `w357.webp` : Pompes déclinées — anon1337, CC BY-SA 4.0, https://wger.de/fr/exercise/1112/view/
+- `w370.webp` : Rowing assis à la poulie — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1117/view/
+- `w374.webp` : Rowing assis à la poulie — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1117/view/
+- `w376.webp` : Remo maquina agarre estrecho — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1119/view/
+- `w377.webp` : Remo maquina agarre estrecho supino — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1120/view/
+- `w392.webp` : Tirage vertical en prise serrée et supination — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1127/view/
+- `w397.webp` : Extension des fessiers à la poulie — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1131/view/
+- `w402.webp` : Tirage poitrine en prise neutre — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1136/view/
+- `w403.webp` : Pullover à la poulie haute — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1137/view/
+- `w404.webp` : Incline bench pulldown — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1138/view/
+- `w409.webp` : Arabesque — cleen, CC BY-SA 4.0, https://wger.de/fr/exercise/1141/view/
+- `w412.webp` : Seated Back Extension Machine — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1143/view/
+- `w415.webp` : Triceps Pushdown — anto.kreegyr, CC BY-SA 4.0, https://wger.de/fr/exercise/1185/view/
+- `w419.webp` : One Arm Bent Row — anto.kreegyr, CC BY-SA 4.0, https://wger.de/fr/exercise/1186/view/
+- `w425.webp` : Curls biceps alternés avec haltères — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1192/view/
+- `w426.webp` : Russian twist — lion, CC BY-SA 4.0, https://wger.de/fr/exercise/1193/view/
+- `w427.webp` : Pallof press — prevail90, CC BY-SA 4.0, https://wger.de/fr/exercise/1194/view/
+- `w428.webp` : Rowing inversé — Gavru, CC BY-SA 4.0, https://wger.de/fr/exercise/1198/view/
+- `w441.webp` : Claps over the head — Lynn_McIntyre, CC BY-SA 4.0, https://wger.de/fr/exercise/1223/view/
+- `w443.webp` : Curls biceps larges aux haltères — Lynn_McIntyre, CC BY-SA 4.0, https://wger.de/fr/exercise/1225/view/
+- `w444.webp` : Curl biceps à développé aux haltères — Lynn_McIntyre, CC BY-SA 4.0, https://wger.de/fr/exercise/1226/view/
+- `w445.webp` : Rowing pour deltoïdes postérieurs aux haltères — Lynn_McIntyre, CC BY-SA 4.0, https://wger.de/fr/exercise/1227/view/
+- `w448.webp` : Étirement des triceps à gauche — anonymous, CC BY-SA 4.0, https://wger.de/fr/exercise/1230/view/
+- `w449.webp` : Étirement des triceps à droite — anonymous, CC BY-SA 4.0, https://wger.de/fr/exercise/1231/view/
+- `w450.webp` : Étirement des biceps debout à gauche — anonymous, CC BY-SA 4.0, https://wger.de/fr/exercise/1232/view/
+- `w451.webp` : Étirement des biceps debout à droite — anonymous, CC BY-SA 4.0, https://wger.de/fr/exercise/1233/view/
+- `w452.webp` : Étirement des mollets debout — erikocobra, CC BY-SA 4.0, https://wger.de/fr/exercise/1239/view/
+- `w453.webp` : Extension des mollets sur deux jambes — erikocobra, CC BY-SA 4.0, https://wger.de/fr/exercise/1243/view/
+- `w454.webp` : Sitting Calf Stretch (Dorsiflexion) — erikocobra, CC BY-SA 4.0, https://wger.de/fr/exercise/1274/view/
+- `w455.webp` : Plantarflexion Stretch with Band — erikocobra, CC BY-SA 4.0, https://wger.de/fr/exercise/1275/view/
+- `w459.webp` : Rowing avec haltères incliné, poitrine soutenue — carlos3c, CC BY-SA 4.0, https://wger.de/fr/exercise/1283/view/
+- `w460.webp` : Talons fesses — painDpice, CC BY-SA 4.0, https://wger.de/fr/exercise/1285/view/
+- `w423.webp` : Curl à la barre en prise inversée — Franpol, CC BY-SA 4.0, https://wger.de/fr/exercise/1290/view/
+- `w462.webp` : Croisement à la poulie basse - NB — JackSparrow, CC BY-SA 4.0, https://wger.de/fr/exercise/1296/view/
+- `w464.webp` : Extension des triceps croisée à la poulie haute - NB — JackSparrow, CC BY-SA 4.0, https://wger.de/fr/exercise/1298/view/
+- `w476.webp` : Lateral Push Off — cleen, CC BY-SA 4.0, https://wger.de/fr/exercise/1325/view/
+- `w513.webp` : Rotation du torse — brucem, CC BY-SA 4.0, https://wger.de/fr/exercise/1377/view/
+- `w514.webp` : Élévations latérales à la poulie (un bras) — carlos3c, CC BY-SA 4.0, https://wger.de/fr/exercise/1378/view/
+- `w519.webp` : Battements de jambe tendue — captive0592, CC BY-SA 4.0, https://wger.de/fr/exercise/1387/view/
+- `w66.webp` : Good morning — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/1392/view/
+- `w67.webp` : Good morning — Everkinetic, CC BY-SA 3.0, https://wger.de/fr/exercise/1392/view/
+- `w639.webp` : Étirement genou-poitrine — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1452/view/
+- `w522.webp` : Extension des triceps au-dessus de la tête — benjamin.yildiz@proton.me, CC BY-SA 4.0, https://wger.de/fr/exercise/1519/view/
+- `w523.webp` : Pendular hack — polloperro, CC BY-SA 4.0, https://wger.de/fr/exercise/1521/view/
+- `w524.webp` : Pompe — Settebello, CC BY-SA 4.0, https://wger.de/fr/exercise/1551/view/
+- `w526.webp` : Pompe avec applaudissement — Settebello, CC BY-SA 4.0, https://wger.de/fr/exercise/1554/view/
+- `w528.webp` : Devil's press — Settebello, CC BY-SA 4.0, https://wger.de/fr/exercise/1556/view/
+- `w539.webp` : Curl marteau alterné avec haltères — Mariano_O, CC BY-SA 4.0, https://wger.de/fr/exercise/1567/view/
+- `w545.webp` : Bird Dog — Settebello, CC BY-SA 4.0, https://wger.de/fr/exercise/1572/view/
+- `w550.webp` : Fente latérale glissée — RiccaBaro, CC BY-SA 4.0, https://wger.de/fr/exercise/1604/view/
+- `w560.webp` : Élévation des mollets haltères assis — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1620/view/
+- `w521.webp` : Rowing unilatéral à la poulie — technofer, CC BY-SA 4.0, https://wger.de/fr/exercise/1621/view/
+- `w576.webp` : Rowing unilatéral à la poulie — Rottekongen, CC BY-SA 4.0, https://wger.de/fr/exercise/1621/view/
+- `w574.webp` : Pullover/rowing à la corde — Rottekongen, CC BY-SA 4.0, https://wger.de/fr/exercise/1634/view/
+- `w575.webp` : Modified pulldown — Rottekongen, CC BY-SA 4.0, https://wger.de/fr/exercise/1635/view/
+- `w577.webp` : Tirage à un bras — Rottekongen, CC BY-SA 4.0, https://wger.de/fr/exercise/1637/view/
+- `w578.webp` : Épaulé-développé à la barre — Rottekongen, CC BY-SA 4.0, https://wger.de/fr/exercise/1638/view/
+- `w579.webp` : Tirage facial avec haltères buste penché — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1639/view/
+- `w580.webp` : Squat avant avec haltères — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1640/view/
+- `w581.webp` : Soulevé de terre unilatéral — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1641/view/
+- `w582.webp` : Hip Thrust avec haltère — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1642/view/
+- `w586.webp` : Crunch lesté — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1648/view/
+- `w588.webp` : Flexion Latérale avec haltère — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1650/view/
+- `w589.webp` : Fente arrière avec haltères — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1651/view/
+- `w590.webp` : Soulevé de terre roumain avec haltères — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1652/view/
+- `w591.webp` : Squat latéral avec haltère — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1653/view/
+- `w592.webp` : Élévation latérale à la machine — roneydya, CC BY-SA 4.0, https://wger.de/fr/exercise/1654/view/
+- `w597.webp` : Squats bulgares haltères — AlucardEvil40, CC BY-SA 4.0, https://wger.de/fr/exercise/1706/view/
+- `w598.webp` : Rowing assis (machine) — barry, CC BY-SA 4.0, https://wger.de/fr/exercise/1725/view/
+- `w599.webp` : Tirage bras tendus (poulie) — barry, CC BY-SA 4.0, https://wger.de/fr/exercise/1726/view/
+- `w600.webp` : Face pulls avec élastique jaune/vert — 54str, CC BY-SA 4.0, https://wger.de/fr/exercise/1732/view/
+- `w601.webp` : Squat isométrique jusqu'à l'échec — Tierrasverdes, CC BY-SA 4.0, https://wger.de/fr/exercise/1733/view/
+- `w602.webp` : Fente sur une jambe avec kettlebell — Tierrasverdes, CC BY-SA 4.0, https://wger.de/fr/exercise/1734/view/
+- `w603.webp` : Presse à fessiers latérale sur une jambe — Tierrasverdes, CC BY-SA 4.0, https://wger.de/fr/exercise/1735/view/
+- `w604.webp` : Soulevé de terre sur une jambe avec haltère — Tierrasverdes, CC BY-SA 4.0, https://wger.de/fr/exercise/1736/view/
+- `w605.webp` : Tractions en prise neutre ou rowings TRX — 54str, CC BY-SA 4.0, https://wger.de/fr/exercise/1738/view/
+- `w615.webp` : Squat complet à la barre — Workout Guru, CC BY-SA 4.0, https://wger.de/fr/exercise/1801/view/
+- `w616.webp` : Squat complet à la barre — Workout Guru, CC BY-SA 4.0, https://wger.de/fr/exercise/1801/view/
+- `w617.webp` : Bascules en dorsiflexion de la cheville — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1804/view/
+- `w736.webp` : Tate press avec haltères — yuhonas/free-exercise-db, CC0 1.0, https://wger.de/fr/exercise/1824/view/
+- `w737.webp` : Tate press avec haltères — yuhonas/free-exercise-db, CC0 1.0, https://wger.de/fr/exercise/1824/view/
+- `w619.webp` : Fente arrière à la barre — hans, CC BY-SA 4.0, https://wger.de/fr/exercise/1830/view/
+- `w620.webp` : Développé décliné sur machine Hammer Strength — hans, CC BY-SA 4.0, https://wger.de/fr/exercise/1831/view/
+- `w621.webp` : Étirement en rotation externe — Nick E, CC BY-SA 4.0, https://wger.de/fr/exercise/1835/view/
+- `w622.webp` : Calves foam roller — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1854/view/
+- `w623.webp` : Hamstring Foam roller — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1855/view/
+- `w624.webp` : Foam Roller Anterior tibialis — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1856/view/
+- `w625.webp` : Foam Roller Iliotibial band — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1857/view/
+- `w626.webp` : Foam Roller quadriceps — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1858/view/
+- `w627.webp` : Foam Roller Gluteus — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1859/view/
+- `w628.webp` : Foam Roller Adductors — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1860/view/
+- `w629.webp` : Side stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1861/view/
+- `w630.webp` : Hip Circles — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1862/view/
+- `w631.webp` : Hip Crossover — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1863/view/
+- `w632.webp` : Ankle Roll — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1864/view/
+- `w633.webp` : Banded Ankle Mobility — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1865/view/
+- `w635.webp` : Hip Flexor Stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1867/view/
+- `w636.webp` : Lunge with Twist Stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1868/view/
+- `w637.webp` : Lying Figure Four Stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1869/view/
+- `w638.webp` : Lying Hamstring Stretch with Band — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1870/view/
+- `w640.webp` : Pigeon Stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1872/view/
+- `w642.webp` : Runners Lunge Stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1874/view/
+- `w643.webp` : Standing IT Band Stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1875/view/
+- `w644.webp` : Supported Calf Stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/1876/view/
+- `w646.webp` : Relevé de jambes sur banc décliné — nishant0712, CC BY-SA 4.0, https://wger.de/fr/exercise/1889/view/
+- `w647.webp` : Développé militaire à la barre — nishant0712, CC BY-SA 4.0, https://wger.de/fr/exercise/1893/view/
+- `w649.webp` : Extensions triceps à la corde — nishant0712, CC BY-SA 4.0, https://wger.de/fr/exercise/1900/view/
+- `w650.webp` : Épaulé-développé (clean and press) — nishant0712, CC BY-SA 4.0, https://wger.de/fr/exercise/1901/view/
+- `w651.webp` : Pompes lestées — nishant0712, CC BY-SA 4.0, https://wger.de/fr/exercise/1902/view/
+- `w653.webp` : Tuck planche — ISSACS, CC BY-SA 4.0, https://wger.de/fr/exercise/1916/view/
+- `w654.webp` : Écarté à la poulie assis (pectoraux) — shushu, CC BY-SA 4.0, https://wger.de/fr/exercise/1922/view/
+- `w696.webp` : Tirage Mentzer — Athlean-X, CC BY-SA 4.0, https://wger.de/fr/exercise/1971/view/
+- `w706.webp` : Band Terminal Knee extension — Knickers1833, CC BY-SA 4.0, https://wger.de/fr/exercise/2494/view/
+- `w707.webp` : Band Terminal Knee extension — Knickers1833, CC BY-SA 4.0, https://wger.de/fr/exercise/2494/view/
+- `w709.webp` : Explosive Push-Ups — ege, CC BY-SA 4.0, https://wger.de/fr/exercise/2529/view/
+- `w710.webp` : Russian Push Ups — ege, CC BY-SA 4.0, https://wger.de/fr/exercise/2530/view/
+- `w723.webp` : Stomach Vacuum — Khp412, CC BY-SA 4.0, https://wger.de/fr/exercise/2673/view/
+- `w641.webp` : Quadriceps Stretch — Davidgj32, CC BY-SA 4.0, https://wger.de/fr/exercise/2687/view/
+- `w738.webp` : TRX/Rings Chest Fly — tuna2, CC BY-SA 4.0, https://wger.de/fr/exercise/2763/view/
+- `w739.webp` : TRX/Rings Push-Up — tuna2, CC BY-SA 4.0, https://wger.de/fr/exercise/2764/view/
+- `w740.webp` : TRX/Rings Y Raise — tuna2, CC BY-SA 4.0, https://wger.de/fr/exercise/2765/view/
+- `w741.webp` : TRX/Rings Face Pull — tuna2, CC BY-SA 4.0, https://wger.de/fr/exercise/2766/view/
+- `w742.webp` : TRX/Rings Dip — tuna2, CC BY-SA 4.0, https://wger.de/fr/exercise/2767/view/
+- `w743.webp` : Single-Arm Backpack Row — AlejandroOS, CC BY-SA 4.0, https://wger.de/fr/exercise/2773/view/

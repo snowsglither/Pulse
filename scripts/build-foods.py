@@ -1,6 +1,7 @@
 """Génère src/data/foods.json depuis la table CIQUAL 2025 (ANSES, CC BY 4.0).
 Usage : python -I scripts/build-foods.py <Table Ciqual 2025_ENG.xlsx>
 Source : https://zenodo.org/records/17550133"""
+import html
 import json, re, sys, zipfile
 from xml.etree import ElementTree as ET
 
@@ -127,3 +128,19 @@ with open('src/data/foods.json', 'w', encoding='utf-8') as fh:
 for i in result:
     if i.get('extra'):
         print(i['id'], i['kcal'], i['p'], i['c'], i['f'], i['fib'])
+
+# Table complète, publiée avec le site : le coach y cherche les aliments décrits dans le journal.
+# Le classeur anglais donne les valeurs ; le fichier XML officiel alim_*.xml donne les noms français.
+if len(sys.argv) > 2:
+    with open(sys.argv[2], encoding='utf-8-sig') as fh:
+        french = dict(re.findall(r'<alim_code>\s*(\d+)\s*</alim_code>\s*<alim_nom_fr>\s*(.*?)\s*</alim_nom_fr>', fh.read(), re.S))
+    full = []
+    for code, r in table.items():
+        if code not in french:
+            continue
+        values = [num(r.get(col)) for col in ('K', 'O', 'Q', 'R', 'AA')]
+        if values[0] is not None and values[1] is not None:
+            full.append([code, html.unescape(' '.join(french[code].split()))] + values)
+    with open('public/ciqual.json', 'w', encoding='utf-8') as out:
+        json.dump(full, out, ensure_ascii=False, separators=(',', ':'))
+    print('public/ciqual.json :', len(full), 'aliments')

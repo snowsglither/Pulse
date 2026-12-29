@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowRight, ChevronDown, Play } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ChevronDown, Play, Sparkles } from 'lucide-react';
 import { addDays, longDate, shortDate } from '../core/date';
 import { EXERCISE_BY_ID, MUSCLE_LABEL } from '../data/exercises';
-import { adjacencyWarning, moveSession, planFor, resetSession, SESSION_NAMES, setSession, suggestSession } from '../engine/calendar';
-import { createWorkout, describeSets, lastPerformance, resolveSession, type Resolved } from '../engine/training';
+import { adjacencyWarning, moveSession, planFor, resetSession, sessionInfo, setSession, suggestSession } from '../engine/calendar';
+import { createWorkout, describeSets, impactBlocked, lastPerformance, resolveSession, type Resolved } from '../engine/training';
 import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
-import type { SessionCode } from '../types';
 import { Card, DateSwitch, Empty, go, PageHead, Segmented } from './common';
+import { SessionLibrary } from './SessionLibrary';
 import { ExerciseVisual, MuscleMap, Photo, Sketch, IMAGES } from './visuals';
 
 export function MedicalWarning() {
@@ -58,20 +58,25 @@ export function ExerciseDetail({ item, onSwap }: { item: Resolved; onSwap?: (id:
   );
 }
 
+/** Ouvre le coach avec une demande déjà écrite. */
+export const askCoach = (message: string) => { sessionStorage.setItem('coachPreset', message); go('coach'); };
+
 export function Training() {
   const { data, date, today, day, updateDay, updateSettings, setActive, notify } = useStore();
-  const [library, setLibrary] = useState<SessionCode | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [moving, setMoving] = useState('');
   const plan = planFor(date, data.settings);
   const suggestion = date >= today ? suggestSession(date, data.settings, data.workouts) : null;
-  const code = library ?? plan.code ?? suggestion;
+  const code = plan.code ?? suggestion;
+  const info = code ? sessionInfo(code, data.settings) : null;
   const record = day(date);
   const location = record.location ?? data.settings.defaultLocation;
   const list = code ? resolveSession(code, location, date, data.settings, record.swaps, record.adjust) : [];
   const warning = adjacencyWarning(date, data.settings);
   const history = [...data.workouts].filter((w) => w.endedAt).sort((a, b) => b.startedAt - a.startedAt).slice(0, 12);
   const doneToday = data.workouts.find((w) => w.date === date && w.endedAt);
+  const careful = impactBlocked(data.settings);
+  const use = (chosen: string) => { updateSettings((s) => setSession(s, date, chosen)); updateDay(date, (d) => ({ ...d, swaps: {}, adjust: undefined })); setOpen(null); notify('Séance prévue.'); window.scrollTo({ top: 0 }); };
 
   const start = () => {
     if (!code) return;
@@ -80,31 +85,38 @@ export function Training() {
       if (!confirm(data.settings.medicalNote || 'Avant de commencer : arrête-toi au moindre symptôme. En cas de doute, demande un avis médical.')) return;
       updateSettings((s) => ({ ...s, medicalAck: true }));
     }
-    setActive(createWorkout(uid(), today, code, location, list, Date.now()));
+    setActive({ ...createWorkout(uid(), today, code, location, list, Date.now()), name: info!.short });
     go('seance');
   };
 
   return (
     <div>
       <PageHead title="Entraînement"><DateSwitch date={date} /></PageHead>
-      <MedicalWarning />
       {data.active && (
-        <div className="note"><p><b>Séance en cours</b> : {SESSION_NAMES[data.active.code].short}, commencée le {shortDate(data.active.date)}.</p>
+        <div className="note"><p><b>Séance en cours</b> : {data.active.name ?? sessionInfo(data.active.code, data.settings).short}, commencée le {shortDate(data.active.date)}.</p>
           <div className="actions"><button type="button" className="primary" onClick={() => go('seance')}>Reprendre</button></div></div>
       )}
       <Card className="session-head">
         <div className="session-title">
           <div>
-            <h2>{code ? `${SESSION_NAMES[code].short} · ${SESSION_NAMES[code].title}` : plan.label}</h2>
-            <p className="muted">{library ? 'Séance au choix' : plan.movedFrom ? `Déplacée depuis le ${shortDate(plan.movedFrom)}` : plan.code ? `${plan.label}${plan.optional ? ' · facultative' : ''}` : suggestion ? 'Suggestion : choisis celle que tu veux' : `${plan.label}. Choisis une séance pour en lancer une.`}
+            <h2>{info ? info.title : plan.label}</h2>
+            <p className="muted">{plan.movedFrom ? `Déplacée depuis le ${shortDate(plan.movedFrom)}` : plan.code ? `${info!.dominant}${plan.optional ? ' · facultative' : ''}` : suggestion ? 'Suggestion parmi tes séances' : 'Rien d’imposé : génère ou choisis une séance.'}
               {doneToday && ' · une séance a été terminée ce jour-là'}</p>
           </div>
           <Segmented label="Lieu" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={(v) => updateDay(date, (d) => ({ ...d, location: v }))} />
         </div>
-        <Segmented label="Choisir une séance" value={code ?? ('' as SessionCode)} onChange={(v) => { setLibrary(v === (plan.code ?? suggestion) ? null : v); setOpen(null); }}
-          options={(Object.keys(SESSION_NAMES) as SessionCode[]).map((k) => [k, k])} />
-        {warning && !library && <p className="note">{warning}</p>}
-        {code && <p className="muted small">Échauffement 8 min · {SESSION_NAMES[code].minutes} min environ · retour au calme 5 min. Aucun HIIT, saut, test maximal ni charge lourde.</p>}
+        <div className="actions">
+          <button type="button" className={code ? '' : 'primary'} onClick={() => askCoach(`Génère une séance pour ${date === today ? 'aujourd’hui' : `le ${longDate(date).toLowerCase()}`}, ${location === 'home' ? 'à la maison' : 'à la salle'}.`)}><Sparkles size={16} />Générer une séance avec l’IA</button>
+          {info && <button type="button" onClick={() => askCoach(`Modifie la séance « ${info.short} » : `)}><Sparkles size={16} />Modifier avec l’IA</button>}
+        </div>
+        {warning && <p className="note">{warning}</p>}
+        {info && <p className="muted small">Échauffement 8 min · {info.minutes} min environ · retour au calme 5 min.</p>}
+        {careful && code && (
+          <details className="precautions">
+            <summary><AlertTriangle size={15} />Précautions pour toi</summary>
+            <p className="small">{data.settings.medicalNote || 'Contrainte signalée : pas de saut ni d’effort intense.'} Arrête au moindre symptôme. <a href="tel:112">Urgence : 112</a></p>
+          </details>
+        )}
         {code && date === today && <button type="button" className="primary block" onClick={start}><Play size={18} />{data.active ? 'Reprendre la séance en cours' : 'Démarrer la séance'}</button>}
         {code && date !== today && <p className="muted small">Le mode séance active s’ouvre pour la date du jour.</p>}
       </Card>
@@ -121,10 +133,12 @@ export function Training() {
       ))}
       {code && !list.length && <Empty>Aucun exercice réalisable avec ce matériel. Vérifie « Mon matériel » dans Paramètres.</Empty>}
 
+      <SessionLibrary onUse={use} />
+
       <Card title="Organiser ce jour">
         <div className="actions">
-          {code && code !== plan.code && <button type="button" onClick={() => { updateSettings((s) => setSession(s, date, code)); setLibrary(null); notify('Séance programmée.'); }}>{plan.code ? 'Remplacer par celle-ci' : 'Programmer cette séance'}</button>}
-          {plan.code && <button type="button" onClick={() => { updateSettings((s) => setSession(s, date, null)); setLibrary(null); notify('Séance annulée.'); }}>Annuler la séance</button>}
+          {suggestion && !plan.code && <button type="button" onClick={() => use(suggestion)}>Prévoir cette séance</button>}
+          {plan.code && <button type="button" onClick={() => { updateSettings((s) => setSession(s, date, null)); notify('Séance annulée.'); }}>Annuler la séance</button>}
           {(plan.chosen || plan.movedFrom || plan.movedTo) && <button type="button" onClick={() => updateSettings((s) => resetSession(s, date))}>Revenir au planning</button>}
         </div>
         {plan.code && (
@@ -145,7 +159,7 @@ export function Training() {
         {!history.length && <Empty>Aucune séance enregistrée pour l’instant.</Empty>}
         {history.map((w) => (
           <details key={w.id} className="history">
-            <summary>{shortDate(w.date)} {w.date.slice(0, 4)} · {SESSION_NAMES[w.code].short} · {w.location === 'home' ? 'Maison' : 'Salle'} · {Math.round((w.durationSec ?? 0) / 60)} min{w.rpe ? ` · RPE ${w.rpe}` : ''}</summary>
+            <summary>{shortDate(w.date)} {w.date.slice(0, 4)} · {w.name ?? sessionInfo(w.code, data.settings).short} · {w.location === 'home' ? 'Maison' : 'Salle'} · {Math.round((w.durationSec ?? 0) / 60)} min{w.rpe ? ` · RPE ${w.rpe}` : ''}</summary>
             <ul>{w.exercises.filter((x) => x.sets.some((s) => s.done)).map((x) => <li key={x.slot}><b>{EXERCISE_BY_ID[x.exerciseId]?.name ?? x.exerciseId}</b> : {describeSets(x.sets.filter((s) => s.done))}</li>)}</ul>
             {w.comment && <p>{w.comment}</p>}
           </details>

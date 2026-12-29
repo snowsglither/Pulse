@@ -21,7 +21,7 @@ export const itemsTotals = (items: Item[], foods: Record<string, Food>) => sum(i
 
 export function mealTotals(meal: Meal, foods: Record<string, Food>): Totals {
   if (meal.snapshot) return meal.snapshot.totals;
-  if (meal.manual) return { kcal: meal.manual.kcal, p: meal.manual.p, c: meal.manual.c ?? 0, f: meal.manual.f ?? 0, fib: 0, fibPartial: true };
+  if (meal.manual) return { kcal: meal.manual.kcal, p: meal.manual.p, c: meal.manual.c ?? 0, f: meal.manual.f ?? 0, fib: meal.manual.fib ?? 0, fibPartial: meal.manual.fib == null };
   return itemsTotals(meal.items, foods);
 }
 export function mealDetail(meal: Meal, foods: Record<string, Food>): SnapshotItem[] {

@@ -8,12 +8,12 @@ import { foodTable } from '../src/data/foods';
 import { POSES } from '../src/data/poses';
 import { RECIPE_BY_ID, RECIPES } from '../src/data/recipes';
 import { SESSIONS } from '../src/data/sessions';
-import { tidy } from '../src/engine/coach';
-import { adjacencyWarning, cycleFor, moveSession, planFor, resetSession, SESSION_NAMES, setSession, stepTarget, suggestSession, weighDue } from '../src/engine/calendar';
+import { apply, tidy, validate } from '../src/engine/coach';
+import { adjacencyWarning, cycleFor, moveSession, planFor, resetSession, sessionInfo, setSession, stepTarget, suggestSession, weighDue } from '../src/engine/calendar';
 import { emptyDay, foodExcluded, generate, makeMeal, recipeAllowed, type Context } from '../src/engine/generator';
 import { allMeals, dayTotals, mealTotals, proteinState, setStatus } from '../src/engine/nutrition';
 import { basket, compareStores, needs, shoppingLines } from '../src/engine/shopping';
-import { createWorkout, finish, lastPerformance, pause, resolveSession, resume, elapsedSec } from '../src/engine/training';
+import { createWorkout, finish, fits, lastPerformance, pause, resolveSession, resume, elapsedSec } from '../src/engine/training';
 import type { Price, SessionCode, Settings } from '../src/types';
 
 const seeded = (seed = 1) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -193,9 +193,12 @@ describe('courses', () => {
 describe('calendrier', () => {
   it('mode libre : rien n’est imposé, une séance est seulement proposée', () => {
     for (const d of range('2027-02-01', '2027-02-07')) expect(planFor(d, settings).code).toBeNull();
-    expect(suggestSession('2027-02-01', settings, [])).toBe('A');
-    const done = finish(createWorkout('w', '2027-02-01', 'A', 'home', [], 0), 1000);
-    expect(suggestSession('2027-02-02', settings, [done])).toBe('B');
+    expect(suggestSession('2027-02-01', settings, [])).toBeNull(); // rien tant qu'aucune séance n'est enregistrée
+    const saved = (id: string) => ({ id, name: id, location: 'home' as const, items: [{ exercise: 'pompes', sets: 3, reps: '10' }], createdAt: '2027-01-01', source: 'manuel' as const });
+    const mine = { ...settings, sessions: [saved('s-1'), saved('s-2')] };
+    expect(suggestSession('2027-02-01', mine, [])).toBe('s-1');
+    const done = finish(createWorkout('w', '2027-02-01', 's-1', 'home', [], 500), 1000);
+    expect(suggestSession('2027-02-02', mine, [done])).toBe('s-2');
   });
   it('examens : aucune séance automatique, mais une séance ajoutée à la main reste possible', () => {
     const weekly = { ...settings, planning: 'semaine' as const };
@@ -271,7 +274,7 @@ describe('entraînement', () => {
   it('Maison vers Salle : même dominante, exercices différents', () => {
     const home = resolveSession('A', 'home', '2027-01-04', settings);
     const gym = resolveSession('A', 'gym', '2027-01-04', settings);
-    expect(SESSION_NAMES.A.dominant).toContain('Tirage');
+    expect(sessionInfo('A', settings).dominant).toContain('Tirage');
     expect(home[0].exercise.id).toBe('traction-pronation');
     expect(gym[0].exercise.id).toBe('tirage-vertical');
   });
@@ -312,5 +315,51 @@ describe('mise en forme des propositions du coach', () => {
     expect(tidy({ week: [] }).type).toBe('week');
     expect(tidy({ exercises: [{ exercise: 'Dead bug', reps: '3×8' }] })).toMatchObject({ type: 'adjust', exercises: [{ exercise: 'dead-bug', reps: '8' }] });
     expect(tidy({ date: '2027-01-04' }).type).toBeUndefined();
+  });
+});
+
+describe('séances libres et actions du coach', () => {
+  const base = { ...defaultSettings(), sessions: [] };
+  const w = (patch = {}) => ({ settings: { ...base, ...patch }, days: {}, workouts: [], foods: foodTable(), today: '2027-02-01' });
+  const act = (world: ReturnType<typeof w>, raw: unknown[]) => apply(validate(raw, world), world);
+  const create = { type: 'create', name: 'Jambes, bras, pecs', location: 'gym', date: '2027-02-01', exercises: ['presse-cuisses', 'curl-marteau', 'developpe-halteres', 'extension-poulie'].map((exercise) => ({ exercise, sets: 3, reps: '10' })) };
+
+  it('une séance composée librement est enregistrée, prévue et jouable', () => {
+    const after = act(w(), [create]);
+    const id = after.settings.sessions[0].id;
+    expect(planFor('2027-02-01', after.settings).code).toBe(id);
+    expect(resolveSession(id, 'gym', '2027-02-01', after.settings).map((r) => r.exercise.id)).toEqual(create.exercises.map((e) => e.exercise));
+    expect(sessionInfo(id, after.settings).title).toBe('Jambes, bras, pecs');
+  });
+  it('salle vers maison : chaque exercice est remplacé par un équivalent faisable à la maison', () => {
+    const after = act(w(), [create]);
+    const home = resolveSession(after.settings.sessions[0].id, 'home', '2027-02-01', after.settings);
+    expect(home.length).toBeGreaterThanOrEqual(3);
+    for (const r of home) expect(fits(r.exercise, 'home'), r.exercise.id).toBe(true);
+  });
+  it('la corde à sauter n’entre dans une séance qu’une fois déclarée, et jamais avec une contrainte', () => {
+    const rope = { type: 'create', name: 'Cardio', location: 'home', exercises: [{ exercise: 'corde-a-sauter', sets: 5, reps: '60 s' }, { exercise: 'marche', sets: 1, reps: '10 min' }] };
+    expect(act(w(), [rope]).settings.sessions[0].items.map((i) => i.exercise)).toEqual(['marche']);
+    const added = act(w(), [{ type: 'equipment', add: ['corde'] }, rope]);
+    expect(added.settings.equipment).toContain('corde');
+    expect(added.settings.sessions[0].items.map((i) => i.exercise)).toEqual(['corde-a-sauter', 'marche']);
+    expect(act(w({ medicalNote: 'malaise' }), [{ type: 'equipment', add: ['corde'] }, rope]).settings.sessions[0].items.map((i) => i.exercise)).toEqual(['marche']);
+  });
+  it('repas décrit : totaux calculés à partir des valeurs pour 100 g, rien sans valeurs', () => {
+    const item = { name: 'Riz cuit', grams: 200, kcal: 150, p: 3, c: 33, f: 0.5, fib: 1, source: 'CIQUAL', approx: true };
+    const after = act(w(), [{ type: 'log', label: 'Midi', items: [item] }]);
+    expect(dayTotals(after.days['2027-02-01'], foodTable()).eaten.kcal).toBe(300);
+    expect(validate([{ type: 'log', label: 'Midi', items: [{ name: 'Burger', grams: 200 }] }], w())).toEqual([]);
+  });
+  it('changement d’objectif : repères recalculés, historique conservé', () => {
+    const before = w({ cycles: [{ id: 'a', name: 'Sèche', start: '2027-01-01', days: 30, goal: 'seche' as const }] });
+    const after = act(before, [{ type: 'goal', goal: 'masse' }]);
+    expect(after.settings.daily.kcal).toBe(before.settings.daily.kcal + 700);
+    expect(after.settings.cycles.map((c) => c.goal)).toEqual(['seche', 'masse']);
+  });
+  it('mémoire : retenir, puis oublier', () => {
+    const after = act(w(), [{ type: 'remember', text: 'N’aime pas courir' }]);
+    const world = { ...w(), settings: after.settings };
+    expect(act(world, [{ type: 'forget', id: after.settings.memory[0].id }]).settings.memory).toEqual([]);
   });
 });

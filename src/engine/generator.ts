@@ -5,7 +5,7 @@ import { SLOTS } from '../types';
 import { allMeals, itemsTotals } from './nutrition';
 
 export type Rng = () => number;
-export const uid = () => (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
+export const uid = (): string => (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
 export const emptyDay = (date: ISODate): Day => ({ date, meals: {}, extras: [], water: 0, log: {} });
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');

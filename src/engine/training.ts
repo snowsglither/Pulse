@@ -1,13 +1,23 @@
 import { diffDays, type ISODate } from '../core/date';
-import { EXERCISE_BY_ID, type Exercise } from '../data/exercises';
+import { EQUIPMENT, EXERCISE_BY_ID, EXERCISES, type Exercise } from '../data/exercises';
 import { SESSIONS, type SlotDef } from '../data/sessions';
-import type { Adjust, Location, SessionCode, Settings, Workout } from '../types';
+import type { Adjust, Location, SavedSession, SessionCode, Settings, Workout } from '../types';
 
 export interface Resolved { slot: number; exercise: Exercise; dose: string; sets: number; reps: string; rpe: string; main: boolean; options: Exercise[]; replaced: boolean }
 
-export const isExamSession = (code: SessionCode) => code.startsWith('E');
+export const isExamSession = (code: SessionCode) => /^E\d$/.test(code);
+/** Une contrainte physique ou médicale écarte les sauts et le cardio soutenu, quoi que demande le coach. */
+export const impactBlocked = (settings: Settings) =>
+  !!settings.medicalNote.trim() || !!settings.profile?.constraints.some((c) => c !== 'alimentaire') || !!settings.profile?.medical.trim();
 export const available = (ex: Exercise, settings: Settings) =>
-  ex.equipment.every((q) => settings.equipment.includes(q)) && !settings.avoid.includes(ex.id) && !settings.refusedExercises.includes(ex.id);
+  ex.equipment.every((q) => settings.equipment.includes(q)) && !settings.avoid.includes(ex.id) && !settings.refusedExercises.includes(ex.id)
+  && !(ex.impact && impactBlocked(settings)) && !(ex.advanced && (impactBlocked(settings) || settings.profile?.level !== 'avance'));
+/** Faisable à cet endroit : tout le matériel requis s'y trouve. */
+export const fits = (ex: Exercise, location: Location) => ex.equipment.every((q) => EQUIPMENT.find((e) => e.id === q)?.place === location);
+/** Même groupe musculaire principal, au même endroit : sert aux remplacements. */
+export const alternatives = (ex: Exercise, location: Location, settings: Settings) =>
+  EXERCISES.filter((x) => x.muscles[0] === ex.muscles[0] && !!x.mobility === !!ex.mobility && fits(x, location) && available(x, settings));
+export const savedSession = (code: SessionCode, settings: Settings) => settings.sessions.find((s) => s.id === code);
 export const parseDose = (dose: string) => {
   const [sets, reps] = dose.split('×');
   return { sets: Number(sets) || 1, reps: reps ?? '' };
@@ -33,10 +43,36 @@ function fitTime(list: Resolved[], minutes: number): Resolved[] {
   return list.filter((r) => kept.has(r.slot));
 }
 
-export function resolveSession(code: SessionCode, location: Location, date: ISODate, settings: Settings, swaps: Record<string, string> = {}, adjust?: Adjust): Resolved[] {
+/** Une séance enregistrée : chaque exercice occupe sa position ; hors matériel ou hors lieu, son équivalent prend la place. */
+function resolveSaved(items: SavedSession['items'], code: SessionCode, location: Location, settings: Settings, swaps: Record<string, string>, adjust?: Adjust): Resolved[] {
   const out: Resolved[] = [];
+  const used = new Set<string>();
+  items.forEach((item, slot) => {
+    const wanted = EXERCISE_BY_ID[item.exercise];
+    if (!wanted) return;
+    const own = fits(wanted, location) && available(wanted, settings) ? wanted : null;
+    const options = [...(own ? [own] : []), ...alternatives(wanted, location, settings).filter((x) => x.id !== own?.id)].filter((x) => !used.has(x.id));
+    if (!options.length) return;
+    const planned = adjust?.exercises?.find((x) => x.slot === slot);
+    const chosen = options.find((x) => x.id === swaps[`${code}:${location}:${slot}`]) ?? options.find((x) => x.id === planned?.exercise) ?? options[0];
+    used.add(chosen.id);
+    const load = settings.loads[chosen.id] ?? (chosen.id === wanted.id ? item.load : undefined);
+    const exercise = { ...chosen, rest: item.rest ?? chosen.rest, load: load || chosen.load };
+    let sets = Math.min(8, Math.max(1, planned?.sets ?? item.sets));
+    if (settings.profile?.difficulty === 'douce') sets = Math.min(sets, 3);
+    if ((adjust?.fatigue ?? 0) >= 4) sets = Math.min(sets, 2);
+    const reps = planned?.reps ?? (chosen.id === wanted.id ? item.reps : parseDose(chosen.dose).reps);
+    out.push({ slot, exercise, sets, reps, dose: `${sets}×${reps}`, main: slot < 2, options,
+      rpe: exercise.mobility ? 'Mobilité facile' : 'RPE 6–7 · 3–4 répétitions en réserve', replaced: chosen.id !== wanted.id });
+  });
+  return out;
+}
+
+export function resolveSession(code: SessionCode, location: Location, date: ISODate, settings: Settings, swaps: Record<string, string> = {}, adjust?: Adjust): Resolved[] {
+  const saved = savedSession(code, settings);
+  let out: Resolved[] = saved ? resolveSaved(saved.items, code, location, settings, swaps, adjust) : [];
   const used = new Set<string>(); // jamais deux fois le même exercice dans une séance
-  SESSIONS[code].forEach((def, slot) => {
+  if (!saved) (SESSIONS[code] ?? []).forEach((def, slot) => {
     const options = slotOptions(def, location, settings).filter((x) => !used.has(x.id));
     if (!options.length) return;
     const listed = options.filter((x) => def[location].includes(x.id));
@@ -63,7 +99,8 @@ export function resolveSession(code: SessionCode, location: Location, date: ISOD
   });
   // une séance adaptée liste tout ce qu'on garde : les autres positions sont retirées
   const kept = adjust?.exercises?.length ? out.filter((r) => adjust.exercises!.some((x) => x.slot === r.slot)) : out;
-  const minutes = adjust?.minutes ?? settings.profile?.minutes;
+  // une séance composée librement garde sa longueur, sauf demande explicite pour ce jour
+  const minutes = adjust?.minutes ?? (saved ? undefined : settings.profile?.minutes);
   return minutes ? fitTime(kept, minutes) : kept;
 }
 

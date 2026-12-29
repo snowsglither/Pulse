@@ -1,3 +1,4 @@
+import { logMeal } from '../engine/coach';
 import { useState } from 'react';
 import { Check, Dumbbell, Flame, Heart, Lock, LockOpen, Minus, RefreshCw, ShoppingCart, SkipForward, Trash2 } from 'lucide-react';
 import { type ISODate } from '../core/date';
@@ -129,7 +130,16 @@ export function MealSheet({ target, onClose }: { target: MealRef; onClose: () =>
       {meal.status === 'skipped' && <SkipAdvice date={date} />}
 
       {meal.manual ? (
-        <p>Quantité : {meal.manual.quantity || 'non précisée'} · valeurs {meal.manual.estimated ? 'estimées' : 'vérifiées'}.</p>
+        <>
+          <p>Quantité : {meal.manual.quantity || 'non précisée'} · valeurs {meal.manual.estimated ? 'estimées' : 'vérifiées'}.</p>
+          {meal.manual.items?.map((item, i) => (
+            <label key={i} className="field"><span>{item.name} (g) · {item.source}</span>
+              <input type="number" min={1} max={3000} defaultValue={item.grams} onBlur={(e) => {
+                const grams = Math.min(3000, Math.max(1, Math.round(Number(e.target.value) || item.grams)));
+                if (grams !== item.grams) save(logMeal(meal.name, meal.manual!.items!.map((x, n) => (n === i ? { ...x, grams } : x)), meal.uid));
+              }} /></label>
+          ))}
+        </>
       ) : (
         <>
           <h3>Ingrédients {meal.status === 'eaten' && <small>· valeurs figées à la consommation</small>}</h3>

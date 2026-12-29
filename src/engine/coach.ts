@@ -1,32 +1,52 @@
 /**
- * Le coach ne fait que PROPOSER. Il choisit parmi les séances, exercices et recettes de l'application :
- * les valeurs nutritionnelles restent calculées ici, et tout ce qui n'est pas dans le catalogue est rejeté.
+ * Le coach ne fait que PROPOSER. Il compose avec les exercices, recettes et aliments connus de l'application :
+ * les calories sont calculées ici (ou viennent d'une base consultée par le serveur), jamais du modèle,
+ * et tout ce qui sort des règles de la personne est rejeté.
  */
-import { addDays, type ISODate } from '../core/date';
-import { EQUIPMENT, EXERCISE_BY_ID, EXERCISES } from '../data/exercises';
-import { RECIPES, RECIPE_BY_ID } from '../data/recipes';
-import type { Day, Food, Location, SessionCode, Settings, Slot, Workout } from '../types';
+import { addDays, diffDays, type ISODate } from '../core/date';
+import { EQUIPMENT, EXERCISE_BY_ID, EXERCISES, MUSCLE_LABEL } from '../data/exercises';
+import { RECIPES, RECIPE_BY_ID, registerRecipes } from '../data/recipes';
+import type { Day, Food, Goal, LoggedItem, Location, Meal, Recipe, SessionCode, SessionItem, Settings, Slot, Workout } from '../types';
 import { SLOTS, SLOT_LABEL } from '../types';
-import { moveSession, planFor, SESSION_NAMES, setSession } from './calendar';
-import { emptyDay, makeMeal, recipeAllowed } from './generator';
-import { mealTotals } from './nutrition';
-import { available, resolveSession } from './training';
+import { moveSession, planFor, sessionInfo, setSession, TEMPLATES } from './calendar';
+import { emptyDay, foodExcluded, makeMeal, recipeAllowed, uid } from './generator';
+import { allMeals, itemsTotals, mealTotals, sum } from './nutrition';
+import { nutritionTargets } from './program';
+import { available, fits, impactBlocked, parseDose, resolveSession } from './training';
+
+export const GOAL_LABEL: Record<Goal, string> = {
+  seche: 'sèche', masse: 'prise de masse', recomposition: 'recomposition corporelle', maintien: 'maintien',
+  force: 'force', endurance: 'endurance', mobilite: 'mobilité',
+};
 
 export type Action =
+  | { type: 'create'; name: string; location: Location; items: SessionItem[]; date?: ISODate; weekday?: number }
+  | { type: 'update'; code: string; name?: string; items?: SessionItem[] }
+  | { type: 'delete'; code: string }
   | { type: 'session'; date: ISODate; code: SessionCode | null; location?: Location }
   | { type: 'move'; from: ISODate; to: ISODate }
   | { type: 'adjust'; date: ISODate; minutes?: number; fatigue?: number; exercises: { slot: number; exercise: string; sets: number; reps: string }[] }
+  | { type: 'week'; week: (SessionCode | null)[] }
   | { type: 'meal'; date: ISODate; slot: Slot; recipe: string }
-  | { type: 'week'; week: (SessionCode | null)[] };
+  | { type: 'recipe'; date: ISODate; recipe: Recipe }
+  | { type: 'log'; date: ISODate; label: string; items: LoggedItem[] }
+  | { type: 'equipment'; add: string[]; remove: string[] }
+  | { type: 'goal'; goal: Goal }
+  | { type: 'like'; kind: 'exercise' | 'food' | 'recipe'; id: string; like: boolean }
+  | { type: 'remember'; text: string }
+  | { type: 'forget'; id: string };
 
 export interface World { settings: Settings; days: Record<ISODate, Day>; workouts: Workout[]; foods: Record<string, Food>; today: ISODate }
 
 const DATES = 14;
 const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const GOALS = Object.keys(GOAL_LABEL) as Goal[];
 const isPlace = (l: unknown): l is Location => l === 'home' || l === 'gym';
 const isRest = (c: unknown) => c === null || c === '' || c === 'aucune' || c === 'repos';
-const isCode = (c: unknown): c is SessionCode => typeof c === 'string' && c in SESSION_NAMES;
-const isDate = (d: unknown, today: ISODate): d is ISODate => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today && d <= addDays(today, 60);
+const isDate = (d: unknown, from: ISODate, to: ISODate): d is ISODate => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= from && d <= to;
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const isCode = (c: unknown, settings: Settings): c is SessionCode => typeof c === 'string' && (c in TEMPLATES || settings.sessions.some((s) => s.id === c));
+const round1 = (v: number) => Math.round(v * 10) / 10;
 
 export function dayPlace(world: World, date: ISODate): Location { return world.days[date]?.location ?? world.settings.defaultLocation; }
 function sessionOn(world: World, date: ISODate) {
@@ -35,56 +55,85 @@ function sessionOn(world: World, date: ISODate) {
   const location = dayPlace(world, date);
   return { code, location, list: resolveSession(code, location, date, world.settings, world.days[date]?.swaps, world.days[date]?.adjust) };
 }
+const catalogueFoods = (world: World) => Object.values(world.foods).filter((f) => !foodExcluded(f.id, world.foods, world.settings));
 
-/** Informations envoyées au modèle : le strict nécessaire, jamais le nom, l'e-mail, le poids relevé ni les photos. */
-export function buildContext(world: World, focus: ISODate, full = false) {
+/** Résumé des tendances : performances, poids, apports. Aucune photo, aucun nom. */
+function progression(world: World) {
+  const { today } = world;
+  const done = [...world.workouts].filter((w) => w.endedAt).sort((a, b) => b.startedAt - a.startedAt);
+  const perf: Record<string, string[]> = {};
+  for (const w of done.slice(0, 20)) {
+    for (const x of w.exercises) {
+      const sets = x.sets.filter((s) => s.done);
+      if (!sets.length || (perf[x.exerciseId]?.length ?? 0) >= 4 || (!perf[x.exerciseId] && Object.keys(perf).length >= 15)) continue;
+      (perf[x.exerciseId] ??= []).push(`${w.date} : ${sets.map((s) => `${s.reps ?? '?'}${s.load ? `×${s.load}kg` : ''}`).join(' ')}${w.rpe ? ` (RPE ${w.rpe})` : ''}`);
+    }
+  }
+  const days = Object.values(world.days).filter((d) => d.date <= today).sort((a, b) => b.date.localeCompare(a.date));
+  const eaten = days.filter((d) => diffDays(today, d.date) <= 14).map((d) => sum(allMeals(d).filter((m) => m.status === 'eaten').map((m) => mealTotals(m, world.foods)))).filter((t) => t.kcal > 0);
+  return {
+    seances: done.slice(0, 10).map((w) => ({ date: w.date, nom: w.name ?? sessionInfo(w.code, world.settings).short, lieu: w.location, difficulte: w.rpe, commentaire: w.comment?.slice(0, 120), seriesFaites: w.exercises.reduce((n, x) => n + x.sets.filter((s) => s.done).length, 0) })),
+    performances: perf,
+    poids: days.filter((d) => d.log.weight != null).slice(0, 8).map((d) => `${d.date} : ${d.log.weight} kg`),
+    tourDeTaille: days.filter((d) => d.log.waist != null).slice(0, 4).map((d) => `${d.date} : ${d.log.waist} cm`),
+    apportsMoyens: eaten.length ? { joursSuivis: eaten.length, kcal: Math.round(sum(eaten).kcal / eaten.length), proteines: Math.round(sum(eaten).p / eaten.length) } : null,
+    formeRecente: days.filter((d) => diffDays(today, d.date) <= 7 && (d.log.energy || d.log.sleep || d.log.soreness)).map((d) => ({ date: d.date, energie: d.log.energy, sommeil: d.log.sleep, courbatures: d.log.soreness })),
+  };
+}
+
+/** HIIT seulement pour un adulte non débutant, dont le questionnaire ne signale aucune contrainte. */
+export const hiitAllowed = (s: Settings) => !impactBlocked(s) && !!s.profile && s.profile.age >= 18 && s.profile.level !== 'debutant';
+
+/** Informations envoyées au modèle : le nécessaire, jamais le nom, l'e-mail ni les photos. */
+export function buildContext(world: World, focus: ISODate) {
   const { settings, today } = world;
   const allowed = RECIPES.filter((r) => r.slot !== 'snack' && recipeAllowed(r, world.foods, settings));
   const code = sessionOn(world, focus)?.code;
   const options = (location: Location) => (code
-    ? resolveSession(code, location, focus, settings).map((r) => ({ slot: r.slot, choix: r.options.map((o) => `${o.id} = ${o.name}`), dose: r.dose }))
+    ? resolveSession(code, location, focus, settings).map((r) => ({ slot: r.slot, actuel: r.exercise.id, dose: r.dose, choix: r.options.map((o) => o.id) }))
     : []);
+  const where = (equipment: string[]) => (!equipment.length ? 'partout' : EQUIPMENT.find((e) => e.id === equipment[0])?.place === 'gym' ? 'salle' : 'maison');
+  const focusDay = world.days[focus];
   return {
     aujourdhui: today, jourConcerne: focus,
     creneaux: { breakfast: 'déjeuner, le matin', lunch: 'dîner, à midi', dinner: 'souper, le soir' },
     objectif: settings.profile?.goal ?? settings.cycles.at(-1)?.goal ?? 'maintien',
+    objectifsPrecedents: settings.cycles.map((c) => `${c.start} : ${GOAL_LABEL[c.goal]}`),
     niveau: settings.profile?.level, minutesHabituelles: settings.profile?.minutes, budgetSemaine: settings.budgetWeek,
-    // réponses au questionnaire utiles au programme ; ni nom, ni taille, ni poids
     questionnaire: settings.profile && {
       age: settings.profile.age, sexe: settings.profile.sex, lieux: settings.profile.place,
       joursDisponibles: settings.profile.trainingDays.map((d) => WEEKDAYS[d]), activite: settings.profile.activity,
       allergies: settings.profile.allergies, regime: settings.profile.diet, alimentsAimes: settings.profile.likedFoods,
+      objectifPersonnel: settings.profile.customGoal, experience: settings.profile.experience, difficulte: settings.profile.difficulty,
+      habitudes: settings.profile.habits, cuisineMinutes: settings.profile.cookMinutes, autreContrainte: settings.profile.medical,
     },
-    materiel: Object.fromEntries((['home', 'gym'] as const).map((place) => [place === 'home' ? 'maison' : 'salle',
-      EQUIPMENT.filter((e) => e.place === place && settings.equipment.includes(e.id)).map((e) => e.name)])),
     contraintes: settings.profile?.constraints ?? [], noteSante: settings.medicalNote.slice(0, 400),
-    profil: settings.profile && { objectifPersonnel: settings.profile.customGoal, experience: settings.profile.experience, difficulte: settings.profile.difficulty, habitudes: settings.profile.habits, cuisineMinutes: settings.profile.cookMinutes, autreContrainte: settings.profile.medical },
-    retours: {
-      exercicesAimes: settings.likedExercises, exercicesRefuses: settings.refusedExercises, repasFavoris: settings.favorites, repasRefuses: settings.refusedRecipes,
-      // respect du programme et forme des 14 derniers jours
-      journees: Array.from({ length: 14 }, (_, i) => addDays(today, -i - 1)).flatMap((d) => {
-        const past = world.days[d];
-        if (!past) return [];
-        const meals = Object.values(past.meals);
-        return [{ date: d, repasPrisSurPrevus: `${meals.filter((m) => m.status === 'eaten').length}/${meals.length}`, energie: past.log.energy, sommeil: past.log.sleep, courbatures: past.log.soreness, fatigue: past.adjust?.fatigue }];
-      }),
+    memoire: settings.memory.map((m) => ({ id: m.id, texte: m.text })),
+    retours: { exercicesAimes: settings.likedExercises, exercicesRefuses: settings.refusedExercises, repasFavoris: settings.favorites, repasRefuses: settings.refusedRecipes },
+    materiel: {
+      possede: EQUIPMENT.filter((e) => settings.equipment.includes(e.id)).map((e) => `${e.id} = ${e.name} (${e.place === 'home' ? 'maison' : 'salle'})`),
+      nonDeclare: EQUIPMENT.filter((e) => !settings.equipment.includes(e.id)).map((e) => `${e.id} = ${e.name} (${e.place === 'home' ? 'maison' : 'salle'})`),
     },
-    // bibliothèque d'exercices réalisables, envoyée seulement pour construire un programme
-    bibliotheque: full ? EXERCISES.filter((e) => available(e, settings)).map((e) => ({ id: e.id, nom: e.name, muscles: e.muscles, materiel: e.equipment, plusFacile: e.easier, dose: e.dose })) : undefined,
-    nutrition: { kcal: settings.daily.kcal, proteines: [settings.daily.proteinMin, settings.daily.proteinMax] },
-    seances: Object.fromEntries(Object.entries(SESSION_NAMES).map(([k, v]) => [k, v.title])),
+    // seuls les exercices réalisables avec le matériel et les contraintes actuelles
+    exercices: EXERCISES.filter((e) => available(e, settings)).map((e) => `${e.id} | ${e.name} | ${e.muscles.map((m) => MUSCLE_LABEL[m]).join(', ')} | ${where(e.equipment)}${e.mobility ? ' | mobilité' : ''}`),
+    seancesEnregistrees: settings.sessions.map((s) => ({ code: s.id, nom: s.name, lieu: s.location, exercices: s.items.map((i) => `${i.exercise} ${i.sets}×${i.reps}`) })),
+    modeles: Object.fromEntries(Object.entries(TEMPLATES).map(([k, v]) => [k, v.title])),
     calendrier: Array.from({ length: DATES }, (_, i) => addDays(today, i)).map((date) => ({
-      date, seance: planFor(date, settings).code, info: planFor(date, settings).label, lieu: dayPlace(world, date),
+      date, jour: WEEKDAYS[(new Date(`${date}T12:00:00`).getDay() + 6) % 7], seance: planFor(date, settings).code, info: planFor(date, settings).label, lieu: dayPlace(world, date),
       repas: Object.fromEntries(SLOTS.map((s) => [s, world.days[date]?.meals[s]?.recipeId ?? null])),
     })),
     seanceDuJour: code ? { code, maison: options('home'), salle: options('gym') } : null,
+    journalDuJour: focusDay ? { pris: allMeals(focusDay).filter((m) => m.status === 'eaten').map((m) => `${m.name} (${Math.round(mealTotals(m, world.foods).kcal)} kcal)`) } : null,
+    hiitAutorise: hiitAllowed(settings),
+    // ce que le serveur applique aux fiches trouvées dans la bibliothèque
+    profilSecurite: { contraintes: settings.profile?.constraints ?? [], medical: impactBlocked(settings), niveau: settings.profile?.level, equipement: settings.equipment, refuses: [...settings.avoid, ...settings.refusedExercises] },
+    nutrition: { kcal: settings.daily.kcal, proteines: [settings.daily.proteinMin, settings.daily.proteinMax], glucides: settings.daily.carbs, lipides: settings.daily.fat },
     recettes: Object.fromEntries(SLOTS.map((s) => [s, allowed.filter((r) => r.slot === s).map((r) => {
-      // valeurs calculées par l'application pour les quantités de ce profil
-      const t = mealTotals(makeMeal(r, settings, world.foods), world.foods);
+      const t = mealTotals(makeMeal(r, settings, world.foods), world.foods); // valeurs calculées pour les portions de ce profil
       return `${r.id} = ${r.name} (${Math.round(t.kcal)} kcal, ${Math.round(t.p)} g prot, ${r.prep + r.cook} min)`;
     })])),
-    historique: [...world.workouts].filter((w) => w.endedAt).sort((a, b) => b.startedAt - a.startedAt).slice(0, 6)
-      .map((w) => ({ date: w.date, code: w.code, lieu: w.location, difficulte: w.rpe, seriesFaites: w.exercises.reduce((n, x) => n + x.sets.filter((s) => s.done).length, 0) })),
+    aliments: catalogueFoods(world).map((f) => `${f.id}${f.unit === 'g' ? '' : ` (${f.unit})`}`),
+    progression: progression(world),
   };
 }
 
@@ -94,8 +143,10 @@ export function buildContext(world: World, focus: ISODate, full = false) {
  */
 export function tidy(item: any): any {
   if (!item || typeof item !== 'object') return item;
-  const type = item.type ?? (Array.isArray(item.week) ? 'week' : item.recipe ? 'meal' : item.from && item.to ? 'move'
-    : Array.isArray(item.exercises) && item.exercises.length ? 'adjust' : 'code' in item ? 'session' : undefined);
+  const has = (k: string) => Array.isArray(item[k]) && item[k].length > 0;
+  const type = item.type ?? (Array.isArray(item.week) ? 'week' : has('add') || has('remove') ? 'equipment' : item.goal ? 'goal'
+    : typeof item.recipe === 'string' ? 'meal' : item.from && item.to ? 'move' : item.name && has('exercises') ? 'create'
+      : has('exercises') ? 'adjust' : 'code' in item ? 'session' : undefined);
   const exercises = Array.isArray(item.exercises) ? item.exercises.map((x: any) => ({
     ...x, exercise: EXERCISE_BY_ID[x?.exercise] ? x.exercise : EXERCISES.find((e) => e.name === x?.exercise)?.id ?? x?.exercise,
     reps: String(x?.reps ?? '').replace(/^\s*\d\s*[×x]\s*/, ''),
@@ -103,82 +154,250 @@ export function tidy(item: any): any {
   return { ...item, type, exercises };
 }
 
-/** Rejette toute proposition hors catalogue, dans le passé, ou contraire aux exclusions. */
+const REPS = /^[\d–\- ]{1,7}( s| min)?$/;
+/** Exercices réalisables avec le matériel et les contraintes, à cet endroit, sans doublon. */
+function cleanItems(raw: unknown, location: Location, settings: Settings): SessionItem[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw.slice(0, 12) : []).flatMap((x: any) => {
+    const ex = EXERCISE_BY_ID[x?.exercise];
+    if (!ex || seen.has(ex.id) || !available(ex, settings) || !fits(ex, location)) return [];
+    seen.add(ex.id);
+    const dose = parseDose(ex.dose);
+    const sets = Math.round(Number(x.sets)) || dose.sets;
+    const reps = REPS.test(x.reps) ? String(x.reps) : dose.reps;
+    const rest = Number(x.rest) >= 0 && Number(x.rest) <= 300 && x.rest != null ? Math.round(Number(x.rest)) : undefined;
+    return [{ exercise: ex.id, sets: Math.min(8, Math.max(1, sets)), reps, rest, load: text(x.load, 30) || undefined }];
+  });
+}
+
+/** Rejette toute proposition hors catalogue, hors dates, ou contraire aux règles de la personne. */
 export function validate(raw: unknown, world: World, focus: ISODate = world.today): Action[] {
   if (!Array.isArray(raw)) return [];
+  const { settings, today } = world;
   const out: Action[] = [];
-  for (const item of (raw.slice(0, 20) as any[]).map(tidy)) {
+  const future = (d: unknown): d is ISODate => isDate(d, today, addDays(today, 370));
+  const equipmentAfter = new Set(settings.equipment);
+  let now = settings;
+  for (const item of (raw.slice(0, 60) as any[]).map(tidy)) {
     // le modèle oublie parfois la date du jour concerné, ou met les exercices dans « session »
-    const a = item && ['session', 'adjust', 'meal'].includes(item.type) && !item.date ? { ...item, date: focus } : item;
+    const a = item && ['session', 'adjust', 'meal', 'log', 'recipe'].includes(item.type) && !item.date ? { ...item, date: focus } : item;
     if (a?.type === 'session' && Array.isArray(a.exercises) && a.exercises.length) a.type = 'adjust';
-    if (a?.type === 'session' && isDate(a.date, world.today) && (isCode(a.code) || a.code === 'aucune')) {
-      out.push({ type: 'session', date: a.date, code: isCode(a.code) ? a.code : null, location: a.location === 'home' || a.location === 'gym' ? a.location : undefined });
-    } else if (a?.type === 'move' && isDate(a.from, world.today) && isDate(a.to, world.today) && a.from !== a.to && planFor(a.from, world.settings).code) {
+    if (a?.type === 'equipment') {
+      const known = (list: unknown) => (Array.isArray(list) ? list.filter((id): id is string => EQUIPMENT.some((e) => e.id === id)) : []);
+      const add = known(a.add).filter((id) => !equipmentAfter.has(id)), remove = known(a.remove).filter((id) => equipmentAfter.has(id));
+      if (!add.length && !remove.length) continue;
+      add.forEach((id) => equipmentAfter.add(id));
+      remove.forEach((id) => equipmentAfter.delete(id));
+      now = { ...now, equipment: [...equipmentAfter] }; // les séances de la même réponse peuvent s'en servir
+      out.push({ type: 'equipment', add, remove });
+    } else if (a?.type === 'create') {
+      const location = isPlace(a.location) ? a.location : settings.defaultLocation;
+      const items = cleanItems(a.exercises, location, now);
+      const name = text(a.name, 40);
+      const weekday = a.weekday != null && Number.isInteger(Number(a.weekday)) && Number(a.weekday) >= 0 && Number(a.weekday) <= 6 ? Number(a.weekday) : undefined;
+      if (name && items.length) out.push({ type: 'create', name, location, items, date: future(a.date) ? a.date : undefined, weekday });
+    } else if (a?.type === 'update' || a?.type === 'delete') {
+      const saved = settings.sessions.find((s) => s.id === a.code);
+      if (!saved) continue;
+      if (a.type === 'delete') { out.push({ type: 'delete', code: saved.id }); continue; }
+      const items = cleanItems(a.exercises, saved.location, now);
+      const name = text(a.name, 40);
+      if (items.length || name) out.push({ type: 'update', code: saved.id, name: name || undefined, items: items.length ? items : undefined });
+    } else if (a?.type === 'session' && future(a.date) && (isCode(a.code, settings) || isRest(a.code))) {
+      out.push({ type: 'session', date: a.date, code: isCode(a.code, settings) ? a.code : null, location: isPlace(a.location) ? a.location : undefined });
+    } else if (a?.type === 'move' && future(a.from) && future(a.to) && a.from !== a.to && planFor(a.from, settings).code) {
       out.push({ type: 'move', from: a.from, to: a.to });
-      if (isPlace(a.location)) out.push({ type: 'session', date: a.to, code: planFor(a.from, world.settings).code, location: a.location });
-    } else if (a?.type === 'adjust' && isDate(a.date, world.today)) {
-      const code = isCode(a.code) ? a.code : planFor(a.date, world.settings).code;
+      if (isPlace(a.location)) out.push({ type: 'session', date: a.to, code: planFor(a.from, settings).code, location: a.location });
+    } else if (a?.type === 'adjust' && future(a.date)) {
+      const code = isCode(a.code, settings) ? a.code : planFor(a.date, settings).code;
       if (!code) continue;
       const location = isPlace(a.location) ? a.location : dayPlace(world, a.date);
       // changer de séance ou de lieu est une proposition à part, affichée comme telle
-      if (code !== planFor(a.date, world.settings).code || location !== dayPlace(world, a.date)) out.push({ type: 'session', date: a.date, code, location });
-      const full = resolveSession(code, location, a.date, world.settings);
+      if (code !== planFor(a.date, settings).code || location !== dayPlace(world, a.date)) out.push({ type: 'session', date: a.date, code, location });
+      const full = resolveSession(code, location, a.date, now);
       const taken = new Set<string>();
       const exercises = (Array.isArray(a.exercises) ? a.exercises : []).flatMap((x: any) => {
-        const item = full.find((r) => r.slot === x?.slot);
+        const slot = full.find((r) => r.slot === x?.slot && r.options.some((o) => o.id === x.exercise)) ?? full.find((r) => r.options.some((o) => o.id === x?.exercise));
         const sets = Math.round(Number(x?.sets));
         const reps = String(x?.reps ?? '');
-        if (!item || !item.options.some((o) => o.id === x.exercise) || !(sets >= 1 && sets <= 5) || !/^[\d–\- ]{1,7}( s| min)?$/.test(reps)) return [];
-        if (taken.has(x.exercise)) return [];
+        if (!slot || taken.has(x.exercise) || !(sets >= 1 && sets <= 8) || !REPS.test(reps)) return [];
         taken.add(x.exercise);
-        return [{ slot: item.slot, exercise: x.exercise as string, sets, reps }];
+        return [{ slot: slot.slot, exercise: x.exercise as string, sets, reps }];
       });
       const minutes = Number(a.minutes) >= 10 && Number(a.minutes) <= 180 ? Math.round(a.minutes) : undefined;
       if (exercises.length || minutes) out.push({ type: 'adjust', date: a.date, minutes, exercises });
-    } else if (a?.type === 'meal' && isDate(a.date, world.today) && SLOTS.includes(a.slot)) {
+    } else if (a?.type === 'week' && Array.isArray(a.week) && a.week.length === 7 && a.week.every((c: unknown) => isRest(c) || isCode(c, settings))
+      // jamais plus de séances que la personne n'a de jours disponibles
+      && !(settings.profile && a.week.filter((c: unknown) => !isRest(c)).length > settings.profile.trainingDays.length)) {
+      out.push({ type: 'week', week: a.week.map((c: string) => (isCode(c, settings) ? c : null)) });
+    } else if (a?.type === 'meal' && future(a.date) && SLOTS.includes(a.slot)) {
       const recipe = RECIPE_BY_ID[a.recipe];
       const current = world.days[a.date]?.meals[a.slot as Slot];
-      if (recipe && recipe.slot === a.slot && recipeAllowed(recipe, world.foods, world.settings) && !(current && (current.locked || current.status !== 'planned'))) {
+      if (recipe && recipe.slot === a.slot && recipeAllowed(recipe, world.foods, settings) && !(current && (current.locked || current.status !== 'planned'))) {
         out.push({ type: 'meal', date: a.date, slot: a.slot, recipe: recipe.id });
       }
-    } else if (a?.type === 'week' && Array.isArray(a.week) && a.week.length === 7 && a.week.every((c: unknown) => isRest(c) || isCode(c))
-      // jamais plus de séances que la personne n'a de jours disponibles
-      && !(world.settings.profile && a.week.filter(isCode).length > world.settings.profile.trainingDays.length)) {
-      out.push({ type: 'week', week: a.week.map((c: string) => (isCode(c) ? c : null)) });
+    } else if (a?.type === 'recipe' && future(a.date) && SLOTS.includes(a.slot)) {
+      const current = world.days[a.date]?.meals[a.slot as Slot];
+      const list = Array.isArray(a.ingredients) ? a.ingredients.slice(0, 10) : [];
+      const items = list.flatMap((x: any) => {
+        const food = world.foods[x?.food];
+        const qty = Number(x?.qty);
+        return food && !foodExcluded(food.id, world.foods, settings) && qty > 0 && qty <= (food.unit === 'piece' ? 8 : 600) ? [{ food: food.id, qty: Math.round(qty), role: 'fixed' as const }] : [];
+      });
+      const name = text(a.name, 60);
+      const steps = (Array.isArray(a.steps) ? a.steps : []).map((s: unknown) => text(s, 200)).filter(Boolean).slice(0, 6);
+      // un seul ingrédient refusé et la recette entière est écartée
+      if (!name || !items.length || items.length !== list.length || (current && (current.locked || current.status !== 'planned'))) continue;
+      const recipe: Recipe = { id: `r-${uid()}`, name, slot: a.slot, protein: world.foods[items[0].food].family ?? 'autre', prep: 10, cook: 15, items, sauce: 'none', steps, economic: '', quick: '' };
+      if (recipeAllowed(recipe, world.foods, settings)) out.push({ type: 'recipe', date: a.date, recipe });
+    } else if (a?.type === 'log' && isDate(a.date, addDays(today, -30), today) && Array.isArray(a.items)) {
+      // les valeurs pour 100 g ont été jointes par le serveur depuis une base : sans elles, rien n'est enregistré
+      const items: LoggedItem[] = a.items.slice(0, 15).flatMap((x: any) => {
+        const grams = Number(x?.grams);
+        if (!(grams > 0 && grams <= 3000) || !(Number(x.kcal) >= 0 && Number(x.kcal) <= 900) || !text(x.name, 80) || !text(x.source, 40)) return [];
+        return [{ name: text(x.name, 80), grams: Math.round(grams), kcal: Number(x.kcal), p: Number(x.p) || 0, c: Number(x.c) || 0, f: Number(x.f) || 0, fib: x.fib == null ? null : Number(x.fib), source: text(x.source, 40), approx: x.approx !== false }];
+      });
+      if (items.length) out.push({ type: 'log', date: a.date, label: text(a.label, 60) || items.map((i) => i.name).join(', ').slice(0, 60), items });
+    } else if (a?.type === 'goal' && GOALS.includes(a.goal) && a.goal !== (settings.profile?.goal ?? settings.cycles.at(-1)?.goal)) {
+      out.push({ type: 'goal', goal: a.goal });
+    } else if (a?.type === 'like' && typeof a.like === 'boolean'
+      && ((a.kind === 'exercise' && EXERCISE_BY_ID[a.id]) || (a.kind === 'food' && world.foods[a.id]) || (a.kind === 'recipe' && RECIPE_BY_ID[a.id]))) {
+      out.push({ type: 'like', kind: a.kind, id: a.id, like: a.like });
+    } else if (a?.type === 'remember' && text(a.text, 200) && !settings.memory.some((m) => m.text === text(a.text, 200))) {
+      out.push({ type: 'remember', text: text(a.text, 200) });
+    } else if (a?.type === 'forget' && settings.memory.some((m) => m.id === a.id)) {
+      out.push({ type: 'forget', id: a.id });
     }
   }
   return out;
 }
 
-export function describe(action: Action): string {
+/** Totaux d'un repas décrit, à partir des valeurs pour 100 g et des quantités. */
+export function logMeal(label: string, items: LoggedItem[], id = uid()): Meal {
+  const total = (k: 'kcal' | 'p' | 'c' | 'f') => round1(items.reduce((n, i) => n + (i[k] * i.grams) / 100, 0));
+  return {
+    uid: id, recipeId: null, name: label, items: [], sauce: 'none', locked: false, status: 'eaten',
+    manual: {
+      quantity: items.map((i) => `${i.name} ${i.grams} g`).join(', '), kcal: Math.round(total('kcal')), p: total('p'), c: total('c'), f: total('f'),
+      fib: items.every((i) => i.fib != null) ? round1(items.reduce((n, i) => n + (i.fib! * i.grams) / 100, 0)) : null,
+      estimated: items.some((i) => i.approx), items,
+    },
+  };
+}
+
+/** Nouveaux repères pour un objectif : depuis le questionnaire, sinon un écart simple appliqué aux repères actuels. */
+export function goalTargets(goal: Goal, settings: Settings): Pick<Settings, 'daily' | 'targets'> {
+  if (settings.profile) return nutritionTargets({ ...settings.profile, goal });
+  const offset: Partial<Record<Goal, number>> = { seche: -400, recomposition: -150, masse: 300 };
+  const previous = settings.cycles.at(-1)?.goal ?? 'maintien';
+  const delta = (offset[goal] ?? 0) - (offset[previous] ?? 0);
+  const kcal = Math.max(1500, settings.daily.kcal + delta);
+  const scale = kcal / settings.daily.kcal;
+  const meal = ([k, p]: [number, number]): [number, number] => [Math.round(k * scale / 10) * 10, p];
+  return {
+    daily: { ...settings.daily, kcal, carbs: Math.max(100, Math.round((settings.daily.carbs + (kcal - settings.daily.kcal) / 4) / 5) * 5) },
+    targets: { breakfast: meal(settings.targets.breakfast), lunch: meal(settings.targets.lunch), dinner: meal(settings.targets.dinner) },
+  };
+}
+
+export function describe(action: Action, world: World): string {
+  const { settings } = world;
   const day = (d: ISODate) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
   const place = (l?: Location) => (l ? ` (${l === 'home' ? 'Maison' : 'Salle'})` : '');
+  const list = (items: SessionItem[]) => items.map((i) => `${EXERCISE_BY_ID[i.exercise].name} ${i.sets}×${i.reps}`).join(', ');
+  const name = (code: string) => sessionInfo(code, settings).short;
+  const gear = (ids: string[]) => ids.map((id) => EQUIPMENT.find((e) => e.id === id)!.name).join(', ');
   switch (action.type) {
-    case 'session': return action.code ? `${day(action.date)} : séance ${SESSION_NAMES[action.code].short}${place(action.location)}` : `${day(action.date)} : pas de séance`;
+    case 'create': return `Nouvelle séance « ${action.name} »${place(action.location)}${action.date ? `, ${day(action.date)}` : ''}${action.weekday != null ? `, chaque ${WEEKDAYS[action.weekday]}` : ''} : ${list(action.items)}`;
+    case 'update': return `Modifier « ${name(action.code)} »${action.name ? `, renommée « ${action.name} »` : ''}${action.items ? ` : ${list(action.items)}` : ''}`;
+    case 'delete': return `Supprimer la séance « ${name(action.code)} »`;
+    case 'session': return action.code ? `${day(action.date)} : ${name(action.code)}${place(action.location)}` : `${day(action.date)} : pas de séance`;
     case 'move': return `Déplacer la séance du ${day(action.from)} au ${day(action.to)}`;
     case 'adjust': return `${day(action.date)} : séance adaptée${action.minutes ? ` à ${action.minutes} min` : ''}${action.exercises.length ? ` — ${action.exercises.map((x) => `${EXERCISE_BY_ID[x.exercise].name} ${x.sets}×${x.reps}`).join(', ')}` : ''}`;
+    case 'week': return `Semaine type : ${action.week.map((c, i) => (c ? `${WEEKDAYS[i].slice(0, 3)} ${name(c)}` : '')).filter(Boolean).join(', ') || 'aucune séance fixe'}`;
     case 'meal': return `${day(action.date)}, ${SLOT_LABEL[action.slot].toLowerCase()} : ${RECIPE_BY_ID[action.recipe].name}`;
-    case 'week': return `Semaine type : ${action.week.map((c, i) => (c ? `${['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'][i]} ${c}` : '')).filter(Boolean).join(', ')}`;
+    case 'recipe': {
+      const t = itemsTotals(action.recipe.items, world.foods);
+      return `${day(action.date)}, ${SLOT_LABEL[action.recipe.slot].toLowerCase()} : nouveau plat « ${action.recipe.name} » (${action.recipe.items.map((i) => `${world.foods[i.food].name} ${i.qty}`).join(', ')}) — ${Math.round(t.kcal)} kcal, ${Math.round(t.p)} g de protéines`;
+    }
+    case 'log': {
+      const m = logMeal(action.label, action.items).manual!;
+      return `Noter « ${action.label} » : ${action.items.map((i) => `${i.name} ${i.grams} g [${i.source}]`).join(', ')} — ${m.kcal} kcal, ${Math.round(m.p)} g prot, ${Math.round(m.c!)} g gluc, ${Math.round(m.f!)} g lip${m.estimated ? ' (estimation)' : ''}`;
+    }
+    case 'equipment': return [action.add.length && `Matériel ajouté : ${gear(action.add)}`, action.remove.length && `Matériel retiré : ${gear(action.remove)}`].filter(Boolean).join(' · ');
+    case 'goal': {
+      const next = goalTargets(action.goal, settings).daily;
+      return `Objectif : ${GOAL_LABEL[action.goal]} — ${settings.daily.kcal} → ${next.kcal} kcal, protéines ${next.proteinMin}–${next.proteinMax} g, glucides ${next.carbs} g, lipides ${next.fat} g. L’historique est conservé.`;
+    }
+    case 'like': {
+      const label = action.kind === 'exercise' ? EXERCISE_BY_ID[action.id].name : action.kind === 'food' ? world.foods[action.id].name : RECIPE_BY_ID[action.id].name;
+      return `${action.like ? 'Noter comme apprécié' : 'Ne plus proposer'} : ${label}`;
+    }
+    case 'remember': return `Retenir : ${action.text}`;
+    case 'forget': return `Oublier : ${settings.memory.find((m) => m.id === action.id)?.text ?? ''}`;
   }
 }
+
+const toggle = (list: string[], id: string, on: boolean) => (on ? [...new Set([...list, id])] : list.filter((x) => x !== id));
 
 /** Applique des propositions acceptées ; renvoie les réglages et les seules journées modifiées. */
 export function apply(actions: Action[], world: World): { settings: Settings; days: Record<ISODate, Day> } {
   let settings = world.settings;
   const days: Record<ISODate, Day> = {};
   const day = (d: ISODate) => days[d] ?? world.days[d] ?? emptyDay(d);
+  const setMeal = (date: ISODate, slot: Slot, meal: Meal) => { days[date] = { ...day(date), meals: { ...day(date).meals, [slot]: meal } }; };
   for (const a of actions) {
-    if (a.type === 'week') settings = { ...settings, planning: 'semaine', week: a.week };
+    if (a.type === 'create' || a.type === 'update' || a.type === 'adjust') {
+      // les fiches de la bibliothèque utilisées sont conservées avec le profil : disponibles hors connexion et sur chaque appareil
+      const ids = (a.type === 'adjust' ? a.exercises : a.items ?? []).map((x) => x.exercise);
+      const adopted = ids.filter((id) => EXERCISE_BY_ID[id]?.source && !settings.library.some((x) => x.id === id)).map((id) => EXERCISE_BY_ID[id]);
+      if (adopted.length) settings = { ...settings, library: [...settings.library, ...adopted] };
+    }
+    if (a.type === 'equipment') settings = { ...settings, equipment: [...settings.equipment.filter((id) => !a.remove.includes(id)), ...a.add] };
+    else if (a.type === 'create') {
+      const id = `s-${uid()}`;
+      settings = { ...settings, sessions: [...settings.sessions, { id, name: a.name, location: a.location, items: a.items, createdAt: world.today, source: 'ia' }] };
+      if (a.weekday != null) {
+        const week = settings.planning === 'semaine' ? [...settings.week] : Array(7).fill(null);
+        week[a.weekday] = id;
+        settings = { ...settings, planning: 'semaine', week };
+      }
+      if (a.date) {
+        settings = setSession(settings, a.date, id);
+        days[a.date] = { ...day(a.date), location: a.location, swaps: {}, adjust: undefined };
+      }
+    } else if (a.type === 'update') {
+      settings = { ...settings, sessions: settings.sessions.map((s) => (s.id === a.code ? { ...s, name: a.name ?? s.name, items: a.items ?? s.items } : s)) };
+    } else if (a.type === 'delete') {
+      settings = {
+        ...settings, sessions: settings.sessions.filter((s) => s.id !== a.code), week: settings.week.map((c) => (c === a.code ? null : c)),
+        overrides: Object.fromEntries(Object.entries(settings.overrides).filter(([, c]) => c !== a.code)), moves: settings.moves.filter((m) => m.code !== a.code),
+      };
+    } else if (a.type === 'week') settings = { ...settings, planning: 'semaine', week: a.week };
     else if (a.type === 'move') settings = moveSession(settings, a.from, a.to);
     else if (a.type === 'session') {
       settings = setSession(settings, a.date, a.code);
       if (a.location) days[a.date] = { ...day(a.date), location: a.location };
     } else if (a.type === 'adjust') {
       days[a.date] = { ...day(a.date), adjust: { minutes: a.minutes, fatigue: a.fatigue, exercises: a.exercises }, swaps: {} };
-    } else {
-      const meal = makeMeal(RECIPE_BY_ID[a.recipe], settings, world.foods);
-      days[a.date] = { ...day(a.date), meals: { ...day(a.date).meals, [a.slot]: meal } };
-    }
+    } else if (a.type === 'meal') setMeal(a.date, a.slot, makeMeal(RECIPE_BY_ID[a.recipe], settings, world.foods));
+    else if (a.type === 'recipe') {
+      settings = { ...settings, recipes: [...settings.recipes, a.recipe].slice(-60) };
+      registerRecipes(settings.recipes);
+      // quantités proposées, sans mise à l'échelle : ce sont celles qui ont été validées
+      setMeal(a.date, a.recipe.slot as Slot, { uid: uid(), recipeId: a.recipe.id, name: a.recipe.name, sauce: 'none', locked: true, status: 'planned', items: a.recipe.items });
+    } else if (a.type === 'log') days[a.date] = { ...day(a.date), extras: [...day(a.date).extras, logMeal(a.label, a.items)] };
+    else if (a.type === 'goal') {
+      settings = {
+        ...settings, ...goalTargets(a.goal, settings), profile: settings.profile && { ...settings.profile, goal: a.goal },
+        cycles: [...settings.cycles.filter((c) => c.start !== world.today), { id: `objectif-${world.today}`, name: GOAL_LABEL[a.goal], start: world.today, days: 90, goal: a.goal }],
+      };
+    } else if (a.type === 'like') {
+      if (a.kind === 'exercise') settings = { ...settings, likedExercises: toggle(settings.likedExercises, a.id, a.like), refusedExercises: toggle(settings.refusedExercises, a.id, !a.like) };
+      else if (a.kind === 'recipe') settings = { ...settings, favorites: toggle(settings.favorites, a.id, a.like), refusedRecipes: toggle(settings.refusedRecipes, a.id, !a.like) };
+      else settings = { ...settings, excludedFoods: toggle(settings.excludedFoods, a.id, !a.like) };
+    } else if (a.type === 'remember') settings = { ...settings, memory: [...settings.memory, { id: `m-${uid()}`, text: a.text, date: world.today }].slice(-60) };
+    else settings = { ...settings, memory: settings.memory.filter((m) => m.id !== a.id) };
   }
   return { settings, days };
 }

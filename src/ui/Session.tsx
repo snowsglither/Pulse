@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Pause, Play, Square, Timer } from 'lucide-react';
 import { shortDate } from '../core/date';
 import { EXERCISE_BY_ID } from '../data/exercises';
-import { SESSION_NAMES } from '../engine/calendar';
+import { sessionInfo } from '../engine/calendar';
 import { describeSets, elapsedSec, finish, lastPerformance, pause, resolveSession, resume } from '../engine/training';
 import { useStore } from '../state/store';
 import type { Workout } from '../types';
@@ -77,7 +77,7 @@ export function Session() {
   return (
     <div className="live">
       <header className="live-head">
-        <div><h1>{SESSION_NAMES[w.code].short}</h1><p className="muted">{w.location === 'home' ? 'Maison' : 'Salle'} · {shortDate(w.date)}</p></div>
+        <div><h1>{w.name ?? sessionInfo(w.code, data.settings).short}</h1><p className="muted">{w.location === 'home' ? 'Maison' : 'Salle'} · {shortDate(w.date)}</p></div>
         <span className="clock" aria-label="Durée">{clock(elapsedSec(w, now))}</span>
         <button type="button" onClick={() => setActive(paused ? resume(w, Date.now()) : pause(w, Date.now()))}>{paused ? <Play size={18} /> : <Pause size={18} />}{paused ? 'Reprendre' : 'Pause'}</button>
         <button type="button" className="danger" onClick={() => setEnding(true)}><Square size={16} />Arrêter la séance</button>

@@ -26,7 +26,16 @@ const legCurl = P('Jambes tendues|Talons vers les fesses', '24 74 38 80 82 84 40
 const facePull = P('Bras tendus|Corde au visage', '60 28 60 43 60 82 82 46 104 46 54 104 50 126', '60 28 60 43 60 82 40 40 66 30 54 104 50 126', 'M128 8V126M104 46L128 44');
 const pallof = P('Mains à la poitrine|Bras tendus', '64 22 64 38 64 76 46 58 64 58 56 100 52 126 82 58 64 58 72 100 76 126', '64 22 64 38 64 76 52 52 64 56 56 100 52 126 76 52 64 56 72 100 76 126', 'M8 8V126M8 58H64', true);
 
+const curl = P('Bras tendus|Coudes fléchis', '70 20 70 36 70 69 70 52 72 70 66 98 66 126 68 52 70 70 76 98 76 126', '70 20 70 36 70 69 70 52 84 40 66 98 66 126 68 52 82 40 76 98 76 126', '', false, 4);
+const overhead = P('Mains aux épaules|Bras en l’air', '70 30 70 46 70 76 56 58 62 44 62 100 60 126 84 58 78 44 80 100 82 126', '70 30 70 46 70 76 56 30 62 8 62 100 60 126 84 30 78 8 80 100 82 126', '', true, 4);
+const walk = P('Un pas|L’autre pas', '70 18 70 34 70 68 60 50 52 66 58 96 46 126 80 50 90 64 86 94 92 126', '70 18 70 34 70 68 80 50 90 64 86 94 92 126 60 50 52 66 58 96 46 126');
+
 export const POSES: Record<string, Pose> = {
+  'curl-halteres': curl, 'curl-bouteilles': curl, 'curl-marteau': curl, 'curl-poulie': curl,
+  'extension-triceps': overhead, 'extension-poulie': curl, 'developpe-sol': chestPress, 'developpe-halteres': incline, 'ecarte-halteres': fly,
+  'developpe-epaules': overhead, 'developpe-bouteilles': overhead, 'souleve-kettlebell': rdl, 'rowing-elastique': cableRow,
+  marche: walk, 'velo-doux': legPress, 'velo-salle': legPress, 'tapis-marche': walk, 'tapis-maison': walk, 'rameur-doux': cableRow,
+  'elliptique-doux': walk, 'corde-a-sauter': calf, 'chat-vache': deadBug, 'etirement-pecs': fly,
   'traction-pronation': pull, 'traction-supination': { ...pull, labels: ['Paumes vers toi', 'Montée'] },
   'traction-assistee': { ...pull, labels: ['Pied sur la chaise', 'Montée assistée'], gear: 'M19 9H121M56 128H84V140' },
   'rowing-haltere': { ...row, weight: 4 }, 'rowing-kettlebell': { ...row, weight: 4 }, 'rowing-bouteille': { ...row, weight: 4 },

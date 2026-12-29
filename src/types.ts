@@ -1,3 +1,4 @@
+import type { Exercise } from './data/exercises';
 import type { ISODate } from './core/date';
 
 export type Slot = 'breakfast' | 'lunch' | 'dinner';
@@ -31,7 +32,9 @@ export interface Meal {
   /** Figé au moment de la consommation : ne change plus jamais. */
   snapshot?: { items: SnapshotItem[]; totals: Totals };
   /** Aliment hors programme saisi à la main. */
-  manual?: { quantity: string; kcal: number; p: number; c: number | null; f: number | null; estimated: boolean };
+  manual?: { quantity: string; kcal: number; p: number; c: number | null; f: number | null; estimated: boolean; fib?: number | null;
+    /** Détail d'un repas décrit au coach : valeurs pour 100 g issues d'une base, corrigeables. */
+    items?: LoggedItem[] };
 }
 export interface DayLog {
   weight?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hips?: number;
@@ -52,7 +55,13 @@ export interface Day {
 }
 export interface Adjust { minutes?: number; fatigue?: number; exercises?: { slot: number; exercise: string; sets: number; reps: string }[] }
 export type Location = 'home' | 'gym';
-export type SessionCode = 'A' | 'B' | 'C' | 'D' | 'E1' | 'E2' | 'E3';
+/** Modèle fourni (A à D, E1 à E3) ou identifiant d'une séance enregistrée par la personne. */
+export type SessionCode = string;
+export interface SessionItem { exercise: string; sets: number; reps: string; rest?: number; load?: string }
+export interface SavedSession { id: string; name: string; location: Location; items: SessionItem[]; createdAt: string; source: 'ia' | 'manuel' }
+/** Ce que le coach a retenu ; consultable, modifiable et effaçable. */
+export interface Memo { id: string; text: string; date: ISODate }
+export interface LoggedItem { name: string; grams: number; kcal: number; p: number; c: number; f: number; fib: number | null; source: string; approx: boolean }
 export type ExceptionType = 'exam' | 'vacation' | 'work' | 'busy' | 'rest' | 'unavailable' | 'recovery' | 'session';
 export interface CalendarException {
   id: string; date: ISODate; type: ExceptionType; session?: SessionCode | null; optional?: boolean; note?: string;
@@ -114,6 +123,10 @@ export interface Settings {
   likedExercises: string[]; refusedExercises: string[]; refusedRecipes: string[];
   /** Proposer aussi les aliments et recettes ajoutés au catalogue d'origine. */
   extendedFoods: boolean;
+  sessions: SavedSession[];
+  memory: Memo[];
+  /** Recettes créées par le coach à partir des aliments du catalogue. */
+  recipes: Recipe[]; library: Exercise[];
 }
 export type Constraint = 'genoux' | 'epaules' | 'dos' | 'poignets' | 'coeur' | 'grossesse' | 'alimentaire';
 export interface Profile {
@@ -133,6 +146,8 @@ export interface Workout {
   startedAt: number; endedAt?: number; pausedMs: number; pausedAt: number | null;
   index: number; restUntil: number | null;
   rpe?: number; comment?: string; durationSec?: number;
+  /** Nom au moment de la séance : reste lisible si la séance est renommée ou supprimée. */
+  name?: string;
   /** Séance commune PULSE Together. */
   shared?: string;
 }

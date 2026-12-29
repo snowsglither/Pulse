@@ -1,3 +1,5 @@
+import { registerRecipes } from '../data/recipes';
+import { registerExercises } from '../data/exercises';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addDays, endOfMonth, range, today as brusselsToday, type ISODate } from '../core/date';
 import { defaultSettings } from '../data/defaults';
@@ -106,6 +108,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [today, applyResult]);
 
   const date = picked ?? today;
+  const recipes = data?.settings.recipes;
+  if (recipes) registerRecipes(recipes);
+  const adopted = data?.settings.library;
+  if (adopted) registerExercises(adopted); // avant tout rendu qui affiche un plat créé par le coach
   const theme = data?.settings.theme ?? 'dark';
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

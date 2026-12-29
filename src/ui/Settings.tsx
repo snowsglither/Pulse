@@ -5,7 +5,7 @@ import { defaultSettings } from '../data/defaults';
 import { EQUIPMENT } from '../data/exercises';
 import { BASE_FOODS } from '../data/foods';
 import { decodePhoto, encodePhoto, ImportError, makeBackup, parseBackup, readProfile } from '../engine/backup';
-import { SESSION_NAMES } from '../engine/calendar';
+import { sessionChoices } from '../engine/calendar';
 import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
 import { listPhotos, replaceAll, wipeAll } from '../storage/db';
@@ -118,6 +118,19 @@ export function Settings() {
         </Card>
       )}
       <DeviceStatus />
+      <Card title="Mémoire du coach">
+        <p className="muted small">Ce que le coach a retenu avec ton accord. Il le relit à chaque demande : corrige ou supprime ce qui n’est plus vrai.</p>
+        {!data.settings.memory.length && <p className="muted">Rien pour l’instant.</p>}
+        {data.settings.memory.map((m) => (
+          <div className="row" key={m.id}>
+            <label className="field grow"><span>Retenu le {m.date}</span>
+              <input defaultValue={m.text} maxLength={200} onBlur={(e) => { const text = e.target.value.trim(); if (text && text !== m.text) updateSettings((s) => ({ ...s, memory: s.memory.map((x) => (x.id === m.id ? { ...x, text } : x)) })); }} /></label>
+            <button type="button" onClick={() => updateSettings((s) => ({ ...s, memory: s.memory.filter((x) => x.id !== m.id) }))}>Oublier</button>
+          </div>
+        ))}
+        {data.settings.coachHistory.length > 0 && <button type="button" className="link" onClick={() => updateSettings((s) => ({ ...s, coachHistory: [] }))}>Effacer la conversation avec le coach</button>}
+      </Card>
+
       <Card title="Apparence">
         <Segmented label="Thème" value={s.theme} options={[['dark', 'Sombre'], ['light', 'Clair']]} onChange={(theme) => patch({ theme })} />
       </Card>
@@ -201,7 +214,7 @@ export function Settings() {
             <label className="field" key={name}><span>{name}</span>
               <select value={s.week[i] ?? ''} onChange={(e) => patch({ week: s.week.map((c, j) => (j === i ? ((e.target.value || null) as SessionCode | null) : c)) })}>
                 <option value="">Aucune</option>
-                {(Object.keys(SESSION_NAMES) as SessionCode[]).map((k) => <option key={k} value={k}>{SESSION_NAMES[k].short}</option>)}
+                {sessionChoices(s).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select></label>
           ))}</div>
         )}
@@ -245,7 +258,8 @@ export function Settings() {
       </Card>
 
       <Card title="Sources et crédits">
-        <p>Valeurs nutritionnelles : table CIQUAL 2025, ANSES, licence CC BY 4.0.</p>
+        <p>Valeurs nutritionnelles : table CIQUAL 2025, ANSES, licence CC BY 4.0 ; produits de marque : Open Food Facts (ODbL).</p>
+        <p>Exercices : wger (CC BY-SA, auteurs sur chaque fiche) et free-exercise-db (domaine public).</p>
         <details><summary>Photographies et licences</summary>
           <ul className="credits">{Object.entries(IMAGES).flatMap(([id, list]) => list.map((p) => (
             <li key={id + p.base}><a href={p.source} target="_blank" rel="noreferrer noopener">{p.alt}</a> : {p.author}, <a href={p.licenseUrl || p.source} target="_blank" rel="noreferrer noopener">{p.license}</a> (recadrée et redimensionnée)</li>

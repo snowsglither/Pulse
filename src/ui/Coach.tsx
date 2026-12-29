@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Send } from 'lucide-react';
 import { shortDate } from '../core/date';
-import { planFor, SESSION_NAMES } from '../engine/calendar';
+import { planFor, sessionInfo } from '../engine/calendar';
 import { apply, buildContext, describe, validate, type Action, type World } from '../engine/coach';
+import { registerRecipes } from '../data/recipes';
+import { registerExercises, type Exercise } from '../data/exercises';
 import { useStore } from '../state/store';
 import { setMeta } from '../storage/db';
 import { giveConsent, invoke } from '../sync/account';
@@ -15,7 +17,7 @@ export const COACH_ERRORS: Record<string, string> = {
   'clé absente': 'Le coach IA n’est pas encore configuré.', 'budget atteint': 'Le budget IA du mois est atteint.', 'consentement requis': 'Accepte d’abord l’envoi de tes données au coach.', 'crédit épuisé': 'Le crédit IA est épuisé pour le moment.',
 };
 export const coachError = (e: unknown) => COACH_ERRORS[(e as Error).message] ?? 'Le coach est indisponible. Le reste de PULSE fonctionne normalement.';
-const EXAMPLES = ['Je n’ai que 30 minutes aujourd’hui.', 'Je préfère m’entraîner à la maison aujourd’hui.', 'Remplace mon souper par quelque chose avec du poulet.', 'Déplace ma séance à demain.', 'Construis-moi une semaine type adaptée à mon profil.'];
+const EXAMPLES = ['Crée une séance jambes, bras et pectoraux.', 'J’ai mangé 200 g de riz avec du poulet.', 'Je n’ai que 30 minutes aujourd’hui.', 'Je préfère m’entraîner à la maison aujourd’hui.', 'Remplace mon souper par quelque chose avec du poulet.', 'Déplace ma séance à demain.', 'Construis-moi un programme adapté à mon profil.'];
 
 export function useAiStatus() {
   const [status, setStatus] = useState<{ enabled: boolean; used: number; quota: number; cost: number; budget: number; consent: boolean } | null>(null);
@@ -28,6 +30,10 @@ export function Coach() {
   const { data, foods, today, date, day, updateDay, updateSettings, notify } = useStore();
   const [status, readStatus] = useAiStatus();
   const [message, setMessage] = useState('');
+  useEffect(() => {
+    const preset = sessionStorage.getItem('coachPreset');
+    if (preset) { sessionStorage.removeItem('coachPreset'); setMessage(preset); }
+  }, []);
   const [busy, setBusy] = useState(false);
   const [proposals, setProposals] = useState<{ action: Action; keep: boolean }[]>([]);
   const record = day(date);
@@ -49,19 +55,30 @@ export function Coach() {
     setProposals([]);
     const history = data.settings.coachHistory;
     try {
-      const programme = /semaine type|programme/i.test(text);
-      const context = { ...buildContext(world, date, programme), formeDuJour: { minutes, fatigue, lieu: location } };
-      const result = await invoke<{ text: string; actions: unknown[] }>('coach', { task: programme ? 'programme' : 'chat', message: text, context, history });
+      const programme = /semaine|programme|mes séances/i.test(text);
+      const context = { ...buildContext(world, date), formeDuJour: { minutes, fatigue, lieu: location } };
+      const result = await invoke<{ text: string; actions: unknown[]; library?: Exercise[]; sources?: { titre: string; url: string }[] }>('coach', { task: programme ? 'programme' : 'chat', message: text, context, history });
+      registerExercises(result.library ?? []); // fiches trouvées par le serveur dans la bibliothèque
       const actions = validate(result.actions, world, date);
       setProposals(actions.map((action) => ({ action, keep: true })));
-      updateSettings((s) => ({ ...s, coachHistory: [...s.coachHistory, { role: 'user' as const, text }, { role: 'assistant' as const, text: result.text || 'Voici ma proposition.' }].slice(-20) }));
+      updateSettings((s) => ({ ...s, coachHistory: [...s.coachHistory, { role: 'user' as const, text }, { role: 'assistant' as const, text: (result.text || 'Voici ma proposition.') + (result.sources?.length ? `\n\nSources : ${result.sources.map((s) => `${s.titre} — ${s.url}`).join(' ; ')}` : '') }].slice(-20) }));
       if (result.actions.length && !actions.length) notify('La proposition ne respectait pas tes règles : elle a été écartée.');
       setMessage('');
     } catch (error) { notify(coachError(error)); } finally { setBusy(false); readStatus(); }
   };
+  const [undo, setUndo] = useState<{ settings: World['settings']; days: World['days'][string][] } | null>(null);
+  const revert = () => {
+    if (!undo) return;
+    updateSettings(() => undo.settings);
+    for (const d of undo.days) updateDay(d.date, () => d);
+    registerRecipes(undo.settings.recipes);
+    setUndo(null);
+    notify('Changements annulés.');
+  };
   const accept = () => {
     const chosen = proposals.filter((p) => p.keep).map((p) => p.action);
     const result = apply(chosen, world);
+    setUndo({ settings: data.settings, days: Object.keys(result.days).map((d) => day(d)) });
     updateSettings(() => result.settings);
     for (const d of Object.values(result.days)) updateDay(d.date, () => d);
     setProposals([]);
@@ -72,7 +89,7 @@ export function Coach() {
     <div>
       <PageHead title="Coach"><DateSwitch date={date} /></PageHead>
       <Card title="Adapter ma séance">
-        <p className="muted small">{code ? `Séance prévue : ${SESSION_NAMES[code].short}.` : 'Aucune séance prévue ce jour-là.'} Fonctionne sans IA.</p>
+        <p className="muted small">{code ? `Séance prévue : ${sessionInfo(code, data.settings).short}.` : 'Aucune séance prévue ce jour-là.'} Fonctionne sans IA.</p>
         <Segmented label="Lieu" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={(v: Location) => updateDay(date, (d) => ({ ...d, location: v }))} />
         <div className="row">
           <label className="field"><span>Temps disponible</span><select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{[20, 30, 45, 60, 75].map((m) => <option key={m} value={m}>{m} min</option>)}</select></label>
@@ -86,7 +103,7 @@ export function Coach() {
         {!status?.enabled ? <Empty>Le coach IA n’est pas encore activé (ou tu n’es pas connecté). Tout le reste fonctionne sans lui.</Empty>
           : !status.consent ? (
             <>
-              <p>Pour répondre, le coach envoie à Ollama Cloud (serveurs surtout aux États-Unis) ta demande, ton objectif, tes contraintes de santé, ton calendrier, tes menus et tes dernières séances. Ni ton nom, ni ton e-mail, ni tes photos.</p>
+              <p>Pour répondre, le coach envoie à Ollama Cloud (serveurs surtout aux États-Unis) ta demande, ton objectif, tes contraintes de santé, ton calendrier, tes menus, tes dernières séances et tes mesures. Ce que tu écris est aussi utilisé pour chercher des aliments ou des sources. Ni ton nom, ni ton e-mail, ni tes photos.</p>
               <a href="#/confidentialite">Lire la politique de confidentialité</a>
               <button type="button" className="primary" onClick={async () => {
                 try { await giveConsent('ai', true); await setMeta('aiConsent', true); await readStatus(); } catch { notify('Impossible pour le moment.'); }
@@ -105,10 +122,11 @@ export function Coach() {
               </form>
             </>
           )}
+        {undo && !proposals.length && <button type="button" onClick={revert}>Annuler les derniers changements</button>}
         {proposals.length > 0 && (
           <div className="proposals">
             <h3>Propositions à valider</h3>
-            <div className="checks">{proposals.map((p, i) => <label key={i}><input type="checkbox" checked={p.keep} onChange={() => setProposals(proposals.map((x, n) => (n === i ? { ...x, keep: !x.keep } : x)))} />{describe(p.action)}</label>)}</div>
+            <div className="checks">{proposals.map((p, i) => <label key={i}><input type="checkbox" checked={p.keep} onChange={() => setProposals(proposals.map((x, n) => (n === i ? { ...x, keep: !x.keep } : x)))} />{describe(p.action, world)}</label>)}</div>
             <div className="actions">
               <button type="button" className="primary" disabled={!proposals.some((p) => p.keep)} onClick={accept}>Accepter</button>
               <button type="button" onClick={() => setProposals([])}>Refuser</button>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { shortDate } from '../core/date';
-import { EXERCISE_BY_ID } from '../data/exercises';
+import { EXERCISE_BY_ID, EXERCISES } from '../data/exercises';
 import { tidy } from '../engine/coach';
-import { SESSION_NAMES } from '../engine/calendar';
-import { createWorkout } from '../engine/training';
+import { sessionChoices, sessionInfo } from '../engine/calendar';
+import { available, createWorkout, fits } from '../engine/training';
 import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
 import { invoke, notifyPush } from '../sync/account';
@@ -48,25 +48,28 @@ export function Together() {
     if (data.active) return go('seance');
     const list = api.mySession(s, data.settings);
     if (!list.length) return notify('Aucun exercice réalisable avec ton matériel.');
-    setActive({ ...createWorkout(uid(), today, s.code, s.location, list, Date.now()), shared: s.id });
+    setActive({ ...createWorkout(uid(), today, s.code, s.location, list, Date.now()), shared: s.id, name: s.name });
     go('seance');
   };
   const adapt = (s: api.Shared, participants: api.Participant[]) => run(async () => {
-    const options = api.mySession({ ...s, plan: api.planFrom(s.code, s.location, s.date, data.settings, 180) }, data.settings)
-      .map((r) => ({ slot: r.slot, choix: r.options.map((o) => `${o.id} = ${o.name}`), dose: r.dose }));
+    const exercises = EXERCISES.filter((e) => !e.source && fits(e, s.location) && available(e, data.settings)) // l'invité n'a pas mes fiches de bibliothèque
+     .map((e) => `${e.id} | ${e.name} | ${e.muscles.join(', ')}`);
     try {
       const result = await invoke<{ text: string; actions: any[] }>('coach', {
-        task: 'together', message: `Prépare la séance commune du ${s.date} (${s.minutes} min). Réponds avec une action adjust pour cette date.`,
-        context: { seance: s.code, lieu: s.location, minutes: s.minutes, exercices: options, participants: participants.filter((p) => p.status === 'accepted' && p.share.ia).map(({ share: { ia: _, ...share } }, i) => ({ personne: i + 1, ...share })) },
+        task: 'together', message: `Prépare la séance commune du ${s.date} (${s.minutes} min). Réponds avec une seule action create (name, location ${s.location}, exercises).`,
+        context: { seancePrevue: s.name, lieu: s.location, minutes: s.minutes, exercices: exercises, planActuel: s.plan, participants: participants.filter((p) => p.status === 'accepted' && p.share.ia).map(({ share: { ia: _, ...share } }, i) => ({ personne: i + 1, ...share })) },
       });
-      const exercises: any[] = result.actions.map(tidy).find((a) => a?.type === 'adjust')?.exercises ?? [];
-      const plan = exercises.flatMap((x) => {
-        const slot = options.find((o) => o.slot === x.slot);
+      const created = result.actions.map(tidy).find((a) => Array.isArray(a?.exercises) && a.exercises.length);
+      const seen = new Set<string>();
+      const plan = (created?.exercises ?? []).slice(0, 10).flatMap((x: any) => {
         const sets = Math.round(Number(x.sets));
-        return slot?.choix.some((c) => c.startsWith(`${x.exercise} =`)) && sets >= 1 && sets <= 5 ? [{ slot: x.slot, exercise: String(x.exercise), sets, reps: String(x.reps).slice(0, 8) }] : [];
-      });
+        if (!exercises.some((line) => line.startsWith(`${x.exercise} |`)) || seen.has(x.exercise) || !(sets >= 1 && sets <= 5)) return [];
+        seen.add(x.exercise);
+        return [{ exercise: String(x.exercise), sets, reps: String(x.reps).slice(0, 8) }];
+      }).map((x: any, slot: number) => ({ slot, ...x }));
       if (!plan.length) return notify('Le coach n’a pas proposé de programme utilisable.');
-      if (confirm(`${result.text}\n\nAppliquer à la séance commune ?`)) { await api.setPlan(s.id, plan); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
+      const names = plan.map((x: any) => `${EXERCISE_BY_ID[x.exercise].name} ${x.sets}×${x.reps}`).join('\n');
+      if (confirm(`${result.text}\n\n${names}\n\nAppliquer à la séance commune ? (Tes programmes personnels ne changent pas.)`)) { await api.setPlan(s.id, plan); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
     } catch (e) { notify(coachError(e)); }
   });
 
@@ -96,7 +99,7 @@ export function Together() {
 
       <Card title="Nouvelle séance commune">
         <div className="form">
-          <label className="field"><span>Séance</span><select value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value as SessionCode })}>{(Object.keys(SESSION_NAMES) as SessionCode[]).map((k) => <option key={k} value={k}>{k} · {SESSION_NAMES[k].title}</option>)}</select></label>
+          <label className="field"><span>Séance</span><select value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })}>{sessionChoices(data.settings).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label className="field"><span>Date</span><input type="date" min={today} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
           <label className="field"><span>Heure</span><input type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /></label>
           <label className="field"><span>Durée</span><select value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[20, 30, 45, 60, 75].map((m) => <option key={m} value={m}>{m} min</option>)}</select></label>
@@ -105,7 +108,7 @@ export function Together() {
         <div className="checks">{friends.map((id) => <label key={id}><input type="checkbox" checked={form.friends.includes(id)} onChange={() => setForm({ ...form, friends: form.friends.includes(id) ? form.friends.filter((x) => x !== id) : [...form.friends, id] })} />{name(id)}</label>)}</div>
         <button type="button" className="primary" disabled={!form.friends.length || !form.date} onClick={() => run(async () => {
           const { friends: invited, ...rest } = form;
-          const s = await api.createShared(me, { ...rest, plan: api.planFrom(form.code, form.location, form.date, data.settings, form.minutes) }, invited);
+          const s = await api.createShared(me, { ...rest, name: sessionInfo(form.code, data.settings).short.slice(0, 40), plan: api.planFrom(form.code, form.location, form.date, data.settings, form.minutes) }, invited);
           await api.answer(s.id, me, { share: share() });
           notifyPush({ action: 'session', sessionId: s.id, event: 'invite' });
           setForm({ ...form, friends: [] });
@@ -122,7 +125,7 @@ export function Together() {
         const open = state.proposals.filter((p) => p.session_id === s.id);
         if (!host && (!mine || mine.status === 'declined' || mine.status === 'left')) return null;
         return (
-          <Card key={s.id} title={`${SESSION_NAMES[s.code].short} · ${shortDate(s.date)}${s.time ? ` à ${s.time}` : ''}`} action={<span className="muted small">{s.location === 'home' ? 'Maison' : 'Salle'} · {s.minutes} min</span>}>
+          <Card key={s.id} title={`${s.name || sessionInfo(s.code, data.settings).short} · ${shortDate(s.date)}${s.time ? ` à ${s.time}` : ''}`} action={<span className="muted small">{s.location === 'home' ? 'Maison' : 'Salle'} · {s.minutes} min</span>}>
             {list.map((p) => <p key={p.user_id}>{name(p.user_id)} <span className="muted small">{STATUS[p.status]}{p.status === 'accepted' ? ` · ${p.progress.done.length} / ${s.plan.length} exercices` : ''}</span></p>)}
             <ol className="small">{s.plan.map((x) => <li key={x.slot}>{EXERCISE_BY_ID[x.exercise]?.name} · {x.sets}×{x.reps}</li>)}</ol>
             {open.map((p) => (

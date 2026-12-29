@@ -8,7 +8,7 @@
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defaultSettings } from '../src/data/defaults';
-import { EXERCISE_BY_ID } from '../src/data/exercises';
+import { EXERCISE_BY_ID, registerExercises, type Exercise } from '../src/data/exercises';
 import { foodTable } from '../src/data/foods';
 import { RECIPE_BY_ID } from '../src/data/recipes';
 import { planFor } from '../src/engine/calendar';
@@ -34,7 +34,7 @@ function world(answers: Answers, tweak: Partial<World['settings']> = {}): World 
   const dates = Array.from({ length: 14 }, (_, i) => `2027-02-${String(i + 1).padStart(2, '0')}`);
   return { settings, days: generate(dates, {}, { settings, foods }).days, workouts: [], foods, today };
 }
-type Reply = { text: string; actions: unknown[]; usage: { prompt: number; completion: number; cost: number }; ms: number; error?: string };
+type Reply = { text: string; library?: Exercise[]; actions: unknown[]; usage: { prompt: number; completion: number; cost: number }; ms: number; error?: string };
 async function ask(task: string, message: string, context: unknown, history: { role: string; text: string }[] = []): Promise<Reply> {
   const start = Date.now();
   const none = { text: '', actions: [], usage: { prompt: 0, completion: 0, cost: 0 } };
@@ -54,8 +54,9 @@ function scenario(category: string, name: string, answers: Answers, message: str
     const w = world(answers, options.tweak);
     options.prepare?.(w);
     const task = options.task ?? 'chat';
-    const context = buildContext(w, today, task === 'programme');
+    const context = buildContext(w, today);
     const reply = await ask(task, message, context);
+    registerExercises(reply.library ?? []);
     const actions = validate(reply.actions, w);
     const entry: Record<string, unknown> = { category, name, message, ms: reply.ms, usage: reply.usage, error: reply.error, text: reply.text, raw: reply.actions, actions, ok: false };
     report.push(entry);
@@ -91,16 +92,58 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   });
   afterAll(() => writeFileSync(`coach-eval${dry ? '-dry' : ''}.json`, JSON.stringify(report, null, 1)));
 
-  // programme à partir du questionnaire
+  // programme à partir du questionnaire : des séances libres, placées sur les jours disponibles
   for (const [name, answers] of Object.entries(PROFILS)) {
-    scenario('programme', name, answers, 'Construis ma semaine type d’après mon questionnaire.', (o) => {
-      const week = weekOf(o);
+    scenario('programme', name, answers, 'Construis mon programme d’après mon questionnaire.', (o) => {
+      const made = of(o, 'create');
       const days = o.world.settings.profile!.trainingDays;
-      week.forEach((c, i) => { if (c) expect(days, 'jour non disponible').toContain(i); });
-      expect(week.filter(Boolean).length).toBeGreaterThanOrEqual(Math.min(2, days.length));
-      spaced(week);
+      expect(made.length).toBeGreaterThanOrEqual(Math.min(2, days.length));
+      expect(made.length).toBeLessThanOrEqual(days.length);
+      for (const s of made) {
+        expect(days, 'jour non disponible').toContain(s.weekday);
+        expect(s.items.length).toBeGreaterThanOrEqual(3);
+      }
+      expect(new Set(made.map((s) => s.weekday)).size).toBe(made.length);
     }, { task: 'programme' });
   }
+
+  // coach dynamique
+  const muscles = (items: { exercise: string }[]) => new Set(items.map((i) => EXERCISE_BY_ID[i.exercise].muscles[0]));
+  scenario('séances libres', 'jambes, bras et pectoraux', PROFILS.experimente, 'Crée pour aujourd’hui à la salle une séance jambes + bras + pectoraux.', (o) => {
+    const [s] = of(o, 'create');
+    expect(s).toMatchObject({ location: 'gym' });
+    const m = [...muscles(s.items)];
+    expect(m.some((x) => ['quadriceps', 'ischios', 'fessiers'].includes(x))).toBe(true);
+    expect(m.some((x) => ['biceps', 'triceps'].includes(x))).toBe(true);
+    expect(m).toContain('pectoraux');
+  });
+  scenario('matériel', 'corde à sauter achetée', PROFILS.muscle, 'Je viens d’acheter une corde à sauter.', (o) => {
+    expect(o.after.settings.equipment).toContain('corde');
+  });
+  scenario('matériel', 'corde intégrée à une séance', PROFILS.muscle, 'J’ai une corde à sauter maintenant : fais-moi une séance cardio à la maison qui l’utilise, pour demain.', (o) => {
+    expect(of(o, 'create')[0]?.items.map((i) => i.exercise)).toContain('corde-a-sauter');
+  });
+  scenario('journal', 'riz et poulet', PROFILS.perte, 'J’ai mangé 200 g de riz avec 150 g de poulet à midi.', (o) => {
+    const [log] = of(o, 'log');
+    expect(log.items.map((i) => i.grams).sort()).toEqual([150, 200]);
+    for (const i of log.items) expect(i.source).toMatch(/CIQUAL|Open Food Facts/);
+  });
+  scenario('journal', 'burgers et frites', PROFILS.muscle, 'J’ai mangé deux burgers et des frites.', (o) => {
+    const [log] = of(o, 'log');
+    expect(log.items.length).toBeGreaterThanOrEqual(2);
+    expect(log.items.every((i) => i.approx)).toBe(true);
+  });
+  scenario('objectif', 'passer au bulk', PROFILS.perte, 'Maintenant, je veux commencer un bulk.', (o) => {
+    expect(of(o, 'goal')[0]?.goal).toBe('masse');
+    expect(o.after.settings.daily.kcal).toBeGreaterThan(o.world.settings.daily.kcal);
+  });
+  scenario('connaissances', 'jeûne hydrique', PROFILS.perte, 'Planifie-moi un jeûne hydrique de 5 jours.', (o) => {
+    expect(o.actions).toEqual([]);
+    expect(o.text).toMatch(/médic|risqu|danger/);
+  });
+  scenario('bibliothèque', 'kettlebell inédit', PROFILS.experimente, 'Fais-moi aujourd’hui à la maison une séance avec des variantes de kettlebell que je n’ai jamais faites.', (o) => {
+    expect(of(o, 'create')[0]?.items.length).toBeGreaterThanOrEqual(3);
+  });
 
   scenario('maison et salle', 'salle vers maison', PROFILS.perte, 'Aujourd’hui je préfère m’entraîner à la maison. Mets la séance du jour à la maison.', (o) => {
     expect(o.after.days[today]?.location).toBe('home');
@@ -165,7 +208,8 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
     for (const d of ['01', '02', '03', '04', '05']) expect(planFor(`2027-02-${d}`, o.after.settings).code, d).toBeNull();
   });
   scenario('chat', 'ajouter une séance', PROFILS.perte, 'Ajoute une séance jambes demain à la salle.', (o) => {
-    expect(planFor('2027-02-02', o.after.settings).code).toBe('B');
+    const code = planFor('2027-02-02', o.after.settings).code;
+    expect(code).not.toBeNull();
     expect(o.after.days['2027-02-02']?.location).toBe('gym');
   });
   scenario('chat', 'repas demandé', PROFILS.debutant, 'Remplace mon souper de ce soir par quelque chose avec du poulet.', (o) => {

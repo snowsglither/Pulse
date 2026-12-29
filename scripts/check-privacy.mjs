@@ -12,8 +12,9 @@ const generic = [/[\w.+-]+@(gmail|outlook|hotmail|yahoo|icloud)\.[a-z]+/i, /\b(s
 
 const walk = (d) => (existsSync(d) ? readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; }) : []);
 const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' }).split('\n').filter(Boolean);
-const files = [...new Set([...tracked, ...walk('dist')])].filter((f) => /\.(ts|tsx|js|mjs|json|md|html|css|py|svg|webmanifest|txt|ya?ml)$/i.test(f) && !f.endsWith('package-lock.json') && !f.endsWith('check-privacy.mjs'));
+const files = [...new Set([...tracked, ...walk('dist')])].filter((f) => /\.(ts|tsx|js|mjs|json|md|html|css|py|svg|webmanifest|txt|ya?ml)$/i.test(f) && !f.endsWith('package-lock.json') && !f.endsWith('check-privacy.mjs') && !/(^|[\\/])(public|dist)[\\/](ciqual|library)\.json$/.test(f));
 
+// ciqual.json et library.json sont des bases publiques telles quelles : ses noms d'aliments ne disent rien de personne.
 const found = [];
 for (const file of files) {
   const text = readFileSync(file, 'utf8');

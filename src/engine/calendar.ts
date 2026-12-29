@@ -1,15 +1,34 @@
 import { addDays, diffDays, weekday, type ISODate } from '../core/date';
+import { EXERCISE_BY_ID, MUSCLE_LABEL } from '../data/exercises';
 import type { CalendarException, Cycle, SessionCode, Settings, Workout } from '../types';
 
-export const SESSION_NAMES: Record<SessionCode, { short: string; title: string; dominant: string; minutes: number }> = {
-  A: { short: 'Séance A', title: 'Tirage', dominant: 'Haut du corps · Tirage', minutes: 50 },
-  B: { short: 'Séance B', title: 'Quadriceps', dominant: 'Jambes · Quadriceps', minutes: 50 },
-  C: { short: 'Séance C', title: 'Poussée', dominant: 'Haut du corps · Poussée', minutes: 50 },
-  D: { short: 'Séance D', title: 'Chaîne postérieure', dominant: 'Jambes · Chaîne postérieure', minutes: 50 },
-  E1: { short: 'Express E1', title: 'Corps entier', dominant: 'Corps entier', minutes: 30 },
-  E2: { short: 'Express E2', title: 'Corps entier', dominant: 'Corps entier', minutes: 30 },
-  E3: { short: 'Express E3', title: 'Corps entier', dominant: 'Corps entier', minutes: 30 },
+export interface SessionInfo { short: string; title: string; dominant: string; minutes: number; saved: boolean }
+/** Modèles fournis : des ressources réutilisables, jamais imposées. */
+export const TEMPLATES: Record<string, Omit<SessionInfo, 'saved'>> = {
+  A: { short: 'Tirage', title: 'Tirage', dominant: 'Haut du corps · Tirage', minutes: 50 },
+  B: { short: 'Jambes avant', title: 'Quadriceps', dominant: 'Jambes · Quadriceps', minutes: 50 },
+  C: { short: 'Poussée', title: 'Poussée', dominant: 'Haut du corps · Poussée', minutes: 50 },
+  D: { short: 'Jambes arrière', title: 'Chaîne postérieure', dominant: 'Jambes · Chaîne postérieure', minutes: 50 },
+  E1: { short: 'Express 1', title: 'Corps entier express', dominant: 'Corps entier', minutes: 30 },
+  E2: { short: 'Express 2', title: 'Corps entier express', dominant: 'Corps entier', minutes: 30 },
+  E3: { short: 'Express 3', title: 'Corps entier express', dominant: 'Corps entier', minutes: 30 },
 };
+/** Séances enregistrées d'abord, puis les modèles. */
+export const sessionChoices = (settings: Settings): [string, string][] =>
+  [...settings.sessions.map((s): [string, string] => [s.id, s.name]), ...Object.entries(TEMPLATES).map(([k, v]): [string, string] => [k, `Modèle · ${v.short}`])];
+/** Nom, dominante et durée d'une séance, enregistrée ou modèle. */
+export function sessionInfo(code: SessionCode, settings: Settings): SessionInfo {
+  const saved = settings.sessions.find((s) => s.id === code);
+  if (saved) {
+    const muscles = new Map<string, number>();
+    for (const i of saved.items) for (const m of EXERCISE_BY_ID[i.exercise]?.muscles.slice(0, 1) ?? []) muscles.set(MUSCLE_LABEL[m], (muscles.get(MUSCLE_LABEL[m]) ?? 0) + i.sets);
+    const dominant = [...muscles].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m).join(' · ') || 'Séance libre';
+    const seconds = saved.items.reduce((n, i) => n + i.sets * ((i.rest ?? EXERCISE_BY_ID[i.exercise]?.rest ?? 60) + 45), 0);
+    return { short: saved.name, title: saved.name, dominant, minutes: Math.max(10, Math.round(seconds / 300) * 5 + 10), saved: true };
+  }
+  const template = TEMPLATES[code];
+  return template ? { ...template, saved: false } : { short: 'Séance supprimée', title: 'Séance supprimée', dominant: 'Séance supprimée', minutes: 0, saved: false };
+}
 export const EXCEPTION_LABEL: Record<CalendarException['type'], string> = {
   exam: 'Examen', vacation: 'Vacances', work: 'Travail', busy: 'Journée chargée', rest: 'Repos',
   unavailable: 'Indisponibilité', recovery: 'Récupération', session: 'Séance adaptée',
@@ -28,16 +47,16 @@ export function planFor(date: ISODate, settings: Settings): Plan {
     const code = keeps ? weekly : exception.session ?? null;
     plan = { code, label: exception.note || EXCEPTION_LABEL[exception.type], optional: !!exception.optional, exception };
   } else if (weekly) {
-    plan = { code: weekly, label: SESSION_NAMES[weekly].dominant, optional: false };
+    plan = { code: weekly, label: sessionInfo(weekly, settings).dominant, optional: false };
   } else {
     plan = { code: null, label: settings.planning === 'libre' ? 'Aucune séance programmée' : 'Repos', optional: true };
   }
   const out = settings.moves.find((m) => m.from === date);
   if (out) plan = { ...plan, code: null, label: 'Séance déplacée', movedTo: out.to, optional: false };
   const incoming = settings.moves.find((m) => m.to === date);
-  if (incoming) plan = { ...plan, code: incoming.code, label: SESSION_NAMES[incoming.code].dominant, movedFrom: incoming.from, optional: false };
+  if (incoming) plan = { ...plan, code: incoming.code, label: sessionInfo(incoming.code, settings).dominant, movedFrom: incoming.from, optional: false };
   const chosen = settings.overrides[date];
-  if (chosen !== undefined) plan = { exception: plan.exception, code: chosen, label: chosen ? SESSION_NAMES[chosen].dominant : 'Séance annulée', optional: false, chosen: true };
+  if (chosen !== undefined) plan = { exception: plan.exception, code: chosen, label: chosen ? sessionInfo(chosen, settings).dominant : 'Séance annulée', optional: false, chosen: true };
   return plan;
 }
 const without = <T,>(record: Record<string, T>, ...keys: string[]) => Object.fromEntries(Object.entries(record).filter(([k]) => !keys.includes(k)));
@@ -61,21 +80,23 @@ export function moveSession(settings: Settings, from: ISODate, to: ISODate): Set
   if (origin === to) return planFor(to, next).code === code ? next : { ...next, overrides: { ...next.overrides, [to]: code } };
   return { ...next, moves: [...moves, { id: `${origin}>${to}`, from: origin, to, code }] };
 }
-const ROTATION: SessionCode[] = ['A', 'B', 'C', 'D'];
-/** En mode libre : proposition (jamais imposée) après la dernière séance terminée. Rien pendant un examen ou un repos. */
+/**
+ * En mode libre : propose (sans imposer) la séance enregistrée faite il y a le plus longtemps.
+ * Rien tant qu'aucune séance n'est enregistrée, ni pendant un examen ou un repos.
+ */
 export function suggestSession(date: ISODate, settings: Settings, workouts: Workout[]): SessionCode | null {
   const plan = planFor(date, settings);
   if (settings.planning !== 'libre' || plan.code || plan.chosen || plan.exception || plan.movedTo) return null;
   if (workouts.some((w) => w.date === date && w.endedAt)) return null;
-  const last = workouts.filter((w) => w.endedAt && w.date <= date && ROTATION.includes(w.code)).sort((a, b) => b.startedAt - a.startedAt)[0];
-  return ROTATION[last ? (ROTATION.indexOf(last.code) + 1) % ROTATION.length : 0];
+  const last = (code: string) => Math.max(0, ...workouts.filter((w) => w.endedAt && w.code === code).map((w) => w.startedAt));
+  return [...settings.sessions].sort((a, b) => last(a.id) - last(b.id))[0]?.id ?? null;
 }
 export function adjacencyWarning(date: ISODate, settings: Settings): string | null {
   const code = planFor(date, settings).code;
   if (!code) return null;
   for (const n of [-1, 1]) {
     const other = planFor(addDays(date, n), settings).code;
-    if (other && SESSION_NAMES[other].dominant === SESSION_NAMES[code].dominant) {
+    if (other && sessionInfo(other, settings).dominant === sessionInfo(code, settings).dominant) {
       return 'Deux séances de même dominante se suivent. Laisser un jour entre elles est préférable.';
     }
   }

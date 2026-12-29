@@ -1,10 +1,11 @@
 /** PULSE Together : amis et séances communes. Seul ce qui est nécessaire à la séance circule. */
-import { available, resolveSession } from '../engine/training';
+import { EXERCISE_BY_ID } from '../data/exercises';
+import { alternatives, available, fits, resolveSession, type Resolved } from '../engine/training';
 import type { Location, SessionCode, Settings, Workout } from '../types';
 import { supabase } from './client';
 
 export interface PlanItem { slot: number; exercise: string; sets: number; reps: string }
-export interface Shared { id: string; host: string; code: SessionCode; location: Location; date: string; time: string; minutes: number; plan: PlanItem[]; status: 'open' | 'cancelled' }
+export interface Shared { id: string; host: string; code: SessionCode; name: string; location: Location; date: string; time: string; minutes: number; plan: PlanItem[]; status: 'open' | 'cancelled' }
 export interface Share { ia?: boolean; niveau?: string; fatigue?: number; contraintes?: string; objectif?: string }
 export interface Participant { session_id: string; user_id: string; status: 'invited' | 'accepted' | 'declined' | 'left'; share: Share; progress: { done: number[] } }
 export interface Proposal { id: number; session_id: string; user_id: string; slot: number; exercise_id: string; status: string }
@@ -27,16 +28,23 @@ export async function loadTogether() {
 export type Together = Awaited<ReturnType<typeof loadTogether>>;
 
 export const planFrom = (code: SessionCode, location: Location, date: string, settings: Settings, minutes: number): PlanItem[] =>
-  resolveSession(code, location, date, settings, {}, { minutes }).map((r) => ({ slot: r.slot, exercise: r.exercise.id, sets: r.sets, reps: r.reps }));
+  // une fiche de bibliothèque n'existe que chez moi : l'équivalent commun la remplace
+  resolveSession(code, location, date, settings, {}, { minutes }).map((r) => ({
+    slot: r.slot, exercise: (r.exercise.source && alternatives(r.exercise, location, settings).find((x) => !x.source)?.id) || r.exercise.id, sets: r.sets, reps: r.reps,
+  }));
 
 /** La séance de chacun : mêmes exercices quand son matériel et ses contraintes le permettent, sinon son alternative. */
-export function mySession(shared: Shared, settings: Settings) {
-  const own = resolveSession(shared.code, shared.location, shared.date, settings, {}, { minutes: 999 });
-  return shared.plan.flatMap((p) => {
-    const base = own.find((r) => r.slot === p.slot);
-    if (!base) return [];
-    const common = base.options.find((o) => o.id === p.exercise && available(o, settings));
-    return [{ ...base, exercise: common ?? base.exercise, sets: settings.profile?.level === 'debutant' ? Math.min(3, p.sets) : p.sets, reps: p.reps }];
+export function mySession(shared: Shared, settings: Settings): Resolved[] {
+  return shared.plan.flatMap((p, i) => {
+    const wanted = EXERCISE_BY_ID[p.exercise];
+    if (!wanted) return [];
+    const others = alternatives(wanted, shared.location, settings);
+    const exercise = available(wanted, settings) && fits(wanted, shared.location) ? wanted : others[0];
+    if (!exercise) return [];
+    const sets = settings.profile?.level === 'debutant' ? Math.min(3, p.sets) : p.sets;
+    const load = settings.loads[exercise.id];
+    return [{ slot: p.slot, exercise: load ? { ...exercise, load } : exercise, sets, reps: p.reps, dose: `${sets}×${p.reps}`, main: i < 2,
+      options: [exercise, ...others.filter((o) => o.id !== exercise.id)], rpe: 'RPE 6–7 · 3–4 répétitions en réserve', replaced: exercise.id !== wanted.id }];
   });
 }
 export const finishedSlots = (w: Workout) => w.exercises.filter((x) => x.sets.length && x.sets.every((s) => s.done)).map((x) => x.slot);

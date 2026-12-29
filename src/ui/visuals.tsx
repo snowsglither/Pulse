@@ -57,7 +57,14 @@ export function ExerciseVisual({ exercise, sizes = '400px' }: { exercise: Exerci
       {photos.length > 0 && <div className={`shots n${photos.length}`}>{photos.map((p, i) => (
         <figure key={p.base}><Photo id={exercise.id} index={i} sizes={sizes} />{p.note && <figcaption>{p.note}</figcaption>}</figure>
       ))}</div>}
-      <Sketch exercise={exercise} />
+      {exercise.source ? (
+        <>
+          {exercise.source.images.length > 0 && <div className={`shots n${exercise.source.images.length}`}>{exercise.source.images.map((i) => (
+            <figure key={i.f}><img src={asset(`img/lib/${i.f}`)} alt={exercise.name} loading="lazy" /><figcaption>{i.by} · {i.lic}</figcaption></figure>
+          ))}</div>}
+          <p className="muted small">{exercise.source.english && 'Consignes en anglais (texte d’origine). '}Fiche non relue par PULSE : <a href={exercise.source.url} target="_blank" rel="noreferrer">{exercise.source.text}</a></p>
+        </>
+      ) : <Sketch exercise={exercise} />}
     </div>
   );
 }

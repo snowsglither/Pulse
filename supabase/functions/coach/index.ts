@@ -1,6 +1,7 @@
 // Seul point qui parle à Ollama Cloud. La clé vit dans les secrets de la fonction, jamais dans l'application.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { MODEL, SYSTEM } from './knowledge.ts';
+import { resolveLogs, search, searchExercises, searchStudies, type Found, type Safety } from './search.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,30 @@ const TASKS: Record<string, { maxTokens: number }> = { chat: { maxTokens: 4000 }
 // Tarif Ollama Cloud de gemma4, en dollars par million de jetons (relevé le 29/12/2026).
 const PRICE = { input: 0.14, output: 0.40 };
 const cost = (input: number, output: number) => (input * PRICE.input + output * PRICE.output) / 1e6;
+const str = (description?: string) => ({ type: 'string', ...(description ? { description } : {}) });
+const list = (items: unknown, description?: string) => ({ type: 'array', items, ...(description ? { description } : {}) });
+const object = (properties: Record<string, unknown>) => ({ type: 'object', properties });
+const SEARCH_TOOL = {
+  type: 'function',
+  function: {
+    name: 'chercher_aliment',
+    description: 'Cherche les valeurs nutritionnelles pour 100 g d’un aliment. Obligatoire avant toute action log.',
+    parameters: {
+      type: 'object', required: ['requete'],
+      properties: { requete: str('Nom simple en français, un seul aliment à la fois'), marque: { type: 'boolean', description: 'vrai pour un produit de marque ou d’enseigne' } },
+    },
+  },
+};
+const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[]) =>
+  ({ type: 'function', function: { name, description, parameters: { type: 'object', required, properties } } });
+const LOOKUPS = [
+  SEARCH_TOOL,
+  tool('chercher_exercice', 'Cherche dans la bibliothèque de 1 800 exercices quand la liste « exercices » ne suffit pas. Ne renvoie que ce qui est faisable.',
+    { requete: str('nom ou mot-clé, en français ou en anglais (ex. kettlebell swing)'), lieu: { type: 'string', enum: ['home', 'gym'] } }, ['requete', 'lieu']),
+  tool('consulter_connaissance', 'Fiches sourcées de PULSE sur les méthodes d’entraînement, la nutrition, les suppléments, la récupération.',
+    { requete: str('quelques mots en français') }, ['requete']),
+  tool('chercher_etude', 'Synthèses scientifiques (Europe PMC), seulement si aucune fiche ne répond.', { requete: str('mots-clés en anglais') }, ['requete']),
+];
 const TOOL = {
   type: 'function',
   function: {
@@ -22,28 +47,37 @@ const TOOL = {
     parameters: {
       type: 'object', required: ['explication', 'actions'],
       properties: {
-        explication: { type: 'string', description: 'Pourquoi ces changements, en quelques phrases.' },
-        actions: {
-          type: 'array',
-          items: {
-            type: 'object', required: ['type'],
-            properties: {
-              type: { type: 'string', enum: ['session', 'move', 'adjust', 'meal', 'week'], description: 'session : ajouter, remplacer ou annuler (code « aucune ») la séance d’une date, avec son lieu. move : déplacer une séance existante de from vers to. adjust : adapter les exercices ou la durée d’une séance. meal : changer un repas. week : semaine type.' },
-              date: { type: 'string', description: 'AAAA-MM-JJ, toujours indiquée' }, from: { type: 'string' }, to: { type: 'string' },
-              code: { type: 'string', description: 'A, B, C, D, E1, E2, E3 ou aucune' },
-              location: { type: 'string', enum: ['home', 'gym'] },
-              minutes: { type: 'number' }, fatigue: { type: 'number' },
-              exercises: { type: 'array', description: 'Liste COMPLÈTE des exercices de la séance adaptée : ceux absents sont retirés.', items: { type: 'object', properties: { slot: { type: 'number' }, exercise: { type: 'string' }, sets: { type: 'number' }, reps: { type: 'string' } } } },
-              slot: { type: 'string', enum: ['breakfast', 'lunch', 'dinner'] }, recipe: { type: 'string' },
-              week: { type: 'array', items: { type: 'string' }, description: '7 valeurs du lundi au dimanche : code de séance ou aucune' },
-            },
+        explication: str('Pourquoi ces changements, en quelques phrases.'),
+        actions: list({
+          type: 'object', required: ['type'],
+          properties: {
+            type: { type: 'string', enum: ['create', 'update', 'delete', 'session', 'move', 'adjust', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget'] },
+            date: str('AAAA-MM-JJ'), from: str(), to: str(),
+            code: str('code d’une séance enregistrée ou d’un modèle, ou aucune'),
+            name: str('nom de la séance ou du plat'),
+            location: { type: 'string', enum: ['home', 'gym'] },
+            weekday: { type: 'number', description: 'create : jour habituel, 0 = lundi' },
+            minutes: { type: 'number' }, fatigue: { type: 'number' },
+            exercises: list(object({ slot: { type: 'number' }, exercise: str(), sets: { type: 'number' }, reps: str('nombre ou fourchette, ex. 8–12, 40 s, 10 min'), rest: { type: 'number' }, load: str() }), 'Liste COMPLÈTE des exercices de la séance.'),
+            slot: { type: 'string', enum: ['breakfast', 'lunch', 'dinner'] }, recipe: str('identifiant de recette'),
+            ingredients: list(object({ food: str('identifiant d’aliment'), qty: { type: 'number', description: 'grammes, millilitres ou pièces' } })),
+            steps: list(str()),
+            label: str('log : intitulé du repas'),
+            items: list(object({ ref: str('référence renvoyée par chercher_aliment'), name: str(), grams: { type: 'number' }, approx: { type: 'boolean', description: 'vrai si la quantité est estimée par toi' } })),
+            add: list(str()), remove: list(str()),
+            goal: { type: 'string', enum: ['seche', 'masse', 'recomposition', 'maintien', 'force', 'endurance', 'mobilite'] },
+            kind: { type: 'string', enum: ['exercise', 'food', 'recipe'] }, id: str(), like: { type: 'boolean' },
+            text: str('remember : information durable à retenir, une phrase'),
+            week: list(str(), '7 valeurs du lundi au dimanche : code de séance ou aucune'),
           },
-        },
+        }),
       },
     },
   },
 };
+const ROUNDS = 4;
 
+const parse = (args: unknown): any => { if (typeof args !== 'string') return args ?? {}; try { return JSON.parse(args); } catch { return {}; } };
 const leaked = (r: any) => !r.message?.tool_calls?.length && /<call:|<tool_call|<\|/.test(r.message?.content ?? '');
 
 Deno.serve(async (req) => {
@@ -76,48 +110,79 @@ Deno.serve(async (req) => {
   if (!task || typeof body.message !== 'string' || !body.message.trim() || body.message.length > 2000) return reply(400, { error: 'demande incomplète' });
   if (!key) return reply(503, { error: 'clé absente' });
   if (!profile.ai_consent_at) return reply(403, { error: 'consentement requis' });
-  // on réserve le coût maximal possible avant l'appel, puis on le remplace par le coût réel
-  const estimate = cost((SYSTEM.length + raw.length) / 3, task.maxTokens);
+  // on réserve un coût large avant l'appel (plusieurs tours possibles), puis on le remplace par le coût réel
+  const estimate = cost(((SYSTEM.length + raw.length) / 3) * 2, task.maxTokens);
   const reserved = await admin.rpc('ai_reserve', { account: auth.user.id, task: body.task, model: MODEL, estimate });
   if (reserved.error) return reply(429, { error: reserved.error.message });
 
   const history = (Array.isArray(body.history) ? body.history.slice(-6) : [])
     .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.text).slice(0, 800) }));
+  const usage = { prompt: 0, completion: 0 };
+  const save = (ok: boolean) => admin.from('ai_usage').update({ ok, prompt_tokens: usage.prompt, completion_tokens: usage.completion, cost_usd: cost(usage.prompt, usage.completion) }).eq('id', reserved.data);
   try {
-    const payload = JSON.stringify({
-      model: MODEL, stream: false, think: true, options: { num_predict: task.maxTokens }, tools: [TOOL],
-      messages: [
-        { role: 'system', content: SYSTEM },
-        { role: 'system', content: `Données : ${JSON.stringify(body.context ?? {})}` },
-        ...history,
-        { role: 'user', content: body.message },
-      ],
-    });
-    const usage = { prompt: 0, completion: 0 };
+    const messages: any[] = [
+      { role: 'system', content: SYSTEM },
+      { role: 'system', content: `Données : ${JSON.stringify(body.context ?? {})}` },
+      ...history,
+      { role: 'user', content: body.message },
+    ];
+    const found = new Map<string, Found>();
+    const exercises = new Map<string, any>();
+    const sources = new Map<string, string>();
+    const safety = ((body.context as any)?.profilSecurite ?? {}) as Safety;
+    const lookup = async (name: string, args: any): Promise<string> => {
+      const query = String(args.requete ?? '').slice(0, 80);
+      try {
+        if (name === 'chercher_aliment') return await search(query, args.marque === true, found);
+        if (name === 'chercher_exercice') return await searchExercises(query, args.lieu === 'gym' ? 'gym' : 'home', safety, exercises);
+        if (name === 'chercher_etude') return await searchStudies(query, sources);
+        const { data } = await admin.rpc('search_knowledge', { query });
+        if (!data?.length) { await admin.rpc('note_gap', { query }); return 'Aucune fiche. Cherche une étude, ou dis que tu n’as pas de source fiable.'; }
+        for (const k of data) for (const s of k.sources) sources.set(s.url, s.titre);
+        return data.map((k: any) => `## ${k.title} (preuve : ${k.evidence})\n${k.body}${k.risk ? `\nPrécautions : ${k.risk}` : ''}`).join('\n');
+      } catch { return 'Recherche indisponible pour le moment : ne complète pas de mémoire les valeurs manquantes.'; }
+    };
     let result: any;
-    // Gemma écrit parfois l'appel d'outil en texte au lieu de l'appeler : un seul nouvel essai
-    for (let attempt = 0; attempt < 2; attempt++) {
+    let proposal: any;
+    let retried = false;
+    for (let round = 0; round < ROUNDS; round++) {
       const response = await fetch('https://ollama.com/api/chat', {
-        method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000), body: payload,
+        method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000),
+        // au dernier tour, plus de recherche : il faut conclure
+        body: JSON.stringify({ model: MODEL, stream: false, think: true, options: { num_predict: task.maxTokens }, tools: round < ROUNDS - 1 ? [...LOOKUPS, TOOL] : [TOOL], messages }),
       });
       if (!response.ok) {
-        if (!attempt) await admin.from('ai_usage').update({ cost_usd: 0 }).eq('id', reserved.data); // refusé par Ollama : rien n'est facturé
+        await save(false); // un appel refusé par Ollama n'est pas facturé ; les tours précédents le sont
         return reply(502, { error: response.status === 402 || response.status === 429 ? 'crédit épuisé' : 'modèle indisponible' });
       }
       result = await response.json();
       usage.prompt += result.prompt_eval_count ?? 0;
       usage.completion += result.eval_count ?? 0;
-      if (!leaked(result)) break;
+      const calls: any[] = result.message?.tool_calls ?? [];
+      proposal = calls.find((c) => c.function?.name === 'proposer');
+      if (proposal) break;
+      const searches = calls.filter((c) => LOOKUPS.some((l) => l.function.name === c.function?.name)).slice(0, 8);
+      if (searches.length) {
+        messages.push(result.message);
+        for (const c of searches) messages.push({ role: 'tool', tool_name: c.function.name, content: await lookup(c.function.name, parse(c.function.arguments)) });
+        continue;
+      }
+      // Gemma écrit parfois l'appel d'outil en texte au lieu de l'appeler : un seul nouvel essai
+      if (!leaked(result) || retried) break;
+      retried = true;
     }
-    if (leaked(result)) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
-    let args = result.message?.tool_calls?.[0]?.function?.arguments;
-    if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = undefined; } }
-    const spent = cost(usage.prompt, usage.completion);
-    await admin.from('ai_usage').update({ ok: true, prompt_tokens: usage.prompt, completion_tokens: usage.completion, cost_usd: spent }).eq('id', reserved.data);
+    if (leaked(result) && !proposal) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
+    const args = parse(proposal?.function.arguments);
+    const logged = resolveLogs(Array.isArray(args.actions) ? args.actions : [], found);
+    const note = logged.missing.length ? ` Sans valeurs fiables, non comptés : ${logged.missing.join(', ')}.` : '';
+    await save(true);
     return reply(200, {
-      usage: { ...usage, cost: spent },
-      text: String(args?.explication ?? result.message?.content ?? '').slice(0, 2000),
-      actions: Array.isArray(args?.actions) ? args.actions : [],
+      usage: { ...usage, cost: cost(usage.prompt, usage.completion) },
+      text: (String(args.explication ?? result.message?.content ?? '') + note).slice(0, 2000),
+      actions: logged.actions,
+      // fiches des exercices de la bibliothèque réellement proposés, et liens des sources consultées
+      library: [...new Set<string>(logged.actions.flatMap((a: any) => (Array.isArray(a?.exercises) ? a.exercises.map((x: any) => x?.exercise) : [])))].flatMap((id) => exercises.get(id) ?? []),
+      sources: [...sources].slice(0, 4).map(([url, titre]) => ({ url, titre })),
     });
   } catch {
     return reply(502, { error: 'modèle indisponible' });

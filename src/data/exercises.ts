@@ -4,7 +4,7 @@ export const MUSCLE_LABEL: Record<Muscle, string> = {
   abdos: 'Abdominaux', obliques: 'Obliques', lombaires: 'Bas du dos', fessiers: 'Fessiers', quadriceps: 'Quadriceps', ischios: 'Ischio-jambiers',
   mollets: 'Mollets', chevilles: 'Chevilles', hanches: 'Hanches',
 };
-export const EQUIPMENT: { id: string; name: string; place: 'home' | 'gym' }[] = [
+export const EQUIPMENT: { id: string; name: string; place: 'home' | 'gym'; optIn?: boolean }[] = [
   { id: 'barre', name: 'Barre de traction', place: 'home' }, { id: 'station-dips', name: 'Station à dips', place: 'home' },
   { id: 'kettlebell', name: 'Kettlebell', place: 'home' }, { id: 'halteres', name: '2 haltères', place: 'home' },
   { id: 'bouteilles', name: 'Bouteilles', place: 'home' }, { id: 'chaise', name: 'Chaise stable', place: 'home' },
@@ -14,16 +14,33 @@ export const EQUIPMENT: { id: string; name: string; place: 'home' | 'gym' }[] = 
   { id: 'presse-cuisses', name: 'Presse à cuisses', place: 'gym' }, { id: 'leg-extension', name: 'Leg extension', place: 'gym' },
   { id: 'mollets-machine', name: 'Machine à mollets', place: 'gym' }, { id: 'leg-curl', name: 'Leg curl', place: 'gym' },
   { id: 'banc-hip', name: 'Banc ou machine hip thrust', place: 'gym' },
+  // ajoutés ensuite : jamais supposés présents tant que la personne ne les déclare pas
+  { id: 'corde', name: 'Corde à sauter', place: 'home', optIn: true }, { id: 'elastiques', name: 'Bandes élastiques', place: 'home', optIn: true },
+  { id: 'banc', name: 'Banc de musculation', place: 'home', optIn: true }, { id: 'velo', name: 'Vélo d’appartement', place: 'home', optIn: true },
+  { id: 'tapis', name: 'Tapis de course', place: 'home', optIn: true },
+  { id: 'velo-salle', name: 'Vélo de salle', place: 'gym', optIn: true }, { id: 'tapis-salle', name: 'Tapis de course de salle', place: 'gym', optIn: true },
+  { id: 'barre-musculation', name: 'Barre et disques', place: 'home', optIn: true }, { id: 'accessoires', name: 'Ballon, médecine-ball, rouleau', place: 'home', optIn: true },
+  { id: 'barre-salle', name: 'Barres et disques de salle', place: 'gym', optIn: true }, { id: 'kettlebell-salle', name: 'Kettlebells de salle', place: 'gym', optIn: true },
+  { id: 'traction-salle', name: 'Barre de traction de salle', place: 'gym', optIn: true }, { id: 'machines-salle', name: 'Autres machines guidées', place: 'gym', optIn: true },
+  { id: 'accessoires-salle', name: 'Ballons et rouleaux de salle', place: 'gym', optIn: true },
+  { id: 'rameur', name: 'Rameur', place: 'gym', optIn: true }, { id: 'elliptique', name: 'Elliptique', place: 'gym', optIn: true },
 ];
 export interface Exercise {
   id: string; name: string; equipment: string[]; muscles: Muscle[]; goal: string;
   dose: string; load: string; rest: number; cues: string; errors: string; easier: string; mobility?: boolean; timed?: boolean;
+  /** Saut ou cardio soutenu : écarté d'office si une contrainte physique ou médicale est déclarée. */
+  impact?: boolean;
+  /** Charge lourde ou technique avancée : réservé aux pratiquants confirmés sans contrainte. */
+  advanced?: boolean;
+  /** Fiche venue de la bibliothèque : attribution et illustrations. */
+  source?: { text: string; url: string; english: boolean; images: { f: string; by: string; lic: string }[] };
 }
 function e(id: string, name: string, equipment: string, muscles: string, dose: string, load: string, rest: number,
   goal: string, cues: string, errors: string, easier: string, extra: Partial<Exercise> = {}): Exercise {
   return { id, name, equipment: equipment ? equipment.split(' ') : [], muscles: muscles.split(' ') as Muscle[], dose, load, rest, goal, cues, errors, easier, ...extra };
 }
 const MOB = { mobility: true } as const;
+const CARDIO = { timed: true, impact: true } as const;
 
 export const EXERCISES: Exercise[] = [
   // tirage
@@ -80,6 +97,35 @@ export const EXERCISES: Exercise[] = [
   e('pont-fessier', 'Pont fessier', '', 'fessiers', '3×15', 'Poids du corps', 60, 'Extension de hanche', 'Pousse dans les pieds, monte le bassin en expirant.', 'Cambrer les lombaires', 'pont-fessier'),
   e('hip-thrust', 'Hip thrust', 'banc-hip', 'fessiers ischios', '3×12', 'Charge à régler', 90, 'Fessiers', 'Haut du dos sur le banc, menton rentré.', 'Hyperétendre le bas du dos', 'pont-fessier'),
   e('fentes-arriere', 'Fentes arrière', '', 'fessiers quadriceps', '3×8', 'Poids du corps', 75, 'Stabilité sur une jambe', 'Recule un pied, poids sur le pied avant entier.', 'Perdre l’équilibre en reculant', 'fentes-appui'),
+  // bras, pectoraux et épaules
+  e('curl-halteres', 'Curl biceps haltères', 'halteres', 'biceps', '3×10', 'Haltères', 60, 'Biceps', 'Coudes près du corps, montée sans élan.', 'Balancer le buste', 'curl-bouteilles'),
+  e('curl-bouteilles', 'Curl biceps avec bouteilles', 'bouteilles', 'biceps', '3×15', 'Bouteilles 1–2 L', 45, 'Biceps accessible', 'Coudes immobiles, descente lente.', 'Avancer les coudes', 'curl-bouteilles'),
+  e('curl-marteau', 'Curl marteau', 'banc-halteres', 'biceps', '3×10', 'Haltères', 60, 'Biceps et avant-bras', 'Paumes face à face, coudes fixes.', 'Donner un à-coup', 'curl-poulie'),
+  e('curl-poulie', 'Curl à la poulie', 'poulie', 'biceps', '3×12', 'Charge à régler', 60, 'Biceps sous tension continue', 'Coudes collés, amplitude complète.', 'Reculer le buste', 'curl-poulie'),
+  e('extension-triceps', 'Extension triceps au-dessus de la tête', 'bouteilles', 'triceps', '3×12', 'Une bouteille', 45, 'Triceps', 'Coudes pointés vers le haut, bas du dos neutre.', 'Écarter les coudes', 'extension-triceps'),
+  e('extension-poulie', 'Extension triceps à la poulie', 'poulie', 'triceps', '3×12', 'Charge à régler', 60, 'Triceps', 'Coudes collés au corps, tends complètement.', 'Se pencher sur la charge', 'extension-poulie'),
+  e('developpe-sol', 'Développé au sol haltères', 'halteres', 'pectoraux triceps', '3×10', 'Haltères', 75, 'Pectoraux à la maison', 'Allongé, les coudes effleurent le sol.', 'Laisser retomber les coudes', 'pompes'),
+  e('developpe-halteres', 'Développé couché haltères', 'banc-halteres', 'pectoraux triceps epaules', '3×10', 'Haltères modérés', 90, 'Pectoraux', 'Omoplates serrées, pieds au sol.', 'Décoller le bassin', 'presse-pectoraux'),
+  e('ecarte-halteres', 'Écarté couché haltères', 'banc-halteres', 'pectoraux', '2×12', 'Haltères légers', 60, 'Étirement des pectoraux', 'Coudes légèrement fléchis, amplitude confortable.', 'Descendre trop bas', 'presse-pectoraux'),
+  e('developpe-epaules', 'Développé épaules haltères', 'halteres', 'epaules triceps', '3×10', 'Haltères', 75, 'Épaules', 'Gainé, pousse sans cambrer.', 'Cambrer le bas du dos', 'developpe-bouteilles'),
+  e('developpe-bouteilles', 'Développé épaules avec bouteilles', 'bouteilles', 'epaules triceps', '3×15', 'Bouteilles 1–2 L', 45, 'Épaules accessible', 'Assis ou debout, monte sans verrouiller.', 'Hausser les épaules', 'wall-slides'),
+  e('souleve-kettlebell', 'Soulevé de terre kettlebell', 'kettlebell', 'ischios fessiers lombaires', '3×12', 'Kettlebell', 75, 'Mouvement de hanche chargé', 'Dos long, pousse les hanches vers l’avant.', 'Arrondir le dos', 'charniere'),
+  e('rowing-elastique', 'Tirage à la bande élastique', 'elastiques', 'dos biceps', '3×15', 'Bande', 45, 'Tirage accessible', 'Coudes vers l’arrière, omoplates serrées.', 'Hausser les épaules', 'rowing-elastique'),
+  // cardio modéré et mobilité
+  e('marche', 'Marche active', '', 'quadriceps mollets', '1×20 min', 'Allure où l’on peut parler', 0, 'Endurance douce', 'Allure régulière, respiration aisée.', 'Forcer jusqu’à ne plus pouvoir parler', 'marche', { timed: true }),
+  e('velo-doux', 'Vélo d’appartement', 'velo', 'quadriceps mollets', '1×20 min', 'Résistance modérée', 0, 'Endurance sans impact', 'Selle à hauteur de hanche, allure régulière.', 'Résistance trop forte', 'marche', { timed: true }),
+  e('velo-salle', 'Vélo de salle', 'velo-salle', 'quadriceps mollets', '1×20 min', 'Résistance modérée', 0, 'Endurance sans impact', 'Allure régulière, on peut encore parler.', 'Partir trop vite', 'marche', { timed: true }),
+  e('tapis-marche', 'Marche sur tapis', 'tapis-salle', 'quadriceps mollets fessiers', '1×20 min', 'Pente légère', 0, 'Endurance', 'Regard devant, sans te tenir en permanence.', 'S’agripper aux poignées', 'marche', { timed: true }),
+  e('tapis-maison', 'Marche sur tapis à la maison', 'tapis', 'quadriceps mollets', '1×20 min', 'Allure confortable', 0, 'Endurance', 'Allure régulière.', 'Regarder ses pieds', 'marche', { timed: true }),
+  e('rameur-doux', 'Rameur à allure modérée', 'rameur', 'dos quadriceps', '1×10 min', 'Résistance modérée', 0, 'Endurance corps entier', 'Jambes, puis buste, puis bras.', 'Arrondir le dos', 'marche', { timed: true }),
+  e('elliptique-doux', 'Elliptique', 'elliptique', 'quadriceps fessiers', '1×20 min', 'Résistance modérée', 0, 'Endurance sans impact', 'Buste droit, mouvement fluide.', 'S’appuyer sur les poignées', 'marche', { timed: true }),
+  e('corde-a-sauter', 'Corde à sauter à allure modérée', 'corde', 'mollets chevilles', '5×60 s', 'Poids du corps', 60, 'Cardio et coordination', 'Petits sauts bas, poignets qui tournent la corde.', 'Sauter trop haut', 'marche', CARDIO),
+  e('chat-vache', 'Chat-vache', '', 'lombaires abdos', '2×10', 'Sans charge', 30, 'Mobilité du dos', 'Alterne dos rond et dos creux avec la respiration.', 'Forcer l’amplitude', 'chat-vache', MOB),
+  e('etirement-pecs', 'Étirement des pectoraux au mur', '', 'pectoraux epaules', '2×30 s', 'Sans charge', 15, 'Récupération', 'Avant-bras au mur, tourne doucement le buste.', 'Tirer sur l’épaule', 'etirement-pecs', { mobility: true, timed: true }),
   e('hanches', 'Mobilité de hanche', '', 'hanches', '1×5 min', 'Sans charge', 0, 'Rotation de hanche', 'Assis, genoux fléchis, bascule doucement de gauche à droite.', 'Forcer en fin de course', 'hanches', { mobility: true, timed: true }),
 ];
-export const EXERCISE_BY_ID = Object.fromEntries(EXERCISES.map((x) => [x.id, x]));
+export const EXERCISE_BY_ID: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((x) => [x.id, x]));
+/** Les fiches de la bibliothèque adoptées par la personne rejoignent le catalogue. */
+export const registerExercises = (list: Exercise[]) => {
+  for (const x of list) if (!EXERCISE_BY_ID[x.id]) { EXERCISE_BY_ID[x.id] = x; EXERCISES.push(x); }
+};
