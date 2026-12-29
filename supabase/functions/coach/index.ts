@@ -80,7 +80,7 @@ const TOOL = {
 const ROUNDS = 4;
 
 const parse = (args: unknown): any => { if (typeof args !== 'string') return args ?? {}; try { return JSON.parse(args); } catch { return {}; } };
-const leaked = (r: any) => !r.message?.tool_calls?.length && /<call:|<tool_call|<\|/.test(r.message?.content ?? '');
+const leaked = (r: any) => !r.message?.tool_calls?.length && /<call:|<tool_call|<\||<proposer/.test(r.message?.content ?? '');
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });

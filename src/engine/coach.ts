@@ -13,7 +13,7 @@ import { moveSession, planFor, sessionInfo, setSession, TEMPLATES } from './cale
 import { emptyDay, foodExcluded, makeMeal, recipeAllowed, uid } from './generator';
 import { allMeals, itemsTotals, mealTotals, sum } from './nutrition';
 import { nutritionTargets } from './program';
-import { available, fits, impactBlocked, parseDose, resolveSession } from './training';
+import { alternatives, available, fits, impactBlocked, parseDose, resolveSession } from './training';
 
 export const GOAL_LABEL: Record<Goal, string> = {
   seche: 'sèche', masse: 'prise de masse', recomposition: 'recomposition corporelle', maintien: 'maintien',
@@ -166,7 +166,9 @@ const REPS = /^[\d–\- ]{1,7}( s| min)?$/;
 function cleanItems(raw: unknown, location: Location, settings: Settings): SessionItem[] {
   const seen = new Set<string>();
   return (Array.isArray(raw) ? raw.slice(0, 12) : []).flatMap((x: any) => {
-    const ex = EXERCISE_BY_ID[x?.exercise];
+    let ex = EXERCISE_BY_ID[x?.exercise];
+    // exercice de l'autre lieu (haltères de la maison dans une séance en salle) : même muscle, au bon endroit
+    if (ex && available(ex, settings) && !fits(ex, location)) ex = alternatives(ex, location, settings).find((other) => !seen.has(other.id)) ?? ex;
     if (!ex || seen.has(ex.id) || !available(ex, settings) || !fits(ex, location)) return [];
     seen.add(ex.id);
     const dose = parseDose(ex.dose);
@@ -211,8 +213,9 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
       const items = cleanItems(a.exercises, saved.location, now);
       const name = text(a.name, 40);
       if (items.length || name) out.push({ type: 'update', code: saved.id, name: name || undefined, items: items.length ? items : undefined });
-    } else if (a?.type === 'session' && future(a.date) && (isCode(a.code, settings) || isRest(a.code))) {
-      out.push({ type: 'session', date: a.date, code: isCode(a.code, settings) ? a.code : null, location: isPlace(a.location) ? a.location : undefined });
+    } else if (a?.type === 'session' && future(a.date) && (isCode(a.code ?? a.name, settings) || isRest(a.code ?? a.name))) {
+      const code = a.code ?? a.name; // « aucune » arrive parfois dans « name »
+      out.push({ type: 'session', date: a.date, code: isCode(code, settings) ? code : null, location: isPlace(a.location) ? a.location : undefined });
     } else if (a?.type === 'move' && future(a.from) && future(a.to) && a.from !== a.to && planFor(a.from, settings).code) {
       out.push({ type: 'move', from: a.from, to: a.to });
       if (isPlace(a.location)) out.push({ type: 'session', date: a.to, code: planFor(a.from, settings).code, location: a.location });

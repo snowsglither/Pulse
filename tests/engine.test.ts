@@ -322,6 +322,15 @@ describe('séances libres et actions du coach', () => {
   const base = { ...defaultSettings(), sessions: [] };
   const w = (patch = {}) => ({ settings: { ...base, ...patch }, days: {}, workouts: [], foods: foodTable(), today: '2027-02-01' });
   const act = (world: ReturnType<typeof w>, raw: unknown[]) => apply(validate(raw, world), world);
+
+  it('exercice de l’autre lieu remplacé au bon endroit ; « aucune » accepté dans le nom', () => {
+    const world = w();
+    world.settings = { ...world.settings, equipment: ['halteres', 'chaise', 'banc-halteres', 'tirage', 'poulie', 'presse-pecs'] };
+    const [made] = validate([{ type: 'create', name: 'Salle', location: 'gym', exercises: [{ exercise: 'rowing-haltere', sets: 3, reps: '10' }] }], world) as any[];
+    expect(made.items).toHaveLength(1);
+    expect(made.items[0].exercise).not.toBe('rowing-haltere');
+    expect(validate([{ type: 'session', date: world.today, name: 'aucune' }], world)).toEqual([{ type: 'session', date: world.today, code: null, location: undefined }]);
+  });
   const create = { type: 'create', name: 'Jambes, bras, pecs', location: 'gym', date: '2027-02-01', exercises: ['presse-cuisses', 'curl-marteau', 'developpe-halteres', 'extension-poulie'].map((exercise) => ({ exercise, sets: 3, reps: '10' })) };
 
   it('une séance composée librement est enregistrée, prévue et jouable', () => {
