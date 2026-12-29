@@ -10,6 +10,7 @@ import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
 import { listPhotos, replaceAll, wipeAll } from '../storage/db';
 import type { Goal, SessionCode, Settings as S } from '../types';
+import { Account } from './Account';
 import { Card, NumberField, PageHead, Segmented } from './common';
 import { IMAGES } from './visuals';
 
@@ -105,6 +106,7 @@ export function Settings() {
   return (
     <div>
       <PageHead title="Paramètres" />
+      <Account />
       <DeviceStatus />
       <Card title="Apparence">
         <Segmented label="Thème" value={s.theme} options={[['dark', 'Sombre'], ['light', 'Clair']]} onChange={(theme) => patch({ theme })} />
@@ -216,7 +218,7 @@ export function Settings() {
       </Card>
 
       <Card title="Mes données">
-        <p className="muted">Tout reste sur cet appareil : aucun compte, aucun envoi, aucun traceur. Pour changer d’appareil, exporte puis importe. {s.lastExport ? `Dernier export : ${shortDate(s.lastExport)} ${s.lastExport.slice(0, 4)}.` : 'Aucun export pour l’instant.'}</p>
+        <p className="muted">Tes données sont sur cet appareil, et en ligne seulement si tu actives la synchronisation. Aucun traceur. Pour changer d’appareil, exporte puis importe. {s.lastExport ? `Dernier export : ${shortDate(s.lastExport)} ${s.lastExport.slice(0, 4)}.` : 'Aucun export pour l’instant.'}</p>
         <label className="toggle"><input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} />Inclure mes photos dans l’export (fichier à garder privé)</label>
         <div className="actions">
           <button type="button" className="primary" onClick={exportData}><Download size={18} />Exporter (JSON)</button>

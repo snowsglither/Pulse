@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, ChartNoAxesColumnIncreasing, Dumbbell, House, Settings as Gear, ShoppingCart, Utensils } from 'lucide-react';
 import { useStore } from '../state/store';
+import { useSync } from '../sync/useSync';
 import { Calendar } from './Calendar';
 import { Nutrition } from './Nutrition';
 import { Progress } from './Progress';
@@ -29,7 +30,8 @@ export function Logo() {
 }
 
 export function App() {
-  const { toast } = useStore();
+  const { toast, refresh } = useStore();
+  useSync(refresh);
   const [page, setPage] = useState(route);
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {

@@ -10,10 +10,13 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check:privacy": "node scripts/check-privacy.mjs",
-    "check:assets": "node scripts/check-assets.mjs", "deploy": "node scripts/publish.mjs", "images": "node scripts/fetch-images.mjs"
+    "check:assets": "node scripts/check-assets.mjs",
+    "deploy": "node scripts/publish.mjs",
+    "images": "node scripts/fetch-images.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
+    "@supabase/supabase-js": "^2.121.0",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

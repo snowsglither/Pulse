@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { mergeDay, sync, type Entry, type Local, type Remote, type RemoteRow } from '../src/sync/engine';
+import type { Day, Meal } from '../src/types';
+
+/** Serveur factice : même règle que la base (une version plus ancienne est ignorée). */
+function server(): Remote & { rows: Map<string, RemoteRow> } {
+  const rows = new Map<string, RemoteRow>();
+  let clock = Date.parse('2027-01-01T00:00:00Z');
+  return {
+    rows,
+    async pull(since) { return [...rows.values()].filter((r) => !since || r.synced_at >= since).map((r) => structuredClone(r)); },
+    async push(list) {
+      for (const row of list) {
+        const old = rows.get(`${row.kind}:${row.id}`);
+        if (old && row.modified_at < old.modified_at) continue;
+        rows.set(`${row.kind}:${row.id}`, { ...structuredClone(row), synced_at: new Date(++clock).toISOString() });
+      }
+    },
+  };
+}
+function device() {
+  const store = new Map<string, Entry>();
+  let since: string | null = null;
+  const local: Local = {
+    async get(kind, id) { const e = store.get(`${kind}:${id}`); return e ? structuredClone(e) : null; },
+    async put(e) { store.set(`${e.kind}:${e.id}`, structuredClone(e)); },
+    async dirty() { return [...store.values()].filter((e) => e.dirty).map((e) => structuredClone(e)); },
+    async clean(e) { const s = store.get(`${e.kind}:${e.id}`); if (s && s.at === e.at) s.dirty = false; },
+    async since() { return since; },
+    async setSince(v) { since = v; },
+  };
+  const write = (day: Day, at: number) => store.set(`day:${day.date}`, { kind: 'day', id: day.date, data: day, at, dirty: true });
+  const read = (date: string) => store.get(`day:${date}`)!.data as Day;
+  return { local, write, read, store };
+}
+const meal = (uid: string, status: Meal['status'] = 'planned'): Meal => ({ uid, recipeId: uid, name: uid, items: [], sauce: 'none', locked: false, status });
+const day = (lunch: Meal, water = 0): Day => ({ date: '2027-02-01', meals: { lunch }, extras: [], water, log: {} });
+const T = Date.parse('2027-02-01T12:00:00Z');
+
+describe('synchronisation', () => {
+  it('une modification faite sur le téléphone arrive sur le PC, et inversement', async () => {
+    const cloud = server(), phone = device(), pc = device();
+    phone.write(day(meal('a')), T);
+    await sync(phone.local, cloud, { first: true, now: T });
+    await sync(pc.local, cloud, { first: true, now: T });
+    expect(pc.read('2027-02-01').meals.lunch!.uid).toBe('a');
+    pc.write(day(meal('a', 'eaten')), T + 1000);
+    await sync(pc.local, cloud, { now: T + 1000 });
+    await sync(phone.local, cloud, { now: T + 2000 });
+    expect(phone.read('2027-02-01').meals.lunch!.status).toBe('eaten');
+  });
+  it('un nouvel appareil avec un menu généré reçoit celui du compte sans l’écraser', async () => {
+    const cloud = server(), phone = device(), fresh = device();
+    phone.write(day(meal('choisi')), T);
+    await sync(phone.local, cloud, { first: true, now: T });
+    fresh.write(day(meal('genere')), 0);
+    await sync(fresh.local, cloud, { first: true, now: T + 5000 });
+    expect(fresh.read('2027-02-01').meals.lunch!.uid).toBe('choisi');
+    expect((cloud.rows.get('day:2027-02-01')!.data as Day).meals.lunch!.uid).toBe('choisi');
+  });
+  it('conflit hors connexion : le repas consommé et l’eau sont conservés', async () => {
+    const cloud = server(), phone = device(), pc = device();
+    phone.write(day(meal('a')), T);
+    await sync(phone.local, cloud, { first: true, now: T });
+    await sync(pc.local, cloud, { first: true, now: T });
+    phone.write(day(meal('a', 'eaten'), 500), T + 1000);
+    pc.write(day(meal('b'), 1000), T + 2000);
+    await sync(pc.local, cloud, { now: T + 2000 });
+    await sync(phone.local, cloud, { now: T + 3000 });
+    await sync(pc.local, cloud, { now: T + 4000 });
+    for (const d of [phone, pc]) expect(d.read('2027-02-01')).toMatchObject({ water: 1000, meals: { lunch: { uid: 'a', status: 'eaten' } } });
+  });
+  it('les réglages du compte l’emportent au premier rattachement, puis le plus récent', async () => {
+    const cloud = server(), phone = device(), pc = device();
+    const settings = (kcal: number, at: number): Entry => ({ kind: 'settings', id: 'settings', data: { kcal }, at, dirty: true });
+    await phone.local.put(settings(2300, T));
+    await sync(phone.local, cloud, { first: true, now: T });
+    await pc.local.put(settings(1800, T + 9999));
+    await sync(pc.local, cloud, { first: true, now: T + 9999 });
+    expect(pc.store.get('settings:settings')!.data).toEqual({ kcal: 2300 });
+    await pc.local.put(settings(2100, T + 20000));
+    await sync(pc.local, cloud, { now: T + 20000 });
+    await sync(phone.local, cloud, { now: T + 21000 });
+    expect(phone.store.get('settings:settings')!.data).toEqual({ kcal: 2100 });
+  });
+  it('fusion d’une journée : les ajouts des deux appareils restent', () => {
+    const a = { ...day(meal('x')), extras: [meal('e1', 'eaten')], log: { weight: 70 } };
+    const b = { ...day(meal('x')), extras: [meal('e2', 'eaten')], log: { steps: 4000 } };
+    const merged = mergeDay(a, b, 2, 1);
+    expect(merged.extras.map((m) => m.uid)).toEqual(['e1', 'e2']);
+    expect(merged.log).toEqual({ weight: 70, steps: 4000 });
+  });
+});

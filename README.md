@@ -1,6 +1,6 @@
 # PULSE
 
-Application web (PWA) de nutrition et d’entraînement, utilisable hors connexion. Les données saisies restent sur l’appareil.
+Application web (PWA) de nutrition et d’entraînement, utilisable hors connexion. Les données restent sur l’appareil ; la synchronisation par compte est facultative.
 
 ```
 npm install

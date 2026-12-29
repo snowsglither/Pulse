@@ -17,6 +17,8 @@ export interface Store {
   context: () => Context;
   setActive: (w: Workout | null) => void; completeWorkout: (w: Workout) => void;
   reload: () => Promise<void>;
+  /** Relit le stockage après une synchronisation, sans écran de chargement. */
+  refresh: () => Promise<void>;
   toast: string; notify: (message: string) => void;
 }
 const Ctx = createContext<Store | null>(null);
@@ -64,9 +66,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const commit = useCallback((next: AppData) => { ref.current = next; setData(next); }, []);
 
-  const applyResult = useCallback((base: AppData, result: Result) => {
+  const applyResult = useCallback((base: AppData, result: Result, manual = false) => {
     commit({ ...base, days: result.days });
-    storage.saveDays(result.changed.map((d) => result.days[d])).catch(fail);
+    storage.saveDays(result.changed.map((d) => result.days[d]), manual).catch(fail);
     if (result.problems.length) setToast(result.problems[0]);
   }, [commit, fail]);
 
@@ -78,7 +80,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const result = generate(horizon(brusselsToday()), loaded.days, buildContext(loaded.settings));
       if (!(await storage.getMeta('firstUse'))) await storage.setMeta('firstUse', brusselsToday());
       // les menus sont enregistrés AVANT d'être affichés : ils ne peuvent plus changer au rechargement
-      await storage.saveDays(result.changed.map((d) => result.days[d]));
+      await storage.saveDays(result.changed.map((d) => result.days[d]), false);
       commit({ ...loaded, days: result.days });
       if (result.problems.length) setToast(result.problems[0]);
       if (migrated.imported) setToast('Données de l’ancienne version importées.');
@@ -144,16 +146,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const ctx = buildContext(settings);
         const targetsChanged = JSON.stringify([before.targets, before.potatoMax]) !== JSON.stringify([settings.targets, settings.potatoMax]);
         const t = brusselsToday();
-        applyResult(next, generate(horizon(t), next.days, ctx, (m) => targetsChanged || violates(m, ctx.foods, settings)));
+        applyResult(next, generate(horizon(t), next.days, ctx, (m) => targetsChanged || violates(m, ctx.foods, settings)), true);
         // jours déjà préparés au-delà de l'horizon
         const after = ref.current!;
         const far = Object.keys(after.days).filter((d) => d > horizon(t).at(-1)!).sort();
-        if (far.length) applyResult(after, generate(far, after.days, ctx, (m) => violates(m, ctx.foods, settings)));
+        if (far.length) applyResult(after, generate(far, after.days, ctx, (m) => violates(m, ctx.foods, settings)), true);
       }
     },
     regenerate: (dates: ISODate[], replace?: (m: Meal, d: ISODate, s: Slot) => boolean) => {
       const current = ref.current!;
-      applyResult(current, generate(dates, current.days, buildContext(current.settings), replace));
+      applyResult(current, generate(dates, current.days, buildContext(current.settings), replace), true);
     },
     context: () => buildContext(ref.current!.settings),
     setActive: (w: Workout | null) => {
@@ -164,6 +166,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const current = ref.current!;
       commit({ ...current, active: null, workouts: [...current.workouts.filter((x) => x.id !== w.id), w] });
       storage.saveWorkout(w).then(() => storage.saveActive(null)).catch(fail);
+    },
+    refresh: async () => {
+      const loaded = await storage.loadData(defaultSettings());
+      const ctx = buildContext(loaded.settings);
+      // les repas à venir qui contredisent le profil reçu sont remplacés
+      applyResult(loaded, generate(horizon(brusselsToday()), loaded.days, ctx, (m) => violates(m, ctx.foods, loaded.settings)));
     },
     reload: async () => { ref.current = null; setData(null); setPicked(null); await load(); },
     notify: setToast,

@@ -1,4 +1,4 @@
-# Évolution : comptes, synchronisation et IA (conception, pas encore développé)
+# Comptes et synchronisation (en place), IA (conception)
 
 Sources consultées le 29/12/2026. Les offres changent : revérifier avant de s’engager.
 
@@ -26,17 +26,13 @@ PWA (GitHub Pages) ──session Supabase──> Supabase (Postgres + RLS, Auth)
 | Vercel Functions | 1 M d’appels/mois | 300 s | un service de plus ([limites](https://vercel.com/docs/functions/limitations)) ; conditions d’usage à lire |
 | Netlify Functions | 300 crédits/mois | 60 s | trop court pour un modèle lent |
 
-## Base de données
+## Base et synchronisation (en place)
 
-Tables avec `user_id uuid references auth.users`, `updated_at`, `deleted_at` : `profiles`, `settings`, `days`, `workouts`, `programs`.
-RLS activée sur toutes, politique `user_id = auth.uid()` en lecture et écriture, et un test qui tente de lire le compte d’un autre.
-Offre gratuite : 500 Mo de base, 2 projets.
+Table `records` (un enregistrement par réglages, journée, séance), RLS par compte : `supabase/migrations`.
+`src/sync/engine.ts` : IndexedDB reste la copie de travail. Conflits : le plus récent l’emporte, sauf qu’un repas consommé n’est jamais effacé.
+Au premier rattachement d’un appareil, le compte en ligne l’emporte. Photos non synchronisées. Suppression du compte : `supabase/functions/delete-account`.
 
-## Synchronisation
-
-IndexedDB reste la copie de travail. File des changements locaux, envoi au retour du réseau, récupération par `updated_at`.
-Conflits : par jour et par repas, le plus récent l’emporte, **sauf** qu’un repas consommé ou une séance terminée n’est jamais écrasé par un état « prévu ».
-La première connexion envoie les données locales existantes après confirmation ; export JSON avant toute migration.
+Reste à faire : questionnaire des nouveaux comptes, envoi d’e-mails dédié (le service intégré ne sert que l’équipe du projet).
 
 ## IA dans l’application
 
