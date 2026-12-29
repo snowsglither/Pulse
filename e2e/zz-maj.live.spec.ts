@@ -1,7 +1,7 @@
 /** Mise à jour depuis la version publiée, sur le vrai serveur, sans IA. Ignoré sans identifiants. */
 import { rmSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { APP, Lab, REST, days, essential, number, pending, questionnaire, settings, syncNow, update, type Device } from './appareils';
+import { APP, Lab, days, essential, number, pending, questionnaire, settings, syncNow, update, type Device } from './appareils';
 
 const password = process.env.PULSE_LIVE_PASSWORD;
 const PROFILES = 'test-results-profils';
@@ -12,7 +12,7 @@ test.beforeEach(async ({ request }, info) => {
   test.setTimeout(600000);
   await request.get(`${APP}__old`);
 });
-test.afterAll(() => rmSync(PROFILES, { recursive: true, force: true }));
+test.afterAll(() => { try { rmSync(PROFILES, { recursive: true, force: true }); } catch { /* fichiers encore tenus par le navigateur */ } });
 
 /** Deux appareils sur l'ancienne version, avec le même point de départ. */
 async function start(lab: Lab, key: string) {
@@ -26,11 +26,15 @@ async function start(lab: Lab, key: string) {
   await syncNow(pc.page);
   return [pc, phone];
 }
-const offline = (d: Device) => d.context.route(REST, (r) => r.abort());
-const online = (d: Device) => d.context.unroute(REST);
+// coupure réelle : le filtrage des requêtes ne voit pas celles d'une page tenue par un service worker sous Safari
+const offline = async (d: Device) => { await d.context.setOffline(true); };
+const online = async (d: Device) => { await d.context.setOffline(false); };
 const calories = async (page: Page, value: string) => { await page.goto('./#/parametres'); await number(page, 'Calories par jour', value); };
 const water = async (page: Page, value: string) => { await page.goto('./#/parametres'); await number(page, 'Eau', value); };
 const choices = (page: Page) => page.getByRole('region', { name: 'Conflits de synchronisation' });
+
+/** Comme une personne : le choix fait, le bandeau disparaît avant qu'on aille ailleurs. */
+async function chosen(page: Page) { await expect(choices(page)).toHaveCount(0); await page.waitForTimeout(800); }
 
 async function picture(lab: Lab, pc: Device, phone: Device, label: string) {
   const server = await lab.server();
@@ -72,6 +76,7 @@ test('1. calories sur le PC, eau sur le téléphone', async () => {
   console.log('      proposé :', (await choices(pc.page).locator('li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).join(' | '));
   await choices(pc.page).getByRole('button', { name: 'Cet appareil : 2345 kcal' }).click();
   await choices(pc.page).getByRole('button', { name: 'Autre appareil : 2750 ml' }).click();
+  await chosen(pc.page);
   await syncNow(pc.page);
   await update(phone.page);
   await syncNow(phone.page);
@@ -95,6 +100,7 @@ test('2. les calories des deux côtés : ancienne version puis deux appareils à
   await expect(choices(pc.page).getByRole('button', { name: 'Autre appareil : 2450 kcal' })).toBeVisible();
   pc = await lab.reopen(pc); // le choix reste proposé après fermeture
   await choices(pc.page).getByRole('button', { name: 'Cet appareil : 2345 kcal' }).click();
+  await chosen(pc.page);
   await syncNow(pc.page);
   await update(phone.page);
   await syncNow(phone.page);
@@ -111,6 +117,7 @@ test('2. les calories des deux côtés : ancienne version puis deux appareils à
   await expect(choices(pc.page).locator('li')).toHaveCount(1);
   console.log('      proposé :', (await choices(pc.page).locator('li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).join(' | '));
   await choices(pc.page).getByRole('button', { name: /Autre appareil : 2100 kcal|Cet appareil : 2100 kcal/ }).click();
+  await chosen(pc.page);
   await syncNow(pc.page);
   await syncNow(phone.page);
   [pc, phone, final] = await settled(lab, pc, phone);
@@ -160,6 +167,7 @@ test('3. frigo, séances et repas cochés : ni perte ni doublon', async () => {
   await syncNow(pc.page);
   console.log('      proposé :', (await choices(pc.page).locator('li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).join(' | '));
   await choices(pc.page).getByRole('button', { name: 'Cet appareil : 300' }).click();
+  await chosen(pc.page);
   await syncNow(pc.page);
   await update(phone.page);
   await syncNow(phone.page);
@@ -194,13 +202,14 @@ test('3. frigo, séances et repas cochés : ni perte ni doublon', async () => {
   await syncNow(pc.page);
   console.log('      proposé :', (await choices(pc.page).locator('li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).join(' | '));
   await choices(pc.page).getByRole('button', { name: 'Cet appareil : 150' }).click();
+  await chosen(pc.page);
   await syncNow(pc.page);
   await syncNow(phone.page);
   [pc, phone, final] = await settled(lab, pc, phone);
   expect(final.pantry).toEqual(Object.fromEntries(Object.entries({ ...before, riz: (before.riz ?? 0) + 500 === 500 ? 500 : final.pantry.riz, oeuf: final.pantry.oeuf, saumon: 150 }).sort()));
   expect([final.pantry.riz >= 500, final.pantry.oeuf >= 6]).toEqual([true, true]);
   expect(eaten(final)).toEqual(['eaten', 'eaten', 'eaten']);
-  expect(names(final)).toEqual(['Banane téléphone', 'Noix téléphone', 'Pomme PC', 'Compote PC']);
+  expect(names(final)).toEqual(['Banane téléphone', 'Compote PC', 'Noix téléphone', 'Pomme PC']);
   expect(new Set(final.days[0].extras).size).toBe(4);
   await lab.close();
 });

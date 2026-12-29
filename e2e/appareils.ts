@@ -1,7 +1,10 @@
 /** Deux appareils sur le vrai serveur, d'abord sur l'ancienne version (servie en local), sans IA. */
-import { chromium, devices, expect, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, devices, expect, webkit, type BrowserContext, type Page } from '@playwright/test';
 
-export const APP = 'http://localhost:4180/';
+export const APP = process.env.PULSE_APP ?? 'http://localhost:4180/';
+/** PULSE_ENGINE=webkit : le moteur de Safari. */
+const SAFARI = process.env.PULSE_ENGINE === 'webkit';
+const DEVICE = { PC: SAFARI ? 'Desktop Safari' : 'Desktop Chrome', 'téléphone': SAFARI ? 'iPhone 13' : 'Pixel 7' } as const;
 const SERVER = 'https://klkptrgpmdgitleteuml.supabase.co';
 const KEY = 'sb_publishable_mzDukzSVutFwf2xa0Ywqcw_bhT6-TAd';
 export const REST = `${SERVER}/rest/v1/**`;
@@ -38,7 +41,7 @@ export class Lab {
 
   /** Chaque appareil a son propre profil de navigateur sur le disque : on peut le fermer puis le rouvrir. */
   private async launch(name: 'PC' | 'téléphone', key: string) {
-    const context = await chromium.launchPersistentContext(`${this.profiles}/${key}-${name === 'PC' ? 'pc' : 'tel'}`, { ...(name === 'téléphone' ? devices['Pixel 7'] : devices['Desktop Chrome']), locale: 'fr-BE', timezoneId: 'Europe/Brussels', baseURL: APP });
+    const context = await (SAFARI ? webkit : chromium).launchPersistentContext(`${this.profiles}/${key}-${name === 'PC' ? 'pc' : 'tel'}`, { ...devices[DEVICE[name]], locale: 'fr-BE', timezoneId: 'Europe/Brussels', baseURL: APP });
     this.contexts.push(context);
     context.setDefaultTimeout(30000);
     const page = context.pages()[0] ?? await context.newPage();
@@ -78,7 +81,12 @@ export async function syncNow(page: Page) {
   await page.waitForTimeout(3500);
 }
 export const number = async (page: Page, label: string, value: string) => { const field = page.getByLabel(label, { exact: false }).first(); await field.fill(value); await field.blur(); await page.waitForTimeout(500); };
-export const version = async (page: Page) => { await page.goto('./#/aujourdhui'); return (await page.getByRole('button', { name: /Mes objectifs/ }).count()) ? 'nouvelle' : 'ancienne'; };
+export const version = async (page: Page) => {
+  await page.goto('./#/aujourdhui');
+  await page.locator('main h1').waitFor();
+  // Safari peut recharger la page : on attend le bouton propre à la nouvelle version avant de conclure
+  return page.getByRole('button', { name: /Mes objectifs/ }).waitFor({ timeout: 6000 }).then(() => 'nouvelle', () => 'ancienne');
+};
 
 /** Premier appareil : questionnaire du compte vide, puis envoi. */
 export async function questionnaire(page: Page) {
@@ -97,9 +105,14 @@ export async function questionnaire(page: Page) {
 
 export async function update(page: Page) {
   await page.goto('./#/aujourdhui');
-  await page.reload();
-  await page.locator('main h1').waitFor();
-  await expect.poll(() => version(page), { timeout: 60000 }).toBe('nouvelle');
+  // comme en fermant puis rouvrant l'application : la nouvelle version s'installe en arrière-plan
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    await page.reload();
+    await page.locator('main h1').waitFor();
+    if ((await version(page)) === 'nouvelle') { console.log(`      nouvelle version après ${attempt} rechargement(s)`); return; }
+    await page.waitForTimeout(6000);
+  }
+  expect(await version(page)).toBe('nouvelle');
 }
 
 /** Ce qui doit être identique sur chaque appareil et sur le serveur. */

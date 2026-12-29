@@ -431,3 +431,28 @@ test('coach indisponible : message clair, le reste fonctionne', async ({ page })
   await page.goto('./#/entrainement');
   await useTemplate(page, 'Poussée');
 });
+
+test('deux conflits choisis coup sur coup : le second choix n’annule pas le premier', async ({ page }) => {
+  await open(page, '#/aujourdhui');
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const req = indexedDB.open('pulse');
+    req.onsuccess = () => {
+      const tx = req.result.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put([{ id: 'daily.kcal', key: 'daily', field: 'kcal', here: 2345, there: 2700 }, { id: 'daily.waterMl', key: 'daily', field: 'waterMl', here: 2500, there: 2750 }], 'conflits');
+      tx.oncomplete = () => resolve();
+    };
+  }));
+  await page.reload();
+  const region = page.getByRole('region', { name: 'Conflits de synchronisation' });
+  await expect(region.locator('li')).toHaveCount(2);
+  // les deux boutons sont actionnés avant que l'écran ait été redessiné
+  await region.evaluate((el) => {
+    const buttons = [...el.querySelectorAll('button')];
+    buttons.find((b) => b.textContent === 'Cet appareil : 2345 kcal')!.click();
+    buttons.find((b) => b.textContent === 'Autre appareil : 2750 ml')!.click();
+  });
+  await expect(region).toHaveCount(0);
+  await expect.poll(async () => { const d = (await stored(page, 'kv')).find((v) => v?.daily)?.daily; return [d?.kcal, d?.waterMl]; }).toEqual([2345, 2750]);
+  await page.reload();
+  await expect(region).toHaveCount(0);
+});
