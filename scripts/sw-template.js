@@ -10,8 +10,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(caches.match(request, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit
-    || fetch(request).catch(() => (request.mode === 'navigate' ? caches.match('./') : Response.error()))));
+  const cached = () => caches.match(request, { ignoreSearch: true, ignoreVary: true });
+  // la page elle-même vient du réseau : un rechargement donne toujours la dernière version ; hors connexion ou réseau lent, le cache
+  if (request.mode === 'navigate') {
+    const fresh = fetch(request, { signal: AbortSignal.timeout(4000), cache: 'no-cache' }).then((r) => (r.ok ? r : Promise.reject(r)));
+    event.respondWith(fresh.catch(() => cached().then((hit) => hit || caches.match('./'))));
+    return;
+  }
+  event.respondWith(cached().then((hit) => hit || fetch(request).catch(() => Response.error())));
 });
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {};

@@ -7,6 +7,7 @@ import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
 import type { ExceptionType, SessionCode } from '../types';
 import { Card, go, PageHead } from './common';
+import { minutesDone } from './Training';
 
 export function Calendar() {
   const { data, date, today, setDate, updateSettings, notify } = useStore();
@@ -18,7 +19,7 @@ export function Calendar() {
   const plan = planFor(date, s);
   const move = s.moves.find((m) => m.to === date || m.from === date);
   const day = data.days[date];
-  const workout = data.workouts.find((w) => w.date === date && w.endedAt);
+  const workouts = data.workouts.filter((w) => w.date === date && w.endedAt).sort((a, b) => a.startedAt - b.startedAt);
   const warning = adjacencyWarning(date, s);
 
   const addException = () => {
@@ -51,15 +52,18 @@ export function Calendar() {
           {cells.map((d) => {
             const p = planFor(d, s);
             const eaten = data.days[d] ? allMeals(data.days[d]).filter((m) => m.status === 'eaten').length : 0;
-            const finished = data.workouts.find((w) => w.date === d && w.endedAt);
-            const done = !!finished;
+            const finished = data.workouts.filter((w) => w.date === d && w.endedAt);
+            const done = finished.length > 0;
             const kind = p.code ? 'train' : p.exception?.type === 'exam' ? 'exam' : '';
-            const tag = finished?.code ?? p.code ?? (p.exception ? EXCEPTION_LABEL[p.exception.type] : '—');
+            // toujours un nom lisible, jamais l'identifiant interne
+            const first = finished[0];
+            const title = first ? first.name ?? sessionInfo(first.code, s).short : p.code ? sessionInfo(p.code, s).short : p.exception ? EXCEPTION_LABEL[p.exception.type] : '—';
+            const tag = finished.length > 1 ? `${finished.length}× ${title}` : title;
             return (
               <button type="button" key={d} aria-label={`${longDate(d)} : ${p.code ? sessionInfo(p.code, data.settings).short : p.label}`} aria-pressed={d === date}
                 className={`${kind} ${d.slice(0, 7) !== month.slice(0, 7) ? 'out' : ''} ${d === date ? 'on' : ''} ${d === today ? 'now' : ''} ${cycleFor(d, s) ? 'in-cycle' : ''}`}
                 onClick={() => setDate(d)}>
-                <span>{format(d, { day: 'numeric' })}</span><small>{tag}</small>
+                <span>{format(d, { day: 'numeric' })}</span><small title={tag}>{tag}</small>
                 <i>{done && <em className="d1" />}{eaten > 0 && <em className="d2" />}</i>
               </button>
             );
@@ -74,8 +78,8 @@ export function Calendar() {
         {plan.movedTo && <p className="muted">Déplacée au {shortDate(plan.movedTo)}.</p>}
         {warning && <p className="note">{warning}</p>}
         <p className="muted">Objectif de pas : {stepTarget(date, s)?.toLocaleString('fr-BE') ?? 'aucun'}.
-          {workout && ` Réalisé : ${workout.name ?? sessionInfo(workout.code, data.settings).short}, ${Math.round((workout.durationSec ?? 0) / 60)} min.`}
           {day && ` Repas cochés : ${allMeals(day).filter((m) => m.status === 'eaten').length} / ${allMeals(day).length}.`}</p>
+        {workouts.map((w) => <p key={w.id} className="muted">Réalisé : {w.name ?? sessionInfo(w.code, s).short} ({w.location === 'home' ? 'Maison' : 'Salle'}), {minutesDone(w.durationSec)}.</p>)}
         <div className="actions">
           <button type="button" onClick={() => go('nutrition')}>Menu du jour</button>
           <button type="button" onClick={() => go('entrainement')}>Séance</button>
@@ -119,7 +123,7 @@ export function Calendar() {
           <summary>Exceptions enregistrées ({s.exceptions.length})</summary>
           <ul className="compare">
             {[...s.exceptions].sort((a, b) => a.date.localeCompare(b.date)).map((e) => (
-              <li key={e.id}><b>{shortDate(e.date)} {e.date.slice(0, 4)}</b><span>{EXCEPTION_LABEL[e.type]}{e.session ? ` · ${e.session}` : ''}{e.note ? ` · ${e.note}` : ''}</span>
+              <li key={e.id}><b>{shortDate(e.date)} {e.date.slice(0, 4)}</b><span>{EXCEPTION_LABEL[e.type]}{e.session ? ` · ${sessionInfo(e.session, s).short}` : ''}{e.note ? ` · ${e.note}` : ''}</span>
                 <button type="button" className="icon" aria-label={`Supprimer l’exception du ${shortDate(e.date)}`} onClick={() => updateSettings((x) => ({ ...x, exceptions: x.exceptions.filter((y) => y.id !== e.id) }))}><Trash2 size={16} /></button></li>
             ))}
           </ul>

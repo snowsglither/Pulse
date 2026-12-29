@@ -267,10 +267,10 @@ ul.steps { list-style: disc; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; }
 .month > b { font-size: 12px; color: var(--muted); }
 .month button { flex-direction: column; justify-content: flex-start; gap: 1px; padding: 5px 0; min-height: 62px; overflow: hidden; border-color: transparent; }
-.month button small { font-size: 10px; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; }
+.month button small { font-size: 10px; color: var(--muted); max-width: 100%; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .month button.in-cycle { border-color: var(--line); }
 .month button.out { opacity: .35; }
-.month button.train small { color: var(--accent-text); font-weight: 800; font-size: 13px; }
+.month button.train small { color: var(--accent-text); font-weight: 800; font-size: 11px; }
 .month button.exam small { color: var(--fat); }
 .month button.now span { text-decoration: underline; text-underline-offset: 4px; font-weight: 900; }
 .month button.on { border-color: var(--accent); border-width: 2px; }
@@ -389,3 +389,10 @@ img.photo[alt$="(dessin)"] { object-fit: contain; background: #fff; }
 pre.small { overflow: auto; max-height: 260px; }
 
 .precautions summary { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--fats); font-size: 14px; }
+
+/* adaptation d'une séance et bibliothèque : lisibles sur un petit écran */
+.note .compare li { flex-direction: column; align-items: flex-start; gap: 2px; }
+.note .compare li span { margin-left: 0; text-align: left; }
+.library-row { display: flex; align-items: center; gap: 8px; }
+.library-row .grow, .sheet-exercise .grow { flex: 1; min-width: 0; }
+.sheet-exercise { flex-wrap: nowrap; align-items: center; }

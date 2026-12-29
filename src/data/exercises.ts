@@ -127,5 +127,27 @@ export const EXERCISES: Exercise[] = [
 export const EXERCISE_BY_ID: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((x) => [x.id, x]));
 /** Les fiches de la bibliothèque adoptées par la personne rejoignent le catalogue. */
 export const registerExercises = (list: Exercise[]) => {
-  for (const x of list) if (!EXERCISE_BY_ID[x.id]) { EXERCISE_BY_ID[x.id] = x; EXERCISES.push(x); }
+  for (const x of list) if (x?.id && !EXERCISE_BY_ID[x.id]) { const full = { ...blankExercise(x.id), ...x }; EXERCISE_BY_ID[x.id] = full; EXERCISES.push(full); }
 };
+/** Fiche de secours : une référence inconnue ou incomplète ne doit jamais faire tomber un écran. */
+export const blankExercise = (id: string): Exercise => ({
+  id, name: 'Exercice sans fiche', equipment: [], muscles: [], goal: '—', dose: '3×10', load: '—', rest: 60,
+  cues: 'La fiche de cet exercice est introuvable sur cet appareil.', errors: '—', easier: id,
+});
+export const exerciseOf = (id: string): Exercise => EXERCISE_BY_ID[id] ?? blankExercise(id);
+
+/** Geste travaillé : deux exercices ne sont équivalents que s'ils partagent geste, objectif et format. */
+const PATTERNS: Record<string, string> = {
+  'tirage-vertical': 'traction-pronation traction-assistee traction-supination tirage-vertical tirage-neutre',
+  'tirage-horizontal': 'rowing-haltere rowing-kettlebell rowing-bouteille rowing-poulie rowing-elastique',
+  poussee: 'pompes pompes-inclinees pompes-pieds presse-pectoraux developpe-incline presse-convergente developpe-sol developpe-halteres',
+  'poussee-triceps': 'pompes-serrees dips', 'poussee-verticale': 'developpe-epaules developpe-bouteilles', elevation: 'elevations-bouteilles elevations-halteres',
+  ecarte: 'ecarte-halteres', 'arriere-epaules': 'oiseau pec-deck-inverse face-pull', 'mobilite-epaules': 'wall-slides',
+  tronc: 'dead-bug dead-bug-jambes bird-dog', 'gainage-lateral': 'gainage-lateral gainage-genoux', 'anti-rotation': 'pallof',
+  squat: 'goblet-squat squat-chaise presse-cuisses', fente: 'fentes-statiques fentes-appui split-squat-assiste fentes-arriere',
+  'extension-genou': 'leg-extension', mollets: 'mollets mollets-assis mollets-machine', charniere: 'charniere roumain roumain-salle souleve-kettlebell',
+  'flexion-genou': 'leg-curl pont-avance', fessiers: 'pont-fessier hip-thrust', curl: 'curl-halteres curl-bouteilles curl-marteau curl-poulie',
+  triceps: 'extension-triceps extension-poulie', cardio: 'marche velo-doux velo-salle tapis-marche tapis-maison rameur-doux elliptique-doux corde-a-sauter',
+  cheville: 'cheville', hanches: 'hanches', 'chat-vache': 'chat-vache', 'etirement-pecs': 'etirement-pecs',
+};
+export const PATTERN: Record<string, string> = Object.fromEntries(Object.entries(PATTERNS).flatMap(([p, ids]) => ids.split(' ').map((id) => [id, p])));

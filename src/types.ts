@@ -47,13 +47,15 @@ export interface Day {
   water: number;
   log: DayLog;
   location?: Location;
+  /** Lieu choisi exprès pour UNE séance ce jour-là : il ne vaut pas pour une autre. */
+  place?: { code: SessionCode; location: Location } | null; // null : retour à l'original, transmis aux autres appareils
   /** Variantes choisies avec « Changer », par position dans la séance. */
   swaps?: Record<string, string>;
   trainingSkipped?: boolean;
   /** Séance adaptée à la forme et au temps du jour. */
-  adjust?: Adjust;
+  adjust?: Adjust | null;
 }
-export interface Adjust { minutes?: number; fatigue?: number; exercises?: { slot: number; exercise: string; sets: number; reps: string }[] }
+export interface Adjust { code?: SessionCode; items?: SessionItem[]; minutes?: number; fatigue?: number; exercises?: { slot: number; exercise: string; sets: number; reps: string }[] }
 export type Location = 'home' | 'gym';
 /** Modèle fourni (A à D, E1 à E3) ou identifiant d'une séance enregistrée par la personne. */
 export type SessionCode = string;

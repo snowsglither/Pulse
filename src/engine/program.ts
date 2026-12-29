@@ -51,7 +51,8 @@ export function nutritionTargets(p: Profile): Pick<Settings, 'daily' | 'targets'
   const meal = (share: number): [number, number] => [round(kcal * share, 10), round(protein * share, 1)];
   return {
     daily: { kcal, proteinMin: protein - 10, proteinMax: protein + 15, carbs, fat, waterMl: round(p.weight * 30, 250) },
-    targets: { breakfast: meal(0.26), lunch: meal(0.37), dinner: meal(0.37) },
+    // le souper prend le reste : les trois repas font exactement l'objectif du jour
+    targets: { breakfast: meal(0.26), lunch: meal(0.37), dinner: [kcal - meal(0.26)[0] - meal(0.37)[0], meal(0.37)[1]] },
   };
 }
 

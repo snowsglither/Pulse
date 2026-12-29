@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { CalendarDays, ChartNoAxesColumnIncreasing, Dumbbell, House, Settings as Gear, Sparkles, Users, ShoppingCart, Utensils } from 'lucide-react';
 import { useStore } from '../state/store';
 import { useSync } from '../sync/useSync';
@@ -25,11 +25,42 @@ const PAGES: Record<string, () => React.JSX.Element> = {
 };
 const route = () => { const r = location.hash.replace('#/', ''); return PAGES[r] ? r : 'aujourdhui'; };
 
+/** Une donnée invalide ne doit pas emporter toute l'application : le menu reste, rien n'est effacé. */
+class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error) { console.error(error); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="warning" role="alert">
+        <div>
+          <h1>Cet écran n’a pas pu s’afficher</h1>
+          <p>Tes données sont intactes. Tu peux réessayer, ou passer par le menu.</p>
+          <p className="muted small">{this.state.error.message}</p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => this.setState({ error: null })}>Réessayer</button>
+            <button type="button" onClick={() => location.reload()}>Recharger l’application</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}
+
 export function App() {
   const { toast, refresh } = useStore();
   useSync(refresh);
   const [page, setPage] = useState(route);
   const [online, setOnline] = useState(navigator.onLine);
+  const [updated, setUpdated] = useState(false);
+  useEffect(() => {
+    const worker = navigator.serviceWorker;
+    if (!worker?.controller) return; // première installation : rien à recharger
+    const ready = () => setUpdated(true);
+    worker.addEventListener('controllerchange', ready);
+    return () => worker.removeEventListener('controllerchange', ready);
+  }, []);
   useEffect(() => {
     const change = () => { setPage(route()); window.scrollTo(0, 0); };
     const net = () => setOnline(navigator.onLine);
@@ -55,7 +86,8 @@ export function App() {
       <header className="mobile-top"><Logo /><span><a href="#/coach" aria-label="Coach"><Sparkles size={22} /></a><a href="#/ensemble" aria-label="PULSE Together"><Users size={22} /></a><a href="#/parametres" aria-label="Paramètres"><Gear size={22} /></a></span></header>
       <main>
         {!online && <p className="offline" role="status">Hors connexion : l’application reste utilisable, tes données sont enregistrées sur l’appareil.</p>}
-        <Page />
+        {updated && <p className="note" role="status">Une nouvelle version de PULSE est prête. <button type="button" onClick={() => location.reload()}>Recharger</button></p>}
+        <PageBoundary key={page}><Page /></PageBoundary>
       </main>
       <nav className="tabbar" aria-label="Navigation">
         {NAV.map(([id, label, Icon]) => <a key={id} href={`#/${id}`} className={current === id ? 'on' : ''} aria-current={current === id ? 'page' : undefined}><Icon size={22} /><span>{label}</span></a>)}

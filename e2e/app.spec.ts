@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { PROFIL_FICTIF } from '../tests/profil-fictif';
+import { fakeSession, SERVER } from './fausse-session';
 
 /** Toutes les données sont fictives. */
 const NOON = new Date('2027-01-04T12:00:00+01:00');
@@ -26,16 +27,6 @@ async function useTemplate(page: Page, title: string) {
 }
 const names = (page: Page) => page.locator('.meal-name span').allTextContents();
 
-const SERVER = 'https://klkptrgpmdgitleteuml.supabase.co';
-async function fakeSession(page: Page) {
-  await page.route(`${SERVER}/**`, (route) => (route.request().url().includes('/rest/v1/profiles')
-    ? route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { role: 'owner', status: 'approved', pulse_id: 'PLS-ESSAI000', display_name: 'Essai' } })
-    : route.abort()));
-  await page.addInitScript(() => localStorage.setItem('sb-klkptrgpmdgitleteuml-auth-token', JSON.stringify({
-    access_token: 'essai', refresh_token: 'essai', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800,
-    user: { id: '00000000-0000-0000-0000-000000000000', email: 'essai@test.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
-  })));
-}
 // le service worker contournerait le faux serveur (WebKit) : bloqué, sauf pour le parcours hors connexion
 test.use({ serviceWorkers: 'block' });
 test.beforeEach(async ({ page }) => {
@@ -142,7 +133,7 @@ test('Maison / Salle, changer d’exercice et déplacer une séance', async ({ p
   await page.getByRole('group', { name: 'Lieu' }).getByRole('button', { name: 'Salle' }).click();
   await expect(page.getByText('Tirage vertical à la poulie')).toBeVisible();
   await page.locator('.exercise-head').first().click();
-  await page.getByLabel('Changer (même mouvement)').selectOption('tirage-neutre');
+  await page.getByLabel('Remplacer cet exercice').selectOption('tirage-neutre');
   await expect(page.locator('.exercise-head b').first()).toHaveText('Tirage prise neutre');
   await page.getByLabel('Déplacer au').fill('2027-01-08');
   await page.getByRole('button', { name: 'Déplacer' }).click();
@@ -369,17 +360,18 @@ test('séance composée à la main, dupliquée, supprimée ; fiche de la bibliot
   await page.getByLabel('Chercher dans la bibliothèque étendue').fill('crunch');
   await page.locator('.chips .chip').first().click();
   await page.getByRole('button', { name: 'Enregistrer la séance' }).click();
-  const item = page.locator('details.history').filter({ hasText: 'Ma séance fictive' });
-  await item.locator('summary').click();
-  await item.getByRole('button', { name: 'Prévoir ce jour' }).click();
+  await page.getByRole('button', { name: 'Planifier Ma séance fictive' }).click();
   await expect(page.getByRole('heading', { name: 'Ma séance fictive', level: 2 })).toBeVisible();
   await expect(page.locator('article.exercise')).toHaveCount(2);
   await page.reload();
   await expect(page.locator('article.exercise')).toHaveCount(2); // la fiche adoptée reste connue après rechargement
-  await item.locator('summary').click();
-  await item.getByRole('button', { name: 'Dupliquer' }).click();
-  await expect(page.locator('details.history').filter({ hasText: 'Ma séance fictive (copie)' })).toBeVisible();
-  await item.first().getByRole('button', { name: 'Supprimer' }).click();
+  const open_ = page.getByRole('button', { name: 'Voir Ma séance fictive', exact: true });
+  await open_.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Dupliquer' }).click();
+  await expect(page.locator('.library-row').filter({ hasText: 'Ma séance fictive (copie)' })).toBeVisible();
+  await open_.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(open_).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 

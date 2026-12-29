@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { shortDate } from '../core/date';
-import { EXERCISE_BY_ID, EXERCISES } from '../data/exercises';
+import { EXERCISE_BY_ID, exerciseOf, EXERCISES } from '../data/exercises';
 import { tidy } from '../engine/coach';
 import { sessionChoices, sessionInfo } from '../engine/calendar';
-import { available, createWorkout, fits } from '../engine/training';
+import { summarize, available, createWorkout, fits } from '../engine/training';
 import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
 import { invoke, notifyPush } from '../sync/account';
@@ -66,7 +66,7 @@ export function Together() {
       }).map((x: any, slot: number) => ({ slot, ...x }));
       if (!plan.length) return notify('Le coach n’a pas proposé de programme utilisable.');
       const names = plan.map((x: any) => `${EXERCISE_BY_ID[x.exercise].name} ${x.sets}×${x.reps}`).join('\n');
-      if (confirm(`${result.text}\n\n${names}\n\nAppliquer à la séance commune ? (Tes programmes personnels ne changent pas.)`)) { await api.setPlan(s.id, plan); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
+      if (confirm(`${result.text}\n\n${names}\n\nAppliquer à la séance commune ? (Tes programmes personnels ne changent pas.)`)) { await api.setPlan(s.id, plan, `Commune · ${summarize(plan.map((x: any) => ({ exercise: EXERCISE_BY_ID[x.exercise], sets: x.sets, reps: x.reps }))).dominant}`); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
     } catch (e) { notify(coachError(e)); }
   });
 
@@ -124,7 +124,8 @@ export function Together() {
         return (
           <Card key={s.id} title={`${s.name || sessionInfo(s.code, data.settings).short} · ${shortDate(s.date)}${s.time ? ` à ${s.time}` : ''}`} action={<span className="muted small">{s.location === 'home' ? 'Maison' : 'Salle'} · {s.minutes} min</span>}>
             {list.map((p) => <p key={p.user_id}>{name(p.user_id)} <span className="muted small">{STATUS[p.status]}{p.status === 'accepted' ? ` · ${p.progress.done.length} / ${s.plan.length} exercices` : ''}</span></p>)}
-            <ol className="small">{s.plan.map((x) => <li key={x.slot}>{EXERCISE_BY_ID[x.exercise]?.name} · {x.sets}×{x.reps}</li>)}</ol>
+            <ol className="small">{s.plan.map((x) => <li key={x.slot}>{exerciseOf(x.exercise).name} · {x.sets}×{x.reps}</li>)}</ol>
+            {api.missingFor(s, data.settings).length > 0 && <p className="note">Sans équivalent pour toi : {api.missingFor(s, data.settings).join(', ')}. Propose un changement ou garde ton propre exercice.</p>}
             {open.map((p) => (
               <p key={p.id} className="note">{name(p.user_id)} propose : {EXERCISE_BY_ID[p.exercise_id]?.name}
                 {host && <span className="actions"><button type="button" onClick={() => run(async () => { await api.decide(p, s, true); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); })}>Accepter</button><button type="button" onClick={() => run(() => api.decide(p, s, false))}>Refuser</button></span>}</p>

@@ -85,6 +85,7 @@ export function Account({ required = false }: { required?: boolean }) {
         <form className="form" onSubmit={(e) => { e.preventDefault(); act(async () => { check(await supabase.auth.updateUser({ password })); setPassword(''); setReset(false); notify('Mot de passe modifié.'); }); }}>
           <label className="field"><span>Au moins 8 caractères</span><input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <button type="submit" className="primary wide" disabled={busy}>Enregistrer</button>
+          <button type="button" className="link wide" onClick={() => { setPassword(''); setReset(false); }}>Annuler</button>
         </form>
       </Card>
     );
@@ -123,6 +124,7 @@ export function Account({ required = false }: { required?: boolean }) {
               ? <button type="button" className="primary" disabled={busy} onClick={() => synchronize(false)}>Synchroniser maintenant</button>
               : null}
             <button type="button" disabled={busy} onClick={() => act(signOut)}>Se déconnecter</button>
+            <button type="button" onClick={() => setReset(true)}>Changer mon mot de passe</button>
             {access.account?.status === 'approved' && <button type="button" onClick={() => enableNotifications().then(notify, () => notify('Activation impossible.'))}>Activer les notifications</button>}
             {linked === session.user.id && <button type="button" onClick={() => act(async () => {
               if (!confirm('Retirer ton consentement ? La synchronisation et le coach IA s’arrêtent. Les données déjà en ligne restent jusqu’à la suppression du compte.')) return;

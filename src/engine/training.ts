@@ -1,9 +1,11 @@
 import { diffDays, type ISODate } from '../core/date';
-import { EQUIPMENT, EXERCISE_BY_ID, EXERCISES, type Exercise } from '../data/exercises';
+import { blankExercise, EQUIPMENT, EXERCISE_BY_ID, EXERCISES, MUSCLE_LABEL, PATTERN, type Exercise } from '../data/exercises';
 import { SESSIONS, type SlotDef } from '../data/sessions';
-import type { Adjust, Location, SavedSession, SessionCode, Settings, Workout } from '../types';
+import type { Adjust, Day, Location, SavedSession, SessionCode, SessionItem, Settings, Workout } from '../types';
 
-export interface Resolved { slot: number; exercise: Exercise; dose: string; sets: number; reps: string; rpe: string; main: boolean; options: Exercise[]; replaced: boolean }
+export interface Resolved { slot: number; exercise: Exercise; dose: string; sets: number; reps: string; rpe: string; main: boolean; options: Exercise[]; replaced: boolean; equivalents: string[] }
+export interface Change { slot: number; kind: 'replaced' | 'removed' | 'flag' | 'reduced'; from: string; to?: string; reason: string }
+export interface Adapted { list: Resolved[]; changes: Change[] }
 
 export const isExamSession = (code: SessionCode) => /^E\d$/.test(code);
 /** Une contrainte physique ou médicale écarte les sauts et le cardio soutenu, quoi que demande le coach. */
@@ -17,6 +19,39 @@ export const fits = (ex: Exercise, location: Location) => ex.equipment.every((q)
 /** Même groupe musculaire principal, au même endroit : sert aux remplacements. */
 export const alternatives = (ex: Exercise, location: Location, settings: Settings) =>
   EXERCISES.filter((x) => x.muscles[0] === ex.muscles[0] && !!x.mobility === !!ex.mobility && fits(x, location) && available(x, settings));
+/** Même geste, même objectif et même format de travail, au même endroit. Un muscle en commun ne suffit pas. */
+export const equivalents = (ex: Exercise, location: Location, settings: Settings) =>
+  (PATTERN[ex.id] ? alternativesOf(ex, location, settings) : [])
+    // un cardio remplacé en salle prend de préférence une machine plutôt que la marche
+    .sort((a, b) => (PATTERN[ex.id] === 'cardio' ? b.equipment.length - a.equipment.length : 0));
+const alternativesOf = (ex: Exercise, location: Location, settings: Settings) => EXERCISES.filter((x) => x.id !== ex.id
+  && PATTERN[x.id] === PATTERN[ex.id] && !!x.mobility === !!ex.mobility && fits(x, location) && available(x, settings));
+/** Lieu d'une séance un jour donné : celui choisi exprès pour elle, sinon celui enregistré avec elle. */
+export function placeFor(code: SessionCode | null | undefined, record: Day | undefined, settings: Settings): Location {
+  if (code && record?.place?.code === code) return record.place.location;
+  return (code ? settings.sessions.find((s) => s.id === code)?.location : undefined) ?? record?.location ?? settings.defaultLocation;
+}
+
+const secondsOf = (reps: string) => {
+  const n = Number(reps.match(/\d+(?=\D*$)/)?.[0]);
+  return /min/.test(reps) ? n * 60 : /\ds|\d s/.test(reps) ? n : 45;
+};
+/** Résumé calculé sur ce qui est réellement affiché : effort, pauses, muscles. */
+export function summarize(list: { exercise: Exercise; sets: number; reps: string }[]) {
+  const effort = list.reduce((n, r) => n + r.sets * secondsOf(r.reps), 0);
+  const pauses = list.reduce((n, r) => n + (r.sets - 1) * r.exercise.rest, 0) + Math.max(0, list.length - 1) * 60;
+  const groups = new Map<string, number>();
+  for (const r of list) {
+    const label = PATTERN[r.exercise.id] === 'cardio' ? 'Cardio' : r.exercise.muscles[0] ? MUSCLE_LABEL[r.exercise.muscles[0]] : null;
+    if (label) groups.set(label, (groups.get(label) ?? 0) + r.sets);
+  }
+  return {
+    count: list.length, effortMin: Math.round(effort / 60), pauseMin: Math.round(pauses / 60),
+    minutes: list.length ? Math.max(5, Math.round((effort + pauses) / 300) * 5) : 0,
+    dominant: [...groups].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m).join(' · ') || 'Séance libre',
+  };
+}
+
 export const savedSession = (code: SessionCode, settings: Settings) => settings.sessions.find((s) => s.id === code);
 export const parseDose = (dose: string) => {
   const [sets, reps] = dose.split('×');
@@ -43,38 +78,60 @@ function fitTime(list: Resolved[], minutes: number): Resolved[] {
   return list.filter((r) => kept.has(r.slot));
 }
 
-/** Une séance enregistrée : chaque exercice occupe sa position ; hors matériel ou hors lieu, son équivalent prend la place. */
-function resolveSaved(items: SavedSession['items'], code: SessionCode, location: Location, settings: Settings, swaps: Record<string, string>, adjust?: Adjust): Resolved[] {
-  const out: Resolved[] = [];
+/** Une séance enregistrée : chaque exercice garde sa position. Rien n'est retiré ni remplacé sans le dire. */
+function resolveSaved(items: SessionItem[], code: SessionCode, location: Location, settings: Settings, swaps: Record<string, string>, adjust?: Adjust): Adapted {
+  const list: Resolved[] = [];
+  const changes: Change[] = [];
   const used = new Set<string>();
+  const here = location === 'home' ? 'à la maison' : 'à la salle';
   items.forEach((item, slot) => {
-    const wanted = EXERCISE_BY_ID[item.exercise];
-    if (!wanted) return;
-    const own = fits(wanted, location) && available(wanted, settings) ? wanted : null;
-    const options = [...(own ? [own] : []), ...alternatives(wanted, location, settings).filter((x) => x.id !== own?.id)].filter((x) => !used.has(x.id));
-    if (!options.length) return;
+    const known = EXERCISE_BY_ID[item.exercise];
+    const wanted = known ?? blankExercise(item.exercise);
+    const why = settings.refusedExercises.includes(wanted.id) || settings.avoid.includes(wanted.id) ? 'tu l’as écarté'
+      : (wanted.impact && impactBlocked(settings)) || (wanted.advanced && !available(wanted, { ...settings, equipment: wanted.equipment })) ? 'non adapté à tes contraintes ou à ton niveau'
+        : !fits(wanted, location) ? `pas faisable ${here}` : '';
+    // à sa place et permis : on le garde, même si le matériel n'est pas coché
+    const own = !why ? wanted : null;
+    const similar = equivalents(wanted, location, settings).filter((x) => !used.has(x.id));
+    const same = known ? alternatives(wanted, location, settings).filter((x) => x.id !== wanted.id && !used.has(x.id) && !similar.includes(x)) : [];
+    const options = [...(own && !used.has(own.id) ? [own] : []), ...similar, ...same];
     const planned = adjust?.exercises?.find((x) => x.slot === slot);
-    const chosen = options.find((x) => x.id === swaps[`${code}:${location}:${slot}`]) ?? options.find((x) => x.id === planned?.exercise) ?? options[0];
+    const picked = options.find((x) => x.id === swaps[`${code}:${location}:${slot}`]) ?? options.find((x) => x.id === planned?.exercise);
+    const chosen = picked ?? (own && !used.has(own.id) ? own : similar[0]);
+    if (!chosen) {
+      changes.push({ slot, kind: 'removed', from: wanted.name, reason: `${why || 'déjà présent'} : aucun équivalent` });
+      return;
+    }
     used.add(chosen.id);
+    if (!known) changes.push({ slot, kind: 'flag', from: wanted.name, reason: 'fiche introuvable sur cet appareil, exercice conservé' });
+    else if (chosen.id !== wanted.id) changes.push({ slot, kind: 'replaced', from: wanted.name, to: chosen.name, reason: picked ? 'ton choix pour ce jour' : why });
+    else if (!available(wanted, settings)) changes.push({ slot, kind: 'flag', from: wanted.name, reason: 'matériel non coché dans ton inventaire' });
+    // même format de travail pour un équivalent ; un autre geste prend sa propre dose
+    const comparable = chosen.id === wanted.id || (PATTERN[chosen.id] === PATTERN[wanted.id] && !!chosen.timed === !!wanted.timed);
     const load = settings.loads[chosen.id] ?? (chosen.id === wanted.id ? item.load : undefined);
     const exercise = { ...chosen, rest: item.rest ?? chosen.rest, load: load || chosen.load };
-    let sets = Math.min(8, Math.max(1, planned?.sets ?? item.sets));
+    const asked = planned?.sets ?? item.sets;
+    let sets = Math.min(8, Math.max(1, asked));
     if (settings.profile?.difficulty === 'douce') sets = Math.min(sets, 3);
     if ((adjust?.fatigue ?? 0) >= 4) sets = Math.min(sets, 2);
-    const reps = planned?.reps ?? (chosen.id === wanted.id ? item.reps : parseDose(chosen.dose).reps);
-    out.push({ slot, exercise, sets, reps, dose: `${sets}×${reps}`, main: slot < 2, options,
+    if (sets < asked) changes.push({ slot, kind: 'reduced', from: chosen.name, reason: `${asked} → ${sets} séries (fatigue ou difficulté douce)` });
+    const reps = planned?.reps ?? (comparable ? item.reps : parseDose(chosen.dose).reps);
+    list.push({ slot, exercise, sets, reps, dose: `${sets}×${reps}`, main: slot < 2, options, equivalents: [wanted.id, ...similar.map((x) => x.id)],
       rpe: exercise.mobility ? 'Mobilité facile' : 'RPE 6–7 · 3–4 répétitions en réserve', replaced: chosen.id !== wanted.id });
   });
-  return out;
+  return { list, changes };
 }
 
-export function resolveSession(code: SessionCode, location: Location, date: ISODate, settings: Settings, swaps: Record<string, string> = {}, adjust?: Adjust): Resolved[] {
+export function adaptSession(code: SessionCode, location: Location, date: ISODate, settings: Settings, swaps: Record<string, string> = {}, given?: Adjust | null): Adapted {
   const saved = savedSession(code, settings);
-  let out: Resolved[] = saved ? resolveSaved(saved.items, code, location, settings, swaps, adjust) : [];
+  const adjust = !given || (given.code && given.code !== code) ? undefined : given; // prévue pour une autre séance
+  const custom = saved ? resolveSaved(adjust?.items ?? saved.items, code, location, settings, swaps, adjust) : null;
+  let out: Resolved[] = custom?.list ?? [];
+  const changes: Change[] = custom?.changes ?? [];
   const used = new Set<string>(); // jamais deux fois le même exercice dans une séance
   if (!saved) (SESSIONS[code] ?? []).forEach((def, slot) => {
     const options = slotOptions(def, location, settings).filter((x) => !used.has(x.id));
-    if (!options.length) return;
+    if (!options.length) { changes.push({ slot, kind: 'removed', from: EXERCISE_BY_ID[def[location][0]]?.name ?? 'Exercice', reason: 'matériel ou contrainte : aucun équivalent' }); return; }
     const listed = options.filter((x) => def[location].includes(x.id));
     let exercise = listed[0] ?? options[0];
     if (!def.main && !isExamSession(code) && listed.length > 1) exercise = listed[rotationBlock(date) % 2 === 0 ? 0 : 1];
@@ -94,15 +151,20 @@ export function resolveSession(code: SessionCode, location: Location, date: ISOD
     out.push({
       slot, exercise, sets, reps, dose: `${sets}×${reps}`, main: !!def.main, options,
       rpe: exercise.mobility ? 'Mobilité facile' : isExamSession(code) ? 'RPE 6 maximum' : 'RPE 6–7 · 3–4 répétitions en réserve',
-      replaced: !def[location].length || !listed.some((x) => x.id === def[location][0]),
+      replaced: !def[location].length || !listed.some((x) => x.id === def[location][0]), equivalents: options.map((x) => x.id),
     });
   });
   // une séance adaptée liste tout ce qu'on garde : les autres positions sont retirées
   const kept = adjust?.exercises?.length ? out.filter((r) => adjust.exercises!.some((x) => x.slot === r.slot)) : out;
   // une séance composée librement garde sa longueur, sauf demande explicite pour ce jour
   const minutes = adjust?.minutes ?? (saved ? undefined : settings.profile?.minutes);
-  return minutes ? fitTime(kept, minutes) : kept;
+  const list = minutes ? fitTime(kept, minutes) : kept;
+  if (saved) {
+    for (const r of out) if (!list.includes(r)) changes.push({ slot: r.slot, kind: 'removed', from: r.exercise.name, reason: kept.includes(r) ? `temps limité à ${minutes} min` : 'séance adaptée pour ce jour' });
+  }
+  return { list, changes };
 }
+export const resolveSession = (...args: Parameters<typeof adaptSession>): Resolved[] => adaptSession(...args).list;
 
 /** Dernière performance de la variante exacte : jamais de comparaison entre mouvements différents. */
 export function lastPerformance(exerciseId: string, workouts: Workout[], excludeId?: string) {

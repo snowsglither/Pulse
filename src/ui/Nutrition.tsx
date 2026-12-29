@@ -20,6 +20,7 @@ export function Nutrition() {
   const totals = dayTotals(record, foods);
   const monday = mondayOf(date);
   const note = compromise(totals.planned, data.settings);
+  const mealsTarget = data.settings.targets.breakfast[0] + data.settings.targets.lunch[0] + data.settings.targets.dinner[0];
 
   const redo = (dates: string[], label: string) => {
     const usable = dates.filter((d) => d >= today);
@@ -48,6 +49,7 @@ export function Nutrition() {
         {meals.length ? meals.map(({ key, meal }) => <MealRow key={key} date={date} mealKey={key} meal={meal} onOpen={() => setOpen({ date, key })} />) : <Empty>Aucun repas pour cette date.</Empty>}
         {meals.length > 0 && note && <p className="muted">{note}</p>}
         <p className="muted small">Consommé : {fmt(totals.eaten.kcal)} kcal · {fmt(totals.eaten.p)} g de protéines. Aucun horaire imposé.</p>
+        {mealsTarget !== data.settings.daily.kcal && <p className="muted small">Objectif du jour : {fmt(data.settings.daily.kcal)} kcal. Les trois repas en visent {fmt(mealsTarget)} : {Math.abs(data.settings.daily.kcal - mealsTarget) <= 30 ? 'l’écart vient de l’arrondi par repas' : 'les cibles par repas se règlent dans Paramètres'}.</p>}
       </Card>
 
       <Card title="Renouveler les menus">

@@ -1,6 +1,6 @@
 /** PULSE Together : amis et séances communes. Seul ce qui est nécessaire à la séance circule. */
-import { EXERCISE_BY_ID } from '../data/exercises';
-import { alternatives, available, fits, resolveSession, type Resolved } from '../engine/training';
+import { EXERCISE_BY_ID, exerciseOf } from '../data/exercises';
+import { alternatives, equivalents, available, fits, resolveSession, type Resolved } from '../engine/training';
 import type { Location, SessionCode, Settings, Workout } from '../types';
 import { supabase } from './client';
 
@@ -30,7 +30,7 @@ export type Together = Awaited<ReturnType<typeof loadTogether>>;
 export const planFrom = (code: SessionCode, location: Location, date: string, settings: Settings, minutes: number): PlanItem[] =>
   // une fiche de bibliothèque n'existe que chez moi : l'équivalent commun la remplace
   resolveSession(code, location, date, settings, {}, { minutes }).map((r) => ({
-    slot: r.slot, exercise: (r.exercise.source && alternatives(r.exercise, location, settings).find((x) => !x.source)?.id) || r.exercise.id, sets: r.sets, reps: r.reps,
+    slot: r.slot, exercise: (r.exercise.source && equivalents(r.exercise, location, settings).find((x) => !x.source)?.id) || r.exercise.id, sets: r.sets, reps: r.reps,
   }));
 
 /** La séance de chacun : mêmes exercices quand son matériel et ses contraintes le permettent, sinon son alternative. */
@@ -38,15 +38,21 @@ export function mySession(shared: Shared, settings: Settings): Resolved[] {
   return shared.plan.flatMap((p, i) => {
     const wanted = EXERCISE_BY_ID[p.exercise];
     if (!wanted) return [];
-    const others = alternatives(wanted, shared.location, settings);
-    const exercise = available(wanted, settings) && fits(wanted, shared.location) ? wanted : others[0];
+    const similar = equivalents(wanted, shared.location, settings);
+    const others = [...similar, ...alternatives(wanted, shared.location, settings).filter((o) => !similar.includes(o))];
+    const exercise = available(wanted, settings) && fits(wanted, shared.location) ? wanted : similar[0];
     if (!exercise) return [];
     const sets = settings.profile?.level === 'debutant' ? Math.min(3, p.sets) : p.sets;
     const load = settings.loads[exercise.id];
     return [{ slot: p.slot, exercise: load ? { ...exercise, load } : exercise, sets, reps: p.reps, dose: `${sets}×${p.reps}`, main: i < 2,
-      options: [exercise, ...others.filter((o) => o.id !== exercise.id)], rpe: 'RPE 6–7 · 3–4 répétitions en réserve', replaced: exercise.id !== wanted.id }];
+      options: [exercise, ...others.filter((o) => o.id !== exercise.id)], equivalents: [exercise.id, ...similar.map((o) => o.id)], rpe: 'RPE 6–7 · 3–4 répétitions en réserve', replaced: exercise.id !== wanted.id }];
   });
 }
+/** Exercices du plan commun que je ne peux pas faire et pour lesquels il n'existe aucun équivalent : dits, jamais cachés. */
+export const missingFor = (shared: Shared, settings: Settings) => {
+  const mine = new Set(mySession(shared, settings).map((r) => r.slot));
+  return shared.plan.filter((p) => !mine.has(p.slot)).map((p) => exerciseOf(p.exercise).name);
+};
 export const finishedSlots = (w: Workout) => w.exercises.filter((x) => x.sets.length && x.sets.every((s) => s.done)).map((x) => x.slot);
 
 export async function createShared(userId: string, shared: Omit<Shared, 'id' | 'host' | 'status'>, friends: string[]) {
@@ -63,8 +69,8 @@ export const acceptFriend = async (requester: string, me: string) =>
 export const removeFriend = async (f: Friendship) => void must(await supabase.from('friendships').delete().eq('requester', f.requester).eq('addressee', f.addressee));
 export const propose = async (session_id: string, slot: number, exercise_id: string) =>
   void must(await supabase.from('shared_proposals').insert({ session_id, slot, exercise_id }));
-export const setPlan = async (id: string, plan: PlanItem[]) =>
-  void must(await supabase.from('shared_sessions').update({ plan, updated_at: new Date().toISOString() }).eq('id', id));
+export const setPlan = async (id: string, plan: PlanItem[], name?: string) =>
+  void must(await supabase.from('shared_sessions').update({ plan, ...(name ? { name: name.slice(0, 40) } : {}), updated_at: new Date().toISOString() }).eq('id', id));
 export const cancelShared = async (id: string) => void must(await supabase.from('shared_sessions').update({ status: 'cancelled' }).eq('id', id));
 export const decide = async (p: Proposal, shared: Shared, accept: boolean) => {
   if (accept) await setPlan(shared.id, shared.plan.map((x) => (x.slot === p.slot ? { ...x, exercise: p.exercise_id } : x)));

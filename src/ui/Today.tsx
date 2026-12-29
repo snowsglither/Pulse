@@ -5,8 +5,9 @@ import { cycleFor, nextCycle, planFor, sessionInfo, stepTarget, suggestSession, 
 import { compromise } from '../engine/generator';
 import { allMeals, dayTotals, proteinState } from '../engine/nutrition';
 import { needs } from '../engine/shopping';
+import { placeFor, resolveSession, savedSession, summarize } from '../engine/training';
 import { useStore } from '../state/store';
-import { SLOTS } from '../types';
+import { SLOTS, type Location } from '../types';
 import { Bar, Card, DateSwitch, Empty, fmt, go, NumberField, Segmented } from './common';
 import { AddSheet, MealRow, MealSheet, type MealRef } from './meals';
 import { asset, IMAGES } from './visuals';
@@ -53,12 +54,20 @@ function Macro({ label, value, target, tone }: { label: string; value: number; t
 export function SessionCard({ date }: { date: ISODate }) {
   const { data, today, day, updateDay } = useStore();
   const plan = planFor(date, data.settings);
-  const location = day(date).location ?? data.settings.defaultLocation;
   const done = data.workouts.some((w) => w.date === date && w.endedAt);
   const active = data.active?.date === date ? data.active : null;
   const suggestion = date >= today ? suggestSession(date, data.settings, data.workouts) : null;
   const code = active?.code ?? plan.code ?? suggestion;
-  const name = code ? sessionInfo(code, data.settings) : null;
+  const location = placeFor(code, day(date), data.settings);
+  const saved = code ? savedSession(code, data.settings) : undefined;
+  const summary = saved && code ? summarize(resolveSession(code, location, date, data.settings, day(date).swaps, day(date).adjust)) : null;
+  const info = code ? sessionInfo(code, data.settings) : null;
+  const name = info && summary ? { ...info, dominant: summary.dominant, minutes: summary.minutes } : info;
+  // changer le lieu d'une séance enregistrée passe par l'écran qui montre ce que cela change
+  const choosePlace = (v: Location) => {
+    if (saved && v !== saved.location && v !== location) { sessionStorage.setItem('previewPlace', v); return go('entrainement'); }
+    updateDay(date, (d) => (saved ? { ...d, place: null, swaps: {} } : code ? { ...d, place: { code, location: v } } : { ...d, location: v }));
+  };
   const heroId = !code ? 'hero-rest' : /^[A-D]$/.test(code) ? `hero-${code}` : 'hero-E';
   const hero = IMAGES[heroId]?.[0];
   return (
@@ -69,7 +78,7 @@ export function SessionCard({ date }: { date: ISODate }) {
           <>
             <h2>{name.title}{!name.saved && <><br /><small>{name.dominant}</small></>}</h2>
             <p><Clock size={18} />{name.minutes} min{!plan.code && !active ? ' · suggestion' : plan.optional ? ' · facultative' : ''}{done ? ' · terminée' : ''}</p>
-            <Segmented label="Lieu de la séance" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={(v) => updateDay(date, (d) => ({ ...d, location: v }))} />
+            <Segmented label="Lieu de la séance" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={choosePlace} />
             <button type="button" className="primary" onClick={() => go(active ? 'seance' : 'entrainement')}>{active ? 'Reprendre la séance' : 'Voir la séance'} <ArrowRight size={20} /></button>
           </>
         ) : (

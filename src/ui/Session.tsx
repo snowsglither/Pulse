@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Pause, Play, Square, Timer } from 'lucide-react';
 import { shortDate } from '../core/date';
-import { EXERCISE_BY_ID } from '../data/exercises';
+import { exerciseOf } from '../data/exercises';
 import { sessionInfo } from '../engine/calendar';
 import { describeSets, elapsedSec, finish, lastPerformance, pause, resolveSession, resume } from '../engine/training';
 import { useStore } from '../state/store';
@@ -43,7 +43,7 @@ export function Session() {
 
   const resolved = resolveSession(w.code, w.location, w.date, data.settings, day(w.date).swaps, day(w.date).adjust);
   const current = w.exercises[w.index];
-  const exercise = EXERCISE_BY_ID[current.exerciseId];
+  const exercise = exerciseOf(current.exerciseId);
   const item = resolved.find((r) => r.slot === current.slot);
   const total = w.exercises.reduce((n, x) => n + x.sets.length, 0);
   const done = w.exercises.reduce((n, x) => n + x.sets.filter((s) => s.done).length, 0);
@@ -150,7 +150,7 @@ function Summary({ workout }: { workout: Workout }) {
         {done.map((x) => {
           const previous = lastPerformance(x.exerciseId, data.workouts.filter((w) => w.startedAt < workout.startedAt), workout.id);
           return (
-            <p key={x.slot}><b>{EXERCISE_BY_ID[x.exerciseId].name}</b><br />Aujourd’hui : {describeSets(x.sets.filter((s) => s.done))}<br />
+            <p key={x.slot}><b>{exerciseOf(x.exerciseId).name}</b><br />Aujourd’hui : {describeSets(x.sets.filter((s) => s.done))}<br />
               <span className="muted">{previous ? `Précédente (${shortDate(previous.date)}) : ${describeSets(previous.sets)}` : 'Aucune séance comparable avec cette variante.'}</span></p>
           );
         })}

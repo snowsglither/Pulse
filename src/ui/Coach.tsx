@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Send } from 'lucide-react';
 import { shortDate } from '../core/date';
 import { planFor, sessionInfo } from '../engine/calendar';
-import { apply, buildContext, describe, validate, type Action, type World } from '../engine/coach';
+import { review, apply, buildContext, describe, validate, type Action, type World } from '../engine/coach';
 import { registerRecipes } from '../data/recipes';
 import { registerExercises, type Exercise } from '../data/exercises';
+import { placeFor } from '../engine/training';
 import { useStore } from '../state/store';
 import { setMeta } from '../storage/db';
 import { giveConsent, invoke } from '../sync/account';
@@ -36,15 +37,16 @@ export function Coach() {
   }, []);
   const [busy, setBusy] = useState(false);
   const [proposals, setProposals] = useState<{ action: Action; keep: boolean }[]>([]);
+  const [notes, setNotes] = useState<string[]>([]);
   const record = day(date);
   const [minutes, setMinutes] = useState(record.adjust?.minutes ?? data.settings.profile?.minutes ?? 45);
   const [fatigue, setFatigue] = useState(record.adjust?.fatigue ?? 2);
   const world: World = { settings: data.settings, days: data.days, workouts: data.workouts, foods, today };
-  const location = record.location ?? data.settings.defaultLocation;
   const code = planFor(date, data.settings).code;
+  const location = placeFor(code, record, data.settings);
 
   const adapt = () => {
-    updateDay(date, (d) => ({ ...d, adjust: { ...d.adjust, minutes, fatigue } }));
+    updateDay(date, (d) => ({ ...d, adjust: { ...(d.adjust?.code === (code ?? undefined) ? d.adjust : {}), code: code ?? undefined, minutes, fatigue } }));
     notify('Séance adaptée à ta forme et à ton temps.');
   };
   const ask = async (e?: FormEvent, preset?: string) => {
@@ -61,6 +63,7 @@ export function Coach() {
       registerExercises(result.library ?? []); // fiches trouvées par le serveur dans la bibliothèque
       const actions = validate(result.actions, world, date);
       setProposals(actions.map((action) => ({ action, keep: true })));
+      setNotes(review(text, result.actions, actions));
       // le texte ne doit jamais faire croire à un enregistrement qui n'aura pas lieu
       if (!actions.length && /c’est noté|c'est noté|j’enregistre|je retiens|je note/i.test(result.text)) result.text += ' (Rien n’a été enregistré : redis-le autrement.)';
       updateSettings((s) => ({ ...s, coachHistory: [...s.coachHistory, { role: 'user' as const, text }, { role: 'assistant' as const, text: (result.text || 'Voici ma proposition.') + (result.sources?.length ? `\n\nSources : ${result.sources.map((s) => `${s.titre} — ${s.url}`).join(' ; ')}` : '') }].slice(-20) }));
@@ -92,7 +95,7 @@ export function Coach() {
       <PageHead title="Coach"><DateSwitch date={date} /></PageHead>
       <Card title="Adapter ma séance">
         <p className="muted small">{code ? `Séance prévue : ${sessionInfo(code, data.settings).short}.` : 'Aucune séance prévue ce jour-là.'} Fonctionne sans IA.</p>
-        <Segmented label="Lieu" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={(v: Location) => updateDay(date, (d) => ({ ...d, location: v }))} />
+        <Segmented label="Lieu" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={(v: Location) => updateDay(date, (d) => (code ? { ...d, place: { code, location: v } } : { ...d, location: v }))} />
         <div className="row">
           <label className="field"><span>Temps disponible</span><select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{[20, 30, 45, 60, 75].map((m) => <option key={m} value={m}>{m} min</option>)}</select></label>
           <label className="field"><span>Fatigue</span><select value={fatigue} onChange={(e) => setFatigue(Number(e.target.value))}>{['Très en forme', 'En forme', 'Correct', 'Fatigué·e', 'Épuisé·e'].map((l, i) => <option key={l} value={i + 1}>{l}</option>)}</select></label>
@@ -129,6 +132,7 @@ export function Coach() {
           <div className="proposals">
             <h3>Propositions à valider</h3>
             <div className="checks">{proposals.map((p, i) => <label key={i}><input type="checkbox" checked={p.keep} onChange={() => setProposals(proposals.map((x, n) => (n === i ? { ...x, keep: !x.keep } : x)))} />{describe(p.action, world)}</label>)}</div>
+            {notes.map((n) => <p key={n} className="note small">{n}</p>)}
             <div className="actions">
               <button type="button" className="primary" disabled={!proposals.some((p) => p.keep)} onClick={accept}>Accepter</button>
               <button type="button" onClick={() => setProposals([])}>Refuser</button>

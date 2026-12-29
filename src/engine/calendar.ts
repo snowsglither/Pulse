@@ -1,13 +1,14 @@
 import { addDays, diffDays, weekday, type ISODate } from '../core/date';
-import { EXERCISE_BY_ID, MUSCLE_LABEL } from '../data/exercises';
+import { exerciseOf } from '../data/exercises';
+import { summarize } from './training';
 import type { CalendarException, Cycle, SessionCode, Settings, Workout } from '../types';
 
-export interface SessionInfo { short: string; title: string; dominant: string; minutes: number; saved: boolean }
+export interface SessionInfo { short: string; title: string; dominant: string; minutes: number; saved: boolean; note?: string }
 /** Modèles fournis : des ressources réutilisables, jamais imposées. */
 export const TEMPLATES: Record<string, Omit<SessionInfo, 'saved'>> = {
-  A: { short: 'Tirage', title: 'Tirage', dominant: 'Haut du corps · Tirage', minutes: 50 },
+  A: { short: 'Tirage', title: 'Tirage', dominant: 'Haut du corps · Tirage', minutes: 50, note: 'Dominante tirage, avec une poussée d’entretien, l’arrière des épaules et du gainage.' },
   B: { short: 'Jambes avant', title: 'Quadriceps', dominant: 'Jambes · Quadriceps', minutes: 50 },
-  C: { short: 'Poussée', title: 'Poussée', dominant: 'Haut du corps · Poussée', minutes: 50 },
+  C: { short: 'Poussée', title: 'Poussée', dominant: 'Haut du corps · Poussée', minutes: 50, note: 'Dominante poussée, avec deux tirages pour l’équilibre des épaules et du gainage.' },
   D: { short: 'Jambes arrière', title: 'Chaîne postérieure', dominant: 'Jambes · Chaîne postérieure', minutes: 50 },
   E1: { short: 'Express 1', title: 'Corps entier express', dominant: 'Corps entier', minutes: 30 },
   E2: { short: 'Express 2', title: 'Corps entier express', dominant: 'Corps entier', minutes: 30 },
@@ -20,11 +21,8 @@ export const sessionChoices = (settings: Settings): [string, string][] =>
 export function sessionInfo(code: SessionCode, settings: Settings): SessionInfo {
   const saved = settings.sessions.find((s) => s.id === code);
   if (saved) {
-    const muscles = new Map<string, number>();
-    for (const i of saved.items) for (const m of EXERCISE_BY_ID[i.exercise]?.muscles.slice(0, 1) ?? []) muscles.set(MUSCLE_LABEL[m], (muscles.get(MUSCLE_LABEL[m]) ?? 0) + i.sets);
-    const dominant = [...muscles].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m).join(' · ') || 'Séance libre';
-    const seconds = saved.items.reduce((n, i) => n + i.sets * ((i.rest ?? EXERCISE_BY_ID[i.exercise]?.rest ?? 60) + 45), 0);
-    return { short: saved.name, title: saved.name, dominant, minutes: Math.max(10, Math.round(seconds / 300) * 5 + 10), saved: true };
+    const { dominant, minutes } = summarize(saved.items.map((i) => ({ exercise: { ...exerciseOf(i.exercise), rest: i.rest ?? exerciseOf(i.exercise).rest }, sets: i.sets, reps: i.reps })));
+    return { short: saved.name, title: saved.name, dominant, minutes, saved: true };
   }
   const template = TEMPLATES[code];
   return template ? { ...template, saved: false } : { short: 'Séance supprimée', title: 'Séance supprimée', dominant: 'Séance supprimée', minutes: 0, saved: false };
