@@ -307,11 +307,21 @@ export function intent(sentence: string): Intent {
   const t = plain(sentence);
   if (/\b(seche|prise de masse|lean bulk|recomposition|maintien|objectif)\b/.test(t)) return 'goal';
   if (/j'ai (mange|bu|pris)|j'ai deja mange/.test(t)) return 'journal';
+  if (/n'ai (pas|plus) (de |d').*\bmais\b/.test(t)) return 'replace';
   if (/remplace|je n'ai pas de|je n'aime pas|pas de four|seulement un air ?fryer/.test(t)) return 'replace';
   if (/j'ai achete|il (me )?reste|n'ai plus|perim/.test(t)) return 'stock';
   if (/cuisine|recette|repas|plat|envie|fais-moi|propose|je veux|j'ai (du|de la|des|un|une)/.test(t)) return 'cook';
   return 'ai';
 }
+export interface Replacement { from?: string; to?: string; never: boolean; appliances?: Appliance[] }
+/** « Remplace le riz par des pâtes », « je n'ai pas de crème », « seulement un air fryer ». */
+export function readReplacement(sentence: string, foods: Record<string, Food>): Replacement {
+  const t = plain(sentence);
+  if (/pas de four|seulement un air ?fryer/.test(t)) return { never: false, appliances: /air ?fryer/.test(t) ? ['airfryer'] : ['plaques', 'micro-ondes'] };
+  const [from, to] = findFoods(sentence, foods);
+  return { from, to, never: /je n'aime pas|je ne mange (jamais|pas)/.test(t) };
+}
+
 /** Contraintes d'une demande de recette. */
 export function readRequest(sentence: string, foods: Record<string, Food>): Request {
   const t = plain(sentence);

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChefHat, Heart, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { addDays, shortDate } from '../core/date';
 import { RECIPES, RECIPE_BY_ID, registerRecipes } from '../data/recipes';
-import { adaptSteps, alternatives, applyStock, consume, foodFromCiqual, intent, parseStock, RAW_LABEL, readRequest, recipeCost, remember, substitute, suggest, taste, type Idea, type Request, type StockReading } from '../engine/chef';
+import { adaptSteps, alternatives, applyStock, consume, foodFromCiqual, intent, parseStock, RAW_LABEL, readReplacement, readRequest, recipeCost, remember, substitute, suggest, taste, type Idea, type Request, type StockReading } from '../engine/chef';
 import { foodExcluded, recipeAllowed, uid } from '../engine/generator';
 import { adaptRest, estimate, itemFromRow, journalMeal, parseMeal, recordMeal, searchCiqual, undoMeal, type CiqualRow, type Draft, type Parsed } from '../engine/journal';
 import { itemsTotals, mealTotals } from '../engine/nutrition';
@@ -57,6 +57,29 @@ export function Chef() {
     catch { notify('La table des aliments n’a pas pu être chargée.'); }
   };
 
+  /** Remplacement compris sans IA : appliqué à la recette du créneau choisi. Faux : la demande part au Chef IA. */
+  const replace = (sentence: string) => {
+    const wanted = readReplacement(sentence, foods);
+    if (wanted.appliances) {
+      updateSettings((x) => ({ ...x, appliances: [...new Set([...x.appliances.filter((a) => a !== 'four'), ...wanted.appliances!])] }));
+      notify('Appareils mis à jour : les consignes n’utiliseront plus le four.');
+      return true;
+    }
+    const { from, to, never } = wanted;
+    if (!from) return false;
+    if (never && confirm(`Ne plus jamais te proposer « ${foods[from].name} » ? Annuler : seulement cette fois.`)) {
+      updateSettings((x) => ({ ...x, excludedFoods: [...new Set([...x.excludedFoods, from])] }));
+    }
+    const meal = day(date).meals[slot];
+    const recipe = meal?.recipeId ? RECIPE_BY_ID[meal.recipeId] : undefined;
+    if (!meal || !recipe || !meal.items.some((i) => i.food === from)) {
+      notify(`« ${foods[from].name} » n’est pas dans le repas de ce créneau : choisis le bon créneau.`);
+      return true;
+    }
+    const swapped = substitute({ ...recipe, items: meal.items }, from, to && !foodExcluded(to, foods, { ...s, extendedFoods: true }) ? to : null, foods);
+    setOpen({ recipe: swapped, cuisine: '', composed: true, missing: [], uses: swapped.items.map((i) => i.food) });
+    return true;
+  };
   const ask = (e?: FormEvent, preset?: string) => {
     e?.preventDefault();
     const sentence = (preset ?? text).trim();
@@ -66,6 +89,7 @@ export function Chef() {
     if (what === 'journal') readJournal(sentence);
     else if (what === 'stock') readStock(sentence);
     else if (what === 'cook') show(readRequest(sentence, foods));
+    else if (what === 'replace' && replace(sentence)) setText('');
     else if (what === 'goal') {
       const t = sentence.toLowerCase();
       const kind = /masse|bulk/.test(t) ? (/lean/.test(t) ? 'lean-bulk' : 'masse-progressive') : /s[eè]che/.test(t) ? (/mod/.test(t) ? 'seche-moderee' : /agress/.test(t) ? 'seche-agressive' : 'seche-progressive') : /recompo/.test(t) ? 'recomposition' : /maint/.test(t) ? 'maintien' : undefined;

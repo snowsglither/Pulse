@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultSettings } from '../src/data/defaults';
 import { foodTable } from '../src/data/foods';
 import { RECIPES, RECIPE_BY_ID } from '../src/data/recipes';
-import { adaptSteps, applyStock, consume, fromLibrary, intent, parseStock, readRequest, remember, substitute, suggest, taste } from '../src/engine/chef';
+import { adaptSteps, applyStock, consume, fromLibrary, intent, parseStock, readReplacement, readRequest, remember, substitute, suggest, taste } from '../src/engine/chef';
 import { emptyDay, makeMeal, recipeAllowed } from '../src/engine/generator';
 import { adaptRest, estimate, journalMeal, parseMeal, recordMeal, undoMeal, type CiqualRow } from '../src/engine/journal';
 import { dayTotals, itemsTotals, setStatus } from '../src/engine/nutrition';
@@ -155,6 +155,13 @@ describe('comprendre une demande', () => {
     expect(intent('Remplace le riz par des pâtes')).toBe('replace');
     expect(intent('Je veux commencer une sèche progressive')).toBe('goal');
     expect(intent('Comment bien conserver du basilic ?')).toBe('ai');
+  });
+  it('comprend un remplacement sans IA', () => {
+    expect(readReplacement('Remplace le riz par des pâtes', foods)).toMatchObject({ from: 'riz', to: 'pates', never: false });
+    expect(intent('Je n’ai plus de poulet, mais j’ai de la dinde')).toBe('replace');
+    expect(readReplacement('Je n’ai plus de poulet, mais j’ai de la dinde', foods)).toMatchObject({ from: 'poulet', to: 'dinde' });
+    expect(readReplacement('Je n’aime pas les oignons', foods)).toMatchObject({ from: 'oignon', never: true });
+    expect(readReplacement('Je n’ai pas de four, seulement un air fryer', foods).appliances).toEqual(['airfryer']);
   });
   it('lit les contraintes', () => {
     const r = readRequest('Propose-moi trois plats différents pour ce soir avec seulement ce que j’ai', foods);
