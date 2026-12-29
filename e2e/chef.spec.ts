@@ -74,6 +74,18 @@ test('repas imprévu : remplace le repas prévu, se corrige et s’annule', asyn
   await open(page, 'nutrition');
   await expect(page.locator('.meal-row')).toHaveCount(3);
   await expect(page.locator('.meal-row').nth(1)).toContainText('kebab');
+  // correction après enregistrement : les totaux suivent la quantité, et le repas remplacé n'est pas perdu
+  const kebab = () => page.evaluate(() => new Promise<{ kcal: number; grams: number; meals: number; extras: number }>((resolve) => { const req = indexedDB.open('pulse'); req.onsuccess = () => { const get = req.result.transaction('days').objectStore('days').getAll(); get.onsuccess = () => { const day = get.result.find((d: any) => d.meals.lunch?.manual); const m = day.meals.lunch.manual; const item = m.items.find((i: any) => /kebab/i.test(i.name)); resolve({ kcal: m.kcal, grams: item.grams, meals: Object.keys(day.meals).length, extras: day.extras.length }); }; }; }));
+  const first = await kebab();
+  await page.locator('.meal-row').nth(1).getByRole('button', { name: /Ouvrir/ }).click();
+  const field = page.getByRole('dialog').getByRole('spinbutton').first();
+  await field.fill('200');
+  await field.blur();
+  await expect.poll(async () => (await kebab()).grams).toBe(200);
+  const second = await kebab();
+  expect(second.kcal).toBeLessThan(first.kcal);
+  expect([second.meals, second.extras]).toEqual([first.meals, first.extras]);
+  await page.keyboard.press('Escape');
   await open(page, 'chef');
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await open(page, 'nutrition');
