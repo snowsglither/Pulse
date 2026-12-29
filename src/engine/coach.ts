@@ -457,12 +457,17 @@ export function proposalMinutes(action: Action, world: World): number | undefine
 export interface Choice { label: string; action: Action; minutes: number }
 /** Quand une séance dépasse la limite : les façons d'y tenir, puis la garder telle quelle. Rien n'est coupé sans choix. */
 export function choices(action: Action, limit: number, world: World): Choice[] {
-  const items = sessionItems(action);
-  const length = proposalMinutes(action, world);
-  if (!items?.length || !length || length <= limit) return [];
+  const proposed = sessionItems(action);
+  if (!proposed?.length) return [];
+  // le modèle réduit parfois tout seul à 1 série pour rentrer dans le temps : ce n'est pas à lui d'en décider.
+  // On repart d'un dosage normal (2 séries), et la version à 1 série devient l'un des choix.
+  const items = proposed.map((i) => (/ min$/.test(i.reps) ? i : { ...i, sets: Math.max(i.sets, 2) }));
   const withItems = (next: SessionItem[], dropped: string[] = []): Action => (action.type === 'adjust'
     ? { ...action, exercises: next.map((n) => ({ ...(n as typeof action.exercises[number]) })) }
     : { ...(action as Extract<Action, { type: 'create' | 'update' | 'extend' }>), items: next, ...(dropped.length ? { dropped } : {}) }) as Action;
+  const full = withItems(items);
+  const length = proposalMinutes(full, world);
+  if (!length || length <= limit) return [];
   const out: Choice[] = [];
   // 1. tout garder, avec moins de séries, des repos plus courts et des durées réduites (au plus loin : 1 série, 30 s)
   const rests = action.type !== 'adjust';
@@ -490,7 +495,7 @@ export function choices(action: Action, limit: number, world: World): Choice[] {
       break;
     }
   }
-  out.push({ label: `Garder la séance entière : ${length} min, au-delà des ${limit} min demandées`, action, minutes: length });
+  out.push({ label: `Garder la séance entière${items.some((i, n) => i.sets !== proposed[n].sets) ? ' avec 2 séries minimum' : ''} : ${length} min, au-delà des ${limit} min demandées`, action: full, minutes: length });
   return out;
 }
 

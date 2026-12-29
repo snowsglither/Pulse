@@ -147,6 +147,17 @@ describe('durée annoncée : un maximum', () => {
     expect(options[0].label).toContain('Garder les 10 exercices');
     expect(options[0].minutes).toBeLessThanOrEqual(30);
   });
+  it('une réduction à 1 série décidée par le modèle redevient un choix', () => {
+    const w = world();
+    const ten = EXERCISES.filter((e) => !e.mobility && !e.timed && fits(e, 'gym') && available(e, w.settings)).slice(0, 10);
+    const [action] = validate([{ type: 'create', name: 'T', location: 'gym', date: today, exercises: ten.map((e) => ({ exercise: e.id, sets: 1, reps: '10', rest: 30 })) }], w);
+    expect(proposalMinutes(action, w)).toBeLessThanOrEqual(30);
+    const options = choices(action, 30, w);
+    expect(options.length).toBeGreaterThanOrEqual(3);
+    expect(options[0].label).toContain('1 série maximum');
+    expect(options.at(-1)!.label).toContain('avec 2 séries minimum');
+    expect(options.at(-1)!.minutes).toBeGreaterThan(30);
+  });
   it('une limite trop courte le dit au lieu de couper', () => {
     const w = world();
     const [action] = validate([{ type: 'create', name: 'T', location: 'gym', date: today, exercises: here(w, 'pectoraux', 2).map(line) }], w);

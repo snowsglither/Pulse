@@ -226,7 +226,7 @@ test.describe.serial('parcours réels', () => {
   });
 
   /** Envoie une demande avec une durée maximale ; choisit la première option si l'application en propose ; renvoie la durée affichée. */
-  async function limited(page: Page, message: string, offset: number) {
+  async function limited(page: Page, message: string, offset: number, mustChoose = false) {
     const before = (await settings(page)).sessions.length;
     const { proposals } = await coach(page, message, false);
     expect(proposals.length).toBeGreaterThan(0);
@@ -238,10 +238,16 @@ test.describe.serial('parcours réels', () => {
       for (const option of options.slice(0, -1)) expect(Number(option.match(/\((\d+) min\)/)![1])).toBeLessThanOrEqual(30);
       expect(options.length, 'au moins une façon de tenir').toBeGreaterThan(1);
       await fit.locator('input').first().check();
-    } else log('aucun choix nécessaire');
+    } else {
+      expect(mustChoose, 'un choix devait être proposé').toBe(false);
+      log('aucun choix nécessaire');
+    }
     await page.getByRole('button', { name: 'Accepter' }).click();
     await expect.poll(async () => (await settings(page)).sessions.length).toBe(before + 1);
     await page.goto('./#/entrainement');
+    // la date affichée est mémorisée d'un écran à l'autre : on repart d'aujourd'hui
+    const back = page.getByRole('button', { name: 'Aujourd’hui' });
+    if (await back.isVisible()) await back.click();
     for (let i = 0; i < offset; i++) await page.getByRole('button', { name: 'Jour suivant' }).click();
     const summary = await page.getByText(/environ \d+ min au total/).first().innerText();
     log('affiché :', summary);
@@ -250,7 +256,8 @@ test.describe.serial('parcours réels', () => {
 
   test('30 minutes maximum : jamais dépassées', async () => {
     expect(await limited(pc, 'Fais-moi une séance pectoraux et dos à la salle pour demain, 30 minutes maximum.', 1)).toBeLessThanOrEqual(30);
-    expect(await limited(pc, 'Une séance de 10 exercices à la salle pour après-demain, 30 minutes maximum.', 2)).toBeLessThanOrEqual(30);
+    expect(await limited(pc, 'Une séance de 10 exercices à la salle pour après-demain, 30 minutes maximum.', 2, true)).toBeLessThanOrEqual(30);
+    await expect(pc.locator('article.exercise')).toHaveCount(10);
   });
 
   let asked = '';
