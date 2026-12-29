@@ -6,7 +6,7 @@
 - Remplacements, mémoire des goûts, ajout au programme, coût si des prix actuels existent.
 - Journal : phrase lue par `src/engine/journal.ts`, valeurs CIQUAL, portions usuelles, fourchette si une quantité est supposée.
 
-## Avec IA (à déployer)
+## Avec IA (essayée avec le vrai modèle, pas encore en ligne)
 Même modèle, même budget, tâche `chef` de la fonction `coach` (`supabase/functions/coach/chef.ts`). Conversation séparée (`chefHistory`). Le serveur relit les exclusions enregistrées du compte et écarte toute recette qui les contient.
 
 ## Photos (préparation, non développé)
@@ -16,4 +16,6 @@ La page Ollama de Gemma 4 annonce l'entrée image ; elle n'a pas été essayée 
 - Les portions usuelles du journal sont des choix PULSE.
 - Les menus de marques (McDonald's, etc.) ne sont pas intégrés.
 - Les plats composés sont simples ; la créativité demande le modèle.
-- Le frigo est dans les réglages : deux modifications faites sur deux appareils avant synchronisation ne sont pas fusionnées, la plus récente l'emporte.
+- Synchronisation : les réglages modifiés sur deux appareils sont fusionnés (`src/sync/merge.ts`). Si le même aliment est changé des deux côtés, la version la plus récente est gardée et un avertissement le signale. Les quantités ne sont pas additionnées.
+- Un appareil resté sur l'ancienne version de PULSE ne fusionne pas.
+- « Adapte le deuxième plat » ne change que ce plat, même si d'autres contiennent l'aliment manquant.
