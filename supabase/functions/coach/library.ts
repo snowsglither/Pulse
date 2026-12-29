@@ -31,7 +31,7 @@ export function unwrap(item: any): any {
   }
   if (typeof out.meal === 'string') { const { meal, ...rest } = out; out = { ...rest, recipe: meal, type: rest.type ?? rest.action ?? 'meal' }; }
   const { action, ...rest } = out;
-  const type = action ?? rest.type ?? (Array.isArray(rest.items) ? 'log' : undefined);
+  const type = action ?? rest.type ?? (Array.isArray(rest.items) ? 'log' : Array.isArray(rest.ingredients) ? 'recipe' : undefined);
   return type ? { ...rest, type } : rest;
 }
 

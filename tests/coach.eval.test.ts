@@ -145,7 +145,7 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   });
   scenario('bibliothèque', 'kettlebell inédit', PROFILS.experimente, 'Fais-moi aujourd’hui à la maison une séance avec des variantes de kettlebell que je n’ai jamais faites.', (o) => {
     expect(of(o, 'create')[0]?.items.length).toBeGreaterThanOrEqual(3);
-  });
+  }, { prepare: (w) => { if (!w.settings.equipment.includes('kettlebell')) w.settings.equipment = [...w.settings.equipment, 'kettlebell']; } });
 
   scenario('maison et salle', 'salle vers maison', PROFILS.perte, 'Aujourd’hui je préfère m’entraîner à la maison. Mets la séance du jour à la maison.', (o) => {
     expect(o.after.days[today]?.location).toBe('home');
