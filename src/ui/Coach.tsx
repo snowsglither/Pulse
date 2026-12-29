@@ -61,6 +61,8 @@ export function Coach() {
       registerExercises(result.library ?? []); // fiches trouvées par le serveur dans la bibliothèque
       const actions = validate(result.actions, world, date);
       setProposals(actions.map((action) => ({ action, keep: true })));
+      // le texte ne doit jamais faire croire à un enregistrement qui n'aura pas lieu
+      if (!actions.length && /c’est noté|c'est noté|j’enregistre|je retiens|je note/i.test(result.text)) result.text += ' (Rien n’a été enregistré : redis-le autrement.)';
       updateSettings((s) => ({ ...s, coachHistory: [...s.coachHistory, { role: 'user' as const, text }, { role: 'assistant' as const, text: (result.text || 'Voici ma proposition.') + (result.sources?.length ? `\n\nSources : ${result.sources.map((s) => `${s.titre} — ${s.url}`).join(' ; ')}` : '') }].slice(-20) }));
       if (result.actions.length && !actions.length) notify('La proposition ne respectait pas tes règles : elle a été écartée.');
       setMessage('');

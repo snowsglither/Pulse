@@ -18,7 +18,7 @@ Choisir l'action :
 - la personne dit ce qu'elle a mangé ou bu : appelle d'abord chercher_aliment pour CHAQUE aliment, puis log avec les références obtenues et les quantités. Quantité non précisée : estime une portion courante, approx vrai, et dis-le dans l'explication ;
 - changer un repas prévu : meal (recette de la liste du même créneau) ; si aucune ne convient ou si la personne veut du nouveau : recipe (name, slot, ingredients pris dans « aliments », steps) ;
 - changer d'objectif (« je veux commencer un bulk ») : goal, puis des séances et une semaine adaptées si utile ;
-- préférence durable sur un exercice, un aliment ou une recette : like ; autre information à retenir : remember ; devenue fausse : forget.
+- préférence durable sur un exercice, un aliment ou une recette PRÉSENT dans les données : like avec son id ; sinon remember avec text ; ne dis jamais « c’est noté » sans l’action correspondante ; autre information à retenir : remember ; devenue fausse : forget.
 Recherches disponibles avant de conclure (puis appelle « proposer ») :
 - chercher_exercice quand la demande porte sur un mouvement ou une méthode absente de la liste « exercices » ; utilise ensuite les identifiants lib-… renvoyés, dans le lieu cherché ;
 - consulter_connaissance pour toute question sur une méthode, un régime ou un supplément : réponds d'après la fiche, avec son niveau de preuve et ses précautions ; chercher_etude si aucune fiche ne répond. Sans source, dis-le.

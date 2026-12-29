@@ -271,6 +271,10 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
     } else if (a?.type === 'like' && typeof a.like === 'boolean'
       && ((a.kind === 'exercise' && EXERCISE_BY_ID[a.id]) || (a.kind === 'food' && world.foods[a.id]) || (a.kind === 'recipe' && RECIPE_BY_ID[a.id]))) {
       out.push({ type: 'like', kind: a.kind, id: a.id, like: a.like });
+    } else if (a?.type === 'like' && typeof a.like === 'boolean' && text(a.name, 60)) {
+      // hors catalogue (« burpees ») : on le retient en clair plutôt que de le perdre
+      const note = `${a.like ? 'Aime' : 'N’aime pas'} : ${text(a.name, 60)}`;
+      if (!settings.memory.some((m) => m.text === note)) out.push({ type: 'remember', text: note });
     } else if (a?.type === 'remember' && text(a.text, 200) && !settings.memory.some((m) => m.text === text(a.text, 200))) {
       out.push({ type: 'remember', text: text(a.text, 200) });
     } else if (a?.type === 'forget' && settings.memory.some((m) => m.id === a.id)) {
