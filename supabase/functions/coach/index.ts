@@ -1,6 +1,7 @@
 // Seul point qui parle à Ollama Cloud. La clé vit dans les secrets de la fonction, jamais dans l'application.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { MODEL, SYSTEM } from './knowledge.ts';
+import { unwrap } from './library.ts';
 import { resolveLogs, search, searchExercises, searchStudies, type Found, type Safety } from './search.ts';
 
 const cors = {
@@ -168,13 +169,15 @@ Deno.serve(async (req) => {
         for (const c of searches) messages.push({ role: 'tool', tool_name: c.function.name, content: await lookup(c.function.name, parse(c.function.arguments)) });
         continue;
       }
-      // Gemma écrit parfois l'appel d'outil en texte au lieu de l'appeler : un seul nouvel essai
-      if (!leaked(result) || retried) break;
+      // Gemma écrit parfois l'appel d'outil en texte, ou ne conclut pas après ses recherches : un seul nouvel essai
+      const silent = !String(result.message?.content ?? '').trim();
+      if ((!leaked(result) && !silent) || retried) break;
+      if (silent) messages.push({ role: 'user', content: 'Conclus maintenant avec l’outil « proposer ».' });
       retried = true;
     }
     if (leaked(result) && !proposal) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
     const args = parse(proposal?.function.arguments);
-    const named = (Array.isArray(args.actions) ? args.actions : []).map((a: any) => (a?.action ? (({ action, ...rest }) => ({ ...rest, type: action }))(a) : a));
+    const named = (Array.isArray(args.actions) ? args.actions : []).map(unwrap);
     const logged = resolveLogs(named, found);
     const note = logged.missing.length ? ` Sans valeurs fiables, non comptés : ${logged.missing.join(', ')}.` : '';
     await save(true);

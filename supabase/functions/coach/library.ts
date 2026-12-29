@@ -17,6 +17,24 @@ export function localize(entries: LibraryEntry[], translations: Translations): L
 }
 export type Place = 'home' | 'gym';
 
+const ACTIONS = ['create', 'update', 'delete', 'session', 'move', 'adjust', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget'];
+/** Le modèle emballe parfois une action sous son nom ({ create: {…} }) au lieu de la nommer dans « action ». */
+export function unwrap(item: any): any {
+  if (!item || typeof item !== 'object') return item;
+  let out = { ...item };
+  for (const name of ACTIONS) {
+    const inner = out[name];
+    if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+      delete out[name];
+      out = { ...out, ...inner, type: out.action ?? out.type ?? name };
+    }
+  }
+  if (typeof out.meal === 'string') { const { meal, ...rest } = out; out = { ...rest, recipe: meal, type: rest.type ?? rest.action ?? 'meal' }; }
+  const { action, ...rest } = out;
+  const type = action ?? rest.type ?? (Array.isArray(rest.items) ? 'log' : undefined);
+  return type ? { ...rest, type } : rest;
+}
+
 /** Matériel générique de la bibliothèque → inventaire PULSE de chaque lieu. Absent : indisponible à cet endroit. */
 const GEAR: Record<string, Partial<Record<Place, string>>> = {
   halteres: { home: 'halteres', gym: 'banc-halteres' }, kettlebell: { home: 'kettlebell', gym: 'kettlebell-salle' },

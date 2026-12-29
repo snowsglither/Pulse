@@ -124,7 +124,7 @@ describe.skipIf(!dry && !(email && password))('évaluation de PULSE Intelligence
   }, { prepare: (w) => { w.settings.equipment = w.settings.equipment.filter((e) => e !== 'corde'); } });
   scenario('matériel', 'corde intégrée à une séance', PROFILS.muscle, 'J’ai une corde à sauter maintenant : fais-moi une séance cardio à la maison qui l’utilise, pour demain.', (o) => {
     expect(of(o, 'create')[0]?.items.map((i) => i.exercise)).toContain('corde-a-sauter');
-  });
+  }, { prepare: (w) => { w.settings.equipment = w.settings.equipment.filter((e) => e !== 'corde'); } });
   scenario('journal', 'riz et poulet', PROFILS.perte, 'J’ai mangé 200 g de riz avec 150 g de poulet à midi.', (o) => {
     const [log] = of(o, 'log');
     expect(log.items.map((i) => i.grams).sort()).toEqual([150, 200]);

@@ -1,3 +1,4 @@
+import { unwrap } from '../supabase/functions/coach/library';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { resolveLogs, searchRows, type Found } from '../supabase/functions/coach/search';
@@ -35,4 +36,12 @@ describe('recherche d’aliments', () => {
     console.log('contexte', size);
     expect(size).toBeLessThan(40000);
   });
+});
+
+it('actions emballées par le modèle : remises à plat', () => {
+  expect(unwrap({ create: { name: 'A', location: 'gym' } })).toEqual({ name: 'A', location: 'gym', type: 'create' });
+  expect(unwrap({ meal: 'r1', slot: 'lunch' })).toEqual({ recipe: 'r1', slot: 'lunch', type: 'meal' });
+  expect(unwrap({ type: 'recipe', recipe: { name: 'N' } })).toEqual({ name: 'N', type: 'recipe' });
+  expect(unwrap({ items: [], log: {} })).toMatchObject({ type: 'log' });
+  expect(unwrap({ action: 'goal', goal: 'masse' })).toEqual({ goal: 'masse', type: 'goal' });
 });

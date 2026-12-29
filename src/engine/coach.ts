@@ -3,6 +3,7 @@
  * les calories sont calculées ici (ou viennent d'une base consultée par le serveur), jamais du modèle,
  * et tout ce qui sort des règles de la personne est rejeté.
  */
+import { unwrap } from '../../supabase/functions/coach/library';
 import { addDays, diffDays, type ISODate } from '../core/date';
 import { EQUIPMENT, EXERCISE_BY_ID, EXERCISES, MUSCLE_LABEL } from '../data/exercises';
 import { RECIPES, RECIPE_BY_ID, registerRecipes } from '../data/recipes';
@@ -141,7 +142,8 @@ export function buildContext(world: World, focus: ISODate) {
  * Remet en forme les écarts observés chez le modèle, sans rien deviner sur le fond : type oublié mais évident
  * d'après les champs, « 3×10 » au lieu de « 10 », nom d'exercice à la place de son identifiant.
  */
-export function tidy(item: any): any {
+export function tidy(raw: unknown): any {
+  const item = unwrap(raw);
   if (!item || typeof item !== 'object') return item;
   const has = (k: string) => Array.isArray(item[k]) && item[k].length > 0;
   const type = item.type ?? (Array.isArray(item.week) ? 'week' : has('add') || has('remove') ? 'equipment' : item.goal ? 'goal'
