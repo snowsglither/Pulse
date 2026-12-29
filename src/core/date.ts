@@ -45,3 +45,9 @@ export const monthLabel = (d: ISODate) => {
   const s = format(d, { month: 'long', year: 'numeric' });
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
+
+/** Même jour, n mois plus tard : le 1er janvier plus six mois donne le 1er juillet (fin de mois ramenée au dernier jour). */
+export const monthsLater = (date: ISODate, months: number): ISODate => {
+  const [y, m, d] = date.split('-').map(Number);
+  return fromUTC(Math.min(Date.UTC(y, m - 1 + months, d), Date.UTC(y, m + months, 0)));
+};

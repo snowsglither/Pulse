@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { addDays } from '../src/core/date';
+import { addDays, monthsLater } from '../src/core/date';
 import { defaultSettings } from '../src/data/defaults';
 import { foodTable } from '../src/data/foods';
-import { adjustPlan, applyPlan, basalMetabolism, comparePaces, dailyOf, mealTargets, planGoal, reviewProgress, weightTrend } from '../src/engine/goals';
+import { adjustPlan, applyPlan, askedDuration, basalMetabolism, comparePaces, dailyOf, mealTargets, planGoal, reviewProgress, weightTrend } from '../src/engine/goals';
 import { emptyDay, generate, makeMeal } from '../src/engine/generator';
 import { dayTotals, setStatus } from '../src/engine/nutrition';
-import { apply, describe as describeAction } from '../src/engine/coach';
+import { apply, describe as describeAction, optionalWithGoal, validate, withDuration } from '../src/engine/coach';
 import { RECIPES } from '../src/data/recipes';
 import type { Day, GoalInputs, Settings } from '../src/types';
 
@@ -45,7 +45,7 @@ describe('durée et rythme', () => {
   });
   it('compare plusieurs rythmes', () => {
     const list = comparePaces(me);
-    expect(list.map((x) => x.weeks)).toEqual([12, 26, null]);
+    expect(list.map((x) => x.months)).toEqual([3, 6, null]);
     expect(list[0].plan.kcal).toBeLessThan(list[1].plan.kcal);
   });
 });
@@ -155,5 +155,43 @@ describe('objectif proposé par le chat', () => {
       const action = { type: 'goal' as const, goal: 'seche' as const, weeks };
       expect(describeAction(action, world)).toContain(`→ ${apply([action], world).settings.daily.kcal} kcal`);
     }
+  });
+});
+
+describe('durées, calories et programme sportif', () => {
+  const me = { kind: 'seche-progressive' as const, start: '2027-01-01', age: 30, sex: 'homme' as const, height: 175, weight: 90, targetWeight: 82, activity: 'faible' as const, sessions: 3, minutes: 45, constraints: [], trainingIncluded: false };
+  const world = () => ({ settings: { ...applyPlan(defaultSettings(), planGoal({ ...me, kind: 'maintien', start: '2026-12-01' }), '2026-12-01') }, days: {}, workouts: [], foods: foodTable(), today: '2027-01-01' });
+  it('trois et six mois à partir du 1er janvier : 1er avril et 1er juillet', () => {
+    expect([monthsLater('2027-01-01', 3), monthsLater('2027-01-01', 6), monthsLater('2027-08-31', 6)]).toEqual(['2027-04-01', '2027-07-01', '2028-02-29']);
+    expect(comparePaces(me).map((x) => x.plan.inputs.end)).toEqual(['2027-04-01', '2027-07-01', undefined]);
+  });
+  it('la date demandée reste distincte de la date estimée', () => {
+    const plan = planGoal({ ...me, end: '2027-04-01' });
+    expect(plan.inputs.end).toBe('2027-04-01');
+    expect(plan.end! > '2027-04-01').toBe(true);
+    const text = describeAction({ type: 'goal', goal: 'seche', months: 3 }, { ...world(), settings: applyPlan(defaultSettings(), planGoal({ ...me, kind: 'maintien', start: '2026-12-01' }), '2026-12-01') });
+    expect(text).toContain('date demandée : 1 avril 2027');
+  });
+  it('la durée dite l’emporte sur celle que le modèle a convertie', () => {
+    expect(askedDuration('Je veux une sèche sur six mois')).toEqual({ months: 6 });
+    expect(askedDuration('plutôt 3 mois')).toEqual({ months: 3 });
+    expect(askedDuration('pendant un an')).toEqual({ months: 12 });
+    expect(askedDuration('sur dix-huit mois')).toEqual({ months: 18 });
+    expect(askedDuration('en 12 semaines')).toEqual({ weeks: 12 });
+    expect(askedDuration('J’ai 30 ans')).toBeNull();
+    const [action] = withDuration(validate([{ type: 'goal', goal: 'seche', weeks: 24 }], world(), '2027-01-01'), 'sèche sur six mois');
+    expect(action).toMatchObject({ months: 6, weeks: undefined });
+  });
+  it('4 × protéines + 4 × glucides + 9 × lipides redonne les calories', () => {
+    for (const kind of ['seche-progressive', 'maintien', 'masse-progressive', 'endurance'] as const) for (const weight of [52, 71.3, 90, 128]) {
+      const p = planGoal({ ...me, kind, weight, targetWeight: undefined });
+      expect(Math.abs(p.protein * 4 + p.carbs * 4 + p.fat * 9 - p.kcal)).toBeLessThanOrEqual(0.5);
+    }
+  });
+  it('avec un changement d’objectif, le programme n’est coché que si on en parle', () => {
+    const all = [{ type: 'goal' as const, goal: 'masse' as const }, { type: 'week' as const, week: [null] }];
+    expect(optionalWithGoal(all[1], all as any, 'Je veux manger pour une prise de masse')).toBe(true);
+    expect(optionalWithGoal(all[0], all as any, 'Je veux manger pour une prise de masse')).toBe(false);
+    expect(optionalWithGoal(all[1], all as any, 'Passe en prise de masse et adapte mon programme')).toBe(false);
   });
 });

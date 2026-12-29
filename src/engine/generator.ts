@@ -175,6 +175,6 @@ export function compromise(planned: { kcal: number; p: number }, settings: Setti
   const notes: string[] = [];
   const kcal = settings.targets.breakfast[0] + settings.targets.lunch[0] + settings.targets.dinner[0];
   if (Math.abs(planned.kcal - kcal) > kcal * 0.07) notes.push(`${Math.round(planned.kcal)} kcal prévues pour ${kcal} visées`);
-  if (planned.p < settings.daily.proteinMin) notes.push(`${Math.round(planned.p)} g de protéines pour ${settings.daily.proteinMin} g minimum`);
+  if (planned.p < settings.daily.proteinMin) notes.push(`${Math.round(planned.p)} g de protéines pour ${Math.round(settings.daily.proteinMin)} g minimum`);
   return notes.length ? `Compromis du jour : ${notes.join(' et ')}.` : null;
 }

@@ -397,6 +397,11 @@ test('propositions du coach (serveur simulé) : séance, matériel, repas noté,
   await ask();
   const settings = async () => (await stored(page, 'kv')).find((v) => v?.daily);
   const kcalBefore = (await settings())?.daily.kcal;
+  // la demande ne parle pas de sport : avec un changement d'objectif, la séance n'est qu'une option décochée
+  const sport = page.getByRole('checkbox', { name: /Jambes bras pecs/ });
+  await expect(sport).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Objectif/ })).toBeChecked();
+  await sport.check();
   await page.getByRole('button', { name: /^Accepter|^Appliquer/ }).click();
   await expect.poll(async () => (await settings())?.sessions.length).toBe(1);
   const after = await settings();
@@ -408,6 +413,7 @@ test('propositions du coach (serveur simulé) : séance, matériel, repas noté,
   await expect.poll(async () => (await settings())?.sessions.length).toBe(0);
   await expect.poll(async () => (await stored(page, 'days')).find((d) => d.date === '2027-01-04')?.extras.length).toBe(0);
   await ask();
+  await page.getByRole('checkbox', { name: /Jambes bras pecs/ }).check();
   await page.getByRole('button', { name: /^Accepter|^Appliquer/ }).click();
   await page.goto('./#/entrainement');
   await expect(page.getByRole('heading', { name: 'Jambes bras pecs', level: 2 })).toBeVisible();

@@ -76,7 +76,7 @@ export function DateSwitch({ date }: { date: ISODate }) {
 export function Targets() {
   const { data } = useStore();
   const d = data.settings.daily;
-  return <p className="muted small targets">Objectif du jour : {fmt(d.kcal)} kcal · {d.proteinMin}–{d.proteinMax} g de protéines · {d.carbs} g de glucides · {d.fat} g de lipides</p>;
+  return <p className="muted small targets">Objectif du jour : {fmt(d.kcal)} kcal · {fmt(d.proteinMin)}–{fmt(d.proteinMax)} g de protéines · {fmt(d.carbs)} g de glucides · {fmt(d.fat)} g de lipides</p>;
 }
 export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
   return <header className="page-head"><h1>{title}</h1>{children}</header>;

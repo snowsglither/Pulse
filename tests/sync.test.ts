@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { differences } from '../src/sync/merge';
 import { mergeDay, sync, type Entry, type Local, type Remote, type RemoteRow } from '../src/sync/engine';
 import type { Day, Meal } from '../src/types';
 
@@ -147,5 +148,37 @@ describe('réglages modifiés sur deux appareils', () => {
     expect(data(phone).daily).toEqual({ kcal: 1800 });
     expect(data(phone).goalPlan).toEqual({ kind: 'seche-progressive' });
     expect(result.lost).toEqual(['objectif']);
+  });
+});
+
+describe('modifications faites avant la mise à jour (aucune version commune)', () => {
+  const start = { daily: { kcal: 2700, waterMl: 2000 }, pantry: {}, goalPlan: null };
+  async function pair(withBase: boolean) {
+    const cloud = server(), phone = device(), pc = device();
+    phone.store.set('settings:settings', { kind: 'settings', id: 'settings', data: structuredClone(start), at: T, dirty: true });
+    await sync(phone.local, cloud, { now: T });
+    await sync(pc.local, cloud, { first: true, now: T + 1 });
+    const edit = (d: ReturnType<typeof device>, daily: object, at: number) => {
+      const e = d.store.get('settings:settings')!;
+      d.store.set('settings:settings', { ...e, ...(withBase ? {} : { base: undefined }), data: { ...(e.data as typeof start), daily }, at, dirty: true });
+    };
+    edit(pc, { kcal: 2345, waterMl: 2000 }, T + 1000);
+    edit(phone, { kcal: 2700, waterMl: 2750 }, T + 2000);
+    await sync(phone.local, cloud, { now: T + 3000 });
+    const result = await sync(pc.local, cloud, { now: T + 4000 });
+    return { result, data: pc.store.get('settings:settings')!.data as typeof start };
+  }
+  it('avec une version commune : les calories d’un appareil et l’eau de l’autre sont gardées', async () => {
+    const { result, data } = await pair(true);
+    expect(data.daily).toEqual({ kcal: 2345, waterMl: 2750 });
+    expect(result.aside).toBeUndefined();
+  });
+  it('sans version commune : la version de l’appareil est mise de côté et chaque valeur peut être reprise', async () => {
+    const { result, data } = await pair(false);
+    expect(result.lost).toContain('objectif du jour : kcal');
+    const list = differences(result.aside as Record<string, unknown>, data as unknown as Record<string, unknown>);
+    const calories = list.find((d) => d.label === 'Calories par jour')!;
+    expect(calories.mine).toBe('2345 kcal');
+    expect((calories.restore(data as any).daily as typeof start.daily).kcal).toBe(2345);
   });
 });

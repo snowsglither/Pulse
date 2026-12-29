@@ -5,7 +5,7 @@
  */
 import { recordMeal } from './journal';
 import { unwrap } from '../../supabase/functions/coach/library';
-import { addDays, diffDays, type ISODate } from '../core/date';
+import { monthsLater, addDays, diffDays, type ISODate } from '../core/date';
 import { EQUIPMENT, EXERCISE_BY_ID, exerciseOf, EXERCISES, MUSCLE_LABEL, PATTERN, type Exercise } from '../data/exercises';
 import { RECIPES, RECIPE_BY_ID, registerRecipes } from '../data/recipes';
 import type { Day, Food, Goal, LoggedItem, Location, Meal, Recipe, SessionCode, SessionItem, Settings, Slot, Workout } from '../types';
@@ -15,7 +15,7 @@ import { emptyDay, foodExcluded, makeMeal, recipeAllowed, uid } from './generato
 import { allMeals, itemsTotals, mealTotals, sum } from './nutrition';
 import { available, equivalents, fits, impactBlocked, parseDose, placeFor, resolveSession, totalMinutes, type Resolved } from './training';
 import { applyStock, type StockChange } from './chef';
-import { applyPlan, comparePaces, complete, dailyOf, fr, frDate, GOAL_KINDS, kindOfGoal, knownInputs, mealTargets, planGoal } from './goals';
+import { askedDuration, applyPlan, comparePaces, complete, dailyOf, fr, frDate, GOAL_KINDS, kindOfGoal, knownInputs, mealTargets, planGoal } from './goals';
 
 export const GOAL_LABEL: Record<Goal, string> = {
   seche: 'sèche', masse: 'prise de masse', recomposition: 'recomposition corporelle', maintien: 'maintien',
@@ -36,7 +36,7 @@ export type Action =
   | { type: 'recipe'; date: ISODate; recipe: Recipe }
   | { type: 'log'; date: ISODate; label: string; items: LoggedItem[]; slot?: Slot }
   | { type: 'equipment'; add: string[]; remove: string[] }
-  | { type: 'goal'; goal: Goal; weeks?: number; targetWeight?: number }
+  | { type: 'goal'; goal: Goal; months?: number; weeks?: number; targetWeight?: number }
   | { type: 'stock'; changes: StockChange[] }
   | { type: 'like'; kind: 'exercise' | 'food' | 'recipe'; id: string; like: boolean }
   | { type: 'remember'; text: string }
@@ -139,7 +139,7 @@ export function buildContext(world: World, focus: ISODate) {
     // ce que le serveur applique aux fiches trouvées dans la bibliothèque
     profilSecurite: { contraintes: settings.profile?.constraints ?? [], medical: impactBlocked(settings), niveau: settings.profile?.level, equipement: settings.equipment, refuses: [...settings.avoid, ...settings.refusedExercises] },
     planNutritionnel: settings.goalPlan && { objectif: GOAL_KINDS[settings.goalPlan.kind].label, depuis: settings.goalPlan.start, fin: settings.goalPlan.end, kgParSemaine: settings.goalPlan.weeklyKg, priorites: settings.goalPlan.inputs.priorities },
-    comparaisonDesDurees: settings.goalPlan && comparePaces({ ...settings.goalPlan.inputs, start: today }).map((x) => ({ semaines: x.weeks, kcal: x.plan.kcal, kgParSemaine: x.plan.weeklyKg })),
+    comparaisonDesDurees: settings.goalPlan && comparePaces({ ...settings.goalPlan.inputs, start: today }).map((x) => ({ mois: x.months, kcal: x.plan.kcal, kgParSemaine: x.plan.weeklyKg })),
     stock: Object.fromEntries(Object.entries(settings.pantry).filter(([id]) => world.foods[id])),
     nutrition: { kcal: settings.daily.kcal, proteines: [settings.daily.proteinMin, settings.daily.proteinMax], glucides: settings.daily.carbs, lipides: settings.daily.fat },
     recettes: Object.fromEntries(SLOTS.map((s) => [s, allowed.filter((r) => r.slot === s).map((r) => {
@@ -243,6 +243,17 @@ function amend(a: any, out: Action[], world: World, settings: Settings, focus: I
 }
 
 /** Rejette toute proposition hors catalogue, hors dates, ou contraire aux règles de la personne. */
+const fmtG = (v: number) => Math.round(v);
+/** La durée dite par la personne prime sur celle que le modèle a transmise ou convertie. */
+export function withDuration(actions: Action[], sentence: string): Action[] {
+  const asked = askedDuration(sentence);
+  return asked ? actions.map((a) => (a.type === 'goal' ? { ...a, months: undefined, weeks: undefined, ...asked } : a)) : actions;
+}
+const SPORT: Action['type'][] = ['create', 'update', 'delete', 'session', 'move', 'adjust', 'extend', 'week'];
+/** Avec un changement d'objectif, le programme sportif n'est qu'une option tant que la personne n'en parle pas. */
+export const optionalWithGoal = (action: Action, all: Action[], sentence: string) =>
+  SPORT.includes(action.type) && all.some((a) => a.type === 'goal') && !/séance|programme|entra[iî]n|muscu|exercice|sport/i.test(sentence);
+
 /** Le modèle recopie parfois l’unité avec l’identifiant : « oeuf (piece) ». */
 const foodId = (value: unknown) => String(value ?? '').split(' ')[0];
 
@@ -346,10 +357,11 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
       });
       if (items.length) out.push({ type: 'log', date: a.date, label: text(a.label, 60) || items.map((i) => i.name).join(', ').slice(0, 60), items, slot: SLOTS.includes(a.slot) ? a.slot : undefined });
     } else if (a?.type === 'goal' && GOALS.includes(a.goal)) {
-      const weeks = Number(a.weeks) >= 2 && Number(a.weeks) <= 104 ? Math.round(Number(a.weeks)) : undefined;
+      const months = Number(a.months) >= 1 && Number(a.months) <= 24 ? Math.round(Number(a.months)) : undefined;
+      const weeks = !months && Number(a.weeks) >= 2 && Number(a.weeks) <= 104 ? Math.round(Number(a.weeks)) : undefined;
       const targetWeight = Number(a.targetWeight) >= 35 && Number(a.targetWeight) <= 300 ? Number(a.targetWeight) : undefined;
       // le même objectif n'est repris que si la durée ou le poids cible changent
-      if (a.goal !== (settings.profile?.goal ?? settings.cycles.at(-1)?.goal) || weeks || targetWeight) out.push({ type: 'goal', goal: a.goal, weeks, targetWeight });
+      if (a.goal !== (settings.profile?.goal ?? settings.cycles.at(-1)?.goal) || months || weeks || targetWeight) out.push({ type: 'goal', goal: a.goal, months, weeks, targetWeight });
     } else if (a?.type === 'stock' && Array.isArray(a.stock)) {
       const changes = a.stock.flatMap((x: any): StockChange[] => {
         const op = ['add', 'set', 'remove'].includes(x?.op) ? x.op as StockChange['op'] : null;
@@ -533,9 +545,9 @@ export function logMeal(label: string, items: LoggedItem[], id = uid()): Meal {
 }
 
 /** Calcul complet quand les données physiques sont connues (questionnaire ou « Mes objectifs »). */
-export function goalPlanFor(goal: Goal, settings: Settings, today: ISODate, change: { weeks?: number; targetWeight?: number } = {}) {
+export function goalPlanFor(goal: Goal, settings: Settings, today: ISODate, change: { months?: number; weeks?: number; targetWeight?: number } = {}) {
   const inputs = { ...knownInputs(settings, today), kind: kindOfGoal(goal) };
-  inputs.end = change.weeks ? addDays(today, change.weeks * 7) : undefined;
+  inputs.end = change.months ? monthsLater(today, change.months) : change.weeks ? addDays(today, change.weeks * 7) : undefined;
   inputs.targetWeight = change.targetWeight;
   inputs.pace = undefined;
   return complete(inputs) ? planGoal(inputs) : null;
@@ -593,8 +605,9 @@ export function describe(action: Action, world: World): string {
       // les chiffres annoncés sont ceux qui seront appliqués, durée et poids cible compris
       const plan = goalPlanFor(action.goal, settings, world.today, action);
       const next = plan ? dailyOf(plan) : goalTargets(action.goal, settings, world.today).daily;
-      const detail = plan ? [plan.end && `jusqu’au ${frDate(plan.end)}`, plan.weeklyKg && `${fr(plan.weeklyKg)} kg par semaine`, ...plan.notes].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join(' · ') || 'Sans date de fin' : 'Pour tenir compte de ta durée et de ton poids actuel, passe par « Mes objectifs »';
-      return `Objectif : ${GOAL_LABEL[action.goal]} — ${settings.daily.kcal} → ${next.kcal} kcal, protéines ${next.proteinMin}–${next.proteinMax} g, glucides ${next.carbs} g, lipides ${next.fat} g. L’historique est conservé. ${detail}.`;
+      const asked = plan?.inputs.end;
+      const detail = plan ? [asked && `date demandée : ${frDate(asked)}`, plan.end && plan.end !== asked && `date estimée : ${frDate(plan.end)}`, plan.weeklyKg && `${fr(plan.weeklyKg)} kg par semaine`, ...plan.notes].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join(' · ') || 'Sans date de fin' : 'Pour tenir compte de ta durée et de ton poids actuel, passe par « Mes objectifs »';
+      return `Objectif : ${GOAL_LABEL[action.goal]} — ${settings.daily.kcal} → ${next.kcal} kcal, protéines ${fmtG(next.proteinMin)}–${fmtG(next.proteinMax)} g, glucides ${fmtG(next.carbs)} g, lipides ${fmtG(next.fat)} g. L’historique est conservé. ${detail}.`;
     }
     case 'stock': return `Frigo : ${action.changes.map((c) => `${c.op === 'remove' ? 'retirer' : c.op === 'set' ? 'il reste' : 'ajouter'} ${world.foods[c.food].name}${c.qty ? ` ${c.qty}` : ''}`).join(', ')}`;
     case 'like': {

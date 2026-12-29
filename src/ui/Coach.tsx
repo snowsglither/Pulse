@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Send } from 'lucide-react';
 import { shortDate } from '../core/date';
 import { planFor, sessionInfo } from '../engine/calendar';
-import { review, apply, buildContext, describe, validate, type Action, type World, askedMinutes, choices, type Choice } from '../engine/coach';
+import { optionalWithGoal, withDuration, review, apply, buildContext, describe, validate, type Action, type World, askedMinutes, choices, type Choice } from '../engine/coach';
 import { registerRecipes } from '../data/recipes';
 import { registerExercises, type Exercise } from '../data/exercises';
 import { placeFor } from '../engine/training';
@@ -63,11 +63,11 @@ export function Coach() {
       const context = { ...buildContext(world, date), formeDuJour: { minutes, fatigue, lieu: location }, propositionEnAttente: pending.length ? pending : undefined };
       const result = await invoke<{ text: string; actions: unknown[]; library?: Exercise[]; sources?: { titre: string; url: string }[] }>('coach', { task: programme ? 'programme' : 'chat', message: text, context, history });
       registerExercises(result.library ?? []); // fiches trouvées par le serveur dans la bibliothèque
-      const actions = validate(result.actions, world, date);
+      const actions = withDuration(validate(result.actions, world, date), text);
       const limit = askedMinutes(text);
       setProposals(actions.map((action) => {
         const options = limit ? choices(action, limit, world) : [];
-        return { action, keep: true, limit, options: options.length ? options : undefined };
+        return { action, keep: !optionalWithGoal(action, actions, text), limit, options: options.length ? options : undefined };
       }));
       setNotes(review(text, result.actions, actions, world, date));
       // le texte ne doit jamais faire croire à un enregistrement qui n'aura pas lieu

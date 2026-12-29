@@ -1,3 +1,4 @@
+import { askedDuration } from '../engine/goals';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChefHat, Heart, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { addDays, shortDate } from '../core/date';
@@ -104,8 +105,7 @@ export function Chef() {
     else if (what === 'goal') {
       const t = sentence.toLowerCase();
       const kind = /masse|bulk/.test(t) ? (/lean/.test(t) ? 'lean-bulk' : 'masse-progressive') : /s[eè]che/.test(t) ? (/mod/.test(t) ? 'seche-moderee' : /agress/.test(t) ? 'seche-agressive' : 'seche-progressive') : /recompo/.test(t) ? 'recomposition' : /maint/.test(t) ? 'maintien' : undefined;
-      const months = Number(t.match(/(\d+|trois|six)\s*mois/)?.[1].replace('trois', '3').replace('six', '6'));
-      sessionStorage.setItem(PRESET, JSON.stringify({ kind, weeks: months ? Math.round(months * 4.35) : undefined }));
+      sessionStorage.setItem(PRESET, JSON.stringify({ kind, ...askedDuration(sentence) }));
       go('objectifs');
     } else setAi(sentence);
   };

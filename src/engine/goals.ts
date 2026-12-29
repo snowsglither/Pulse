@@ -2,7 +2,7 @@
  * Moteur d'objectifs : calculs déterministes, sans IA. Toutes les valeurs sont des estimations.
  * Sources et limites : docs/OBJECTIFS.md.
  */
-import { addDays, diffDays, type ISODate } from '../core/date';
+import { monthsLater, addDays, diffDays, type ISODate } from '../core/date';
 import type { Activity, Constraint, Day, Goal, GoalInputs, GoalKind, GoalPlan, Settings, Sex } from '../types';
 
 const round = (v: number, step = 1) => Math.round(v / step) * step;
@@ -72,7 +72,7 @@ function aggressiveRefusal(i: GoalInputs, weeks: number | null): string[] {
   if (bmi(i.weight, i.height) < 25) reasons.push('IMC inférieur à 25 : la perte rapide coûterait surtout du muscle');
   if (i.age > 60) reasons.push('après 60 ans, un avis médical est préférable');
   if (constraint('coeur')) reasons.push('un symptôme cardiaque ou des vertiges ont été signalés');
-  if (weeks == null || weeks > 12) reasons.push('elle se limite à 12 semaines avec une date de fin');
+  if (weeks == null || weeks > 13.2) reasons.push('elle se limite à trois mois avec une date de fin');
   return reasons;
 }
 
@@ -97,7 +97,7 @@ export function planGoal(inputs: GoalInputs): Computation {
     if (reasons.length) {
       notes.push(`Sèche agressive refusée : ${reasons.join(' ; ')}. PULSE propose une sèche modérée.`);
       kind = 'seche-moderee'; meta = GOAL_KINDS[kind]; adjusted = true;
-    } else notes.push('Sèche agressive : limite-la à 12 semaines, avec une pause au maintien ensuite. Arrête en cas de malaise, de vertiges ou de baisse de force marquée, et demande un avis médical.');
+    } else notes.push('Sèche agressive : limite-la à trois mois, avec une pause au maintien ensuite. Arrête en cas de malaise, de vertiges ou de baisse de force marquée, et demande un avis médical.');
   }
   if (i.constraints.includes('coeur')) notes.push('Des symptômes à l’effort ont été signalés : demande un avis médical avant d’augmenter l’intensité.');
 
@@ -155,9 +155,11 @@ export function planGoal(inputs: GoalInputs): Computation {
   }
   if (meta.direction === 'cut' && kcal > tdee) kcal = round(tdee, 50);
 
-  const protein = round(reference * meta.protein, 5);
-  const fat = round(Math.max(45, reference * 0.8, kcal * 0.22 / 9), 5);
-  const carbs = round(Math.max(100, (kcal - protein * 4 - fat * 9) / 4), 5);
+  // aucun arrondi ici : 4 × protéines + 4 × glucides + 9 × lipides redonne exactement les calories
+  const protein = reference * meta.protein;
+  const fat = Math.max(45, reference * 0.8, kcal * 0.22 / 9);
+  const carbs = Math.max(100, (kcal - protein * 4 - fat * 9) / 4);
+  kcal = Math.max(kcal, round(protein * 4 + carbs * 4 + fat * 9));
   const fibre = round(Math.max(25, kcal / 1000 * 14));
   const waterMl = round(i.weight * 30 + (i.sessions * i.minutes / 7) * 8, 250);
 
@@ -172,7 +174,11 @@ export function planGoal(inputs: GoalInputs): Computation {
       // un écart d'arrondi ne déplace pas la date demandée
       const close = weeks != null && i.end && Math.abs(diffDays(estimate, i.end)) <= Math.max(10, weeks * 0.7);
       endEstimate = close ? i.end! : estimate;
-      if (!close && i.end) { notes.push(`La date du ${frDate(i.end)} n’est pas tenue : avec ces calories, ${fr(target)} kg sont attendus vers le ${frDate(estimate)}.`); adjusted = true; }
+      if (!close && i.end) {
+        notes.push(estimate > i.end ? `La date demandée (${frDate(i.end)}) n’est pas tenue : avec ces calories, ${fr(target)} kg sont attendus vers le ${frDate(estimate)}.`
+          : `${fr(target)} kg seraient atteints avant la date demandée, vers le ${frDate(estimate)}.`);
+        adjusted ||= estimate > i.end;
+      }
     }
     const span = endEstimate ? diffDays(endEstimate, i.start) / 7 : 12;
     expectedWeight = round(i.weight + weeklyKg * span, 0.5);
@@ -189,9 +195,21 @@ export function planGoal(inputs: GoalInputs): Computation {
   };
 }
 
-/** Compare plusieurs rythmes ou durées à partir des mêmes données. */
-export const comparePaces = (inputs: GoalInputs, weeks: (number | null)[] = [12, 26, null]) =>
-  weeks.map((w) => ({ weeks: w, plan: planGoal({ ...inputs, end: w ? addDays(inputs.start, w * 7) : undefined, pace: undefined }) }));
+const WORDS: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, dix_huit: 18 };
+/** Durée telle que la personne la dit : « six mois », « 3 mois », « un an », « 12 semaines ». Rien n'est converti. */
+export function askedDuration(sentence: string): { months: number } | { weeks: number } | null {
+  const t = sentence.toLowerCase().replace(/dix[- ]huit/g, 'dix_huit');
+  const m = t.match(/(?:^|[^a-zà-ÿ_0-9])(\d{1,3}|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix_huit|dix|onze|douze)\s*(mois|semaines?|ans?|années?)(?![a-zà-ÿ])/);
+  if (!m) return null;
+  const n = WORDS[m[1]] ?? Number(m[1]);
+  // « j'ai 30 ans » est un âge, pas une durée d'objectif
+  if (!n || (m[2].startsWith('an') && n > 2)) return null;
+  return m[2].startsWith('mois') ? { months: n } : m[2].startsWith('semaine') ? { weeks: n } : { months: n * 12 };
+}
+
+/** Compare plusieurs durées, en mois calendaires, à partir des mêmes données. */
+export const comparePaces = (inputs: GoalInputs, months: (number | null)[] = [3, 6, null]) =>
+  months.map((m) => ({ months: m, plan: planGoal({ ...inputs, end: m ? monthsLater(inputs.start, m) : undefined, pace: undefined }) }));
 
 /** Répartition par repas : les trois repas font exactement l'objectif du jour. */
 export function mealTargets(kcal: number, protein: number): Settings['targets'] {
@@ -287,7 +305,7 @@ export function reviewProgress(plan: GoalPlan, days: Record<ISODate, Day>, today
 export function adjustPlan(plan: GoalPlan, change: number): GoalPlan {
   const floor = Math.max(plan.bmr * 1.1, plan.inputs.sex === 'homme' ? 1600 : 1400);
   const kcal = round(clamp(plan.kcal + change, Math.min(floor, plan.kcal), plan.tdee * 1.2), 25);
-  return { ...plan, kcal, carbs: Math.max(100, round(plan.carbs + (kcal - plan.kcal) / 4, 5)) };
+  return { ...plan, kcal, carbs: Math.max(100, plan.carbs + (kcal - plan.kcal) / 4) };
 }
 
 export const fr = (v: number) => v.toLocaleString('fr-BE', { maximumFractionDigits: 2 });

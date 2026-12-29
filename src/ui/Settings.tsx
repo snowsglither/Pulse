@@ -140,10 +140,10 @@ export function Settings() {
         <div className="grid2">
           <NumberField label="Calories par jour" value={s.daily.kcal} suffix="kcal" onCommit={(v) => daily('kcal', v)} />
           <NumberField label="Eau par jour" value={s.daily.waterMl} suffix="ml" onCommit={(v) => daily('waterMl', v)} />
-          <NumberField label="Protéines minimum" value={s.daily.proteinMin} suffix="g" onCommit={(v) => daily('proteinMin', v)} />
-          <NumberField label="Protéines maximum" value={s.daily.proteinMax} suffix="g" onCommit={(v) => daily('proteinMax', v)} />
-          <NumberField label="Glucides (indicatif)" value={s.daily.carbs} suffix="g" onCommit={(v) => daily('carbs', v)} />
-          <NumberField label="Lipides (indicatif)" value={s.daily.fat} suffix="g" onCommit={(v) => daily('fat', v)} />
+          <NumberField label="Protéines minimum" value={Math.round(s.daily.proteinMin)} suffix="g" onCommit={(v) => daily('proteinMin', v)} />
+          <NumberField label="Protéines maximum" value={Math.round(s.daily.proteinMax)} suffix="g" onCommit={(v) => daily('proteinMax', v)} />
+          <NumberField label="Glucides (indicatif)" value={Math.round(s.daily.carbs)} suffix="g" onCommit={(v) => daily('carbs', v)} />
+          <NumberField label="Lipides (indicatif)" value={Math.round(s.daily.fat)} suffix="g" onCommit={(v) => daily('fat', v)} />
         </div>
         <details><summary>Cibles par repas</summary>
           <div className="grid2">

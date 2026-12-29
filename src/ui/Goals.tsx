@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { addDays, type ISODate } from '../core/date';
+import { addDays, monthsLater, type ISODate } from '../core/date';
 import { adjustPlan, applyPlan, comparePaces, compatibleSecondary, complete, fr, frDate, GOAL_KINDS, knownInputs, mealTargets, planGoal, reviewProgress, type Computation } from '../engine/goals';
 import { useStore } from '../state/store';
 import type { Activity, Constraint, GoalInputs, GoalKind, Sex } from '../types';
@@ -15,12 +15,12 @@ export function Goals() {
   const s = data.settings;
   const known = knownInputs(s, today, data.days);
   const [form, setForm] = useState(() => {
-    let preset: { kind?: GoalKind; weeks?: number } = {};
+    let preset: { kind?: GoalKind; months?: number; weeks?: number } = {};
     try { preset = JSON.parse(sessionStorage.getItem(PRESET) ?? '{}'); sessionStorage.removeItem(PRESET); } catch { /* ignoré */ }
     const text = (v: number | undefined) => (v == null ? '' : String(v).replace('.', ','));
     return {
       kind: (preset.kind ?? known.kind ?? 'maintien') as GoalKind, secondary: known.secondary ?? [] as GoalKind[],
-      start: today as string, end: preset.weeks ? addDays(today, preset.weeks * 7) : known.end && known.end > today ? known.end : '',
+      start: today as string, end: preset.months ? monthsLater(today, preset.months) : preset.weeks ? addDays(today, preset.weeks * 7) : known.end && known.end > today ? known.end : '',
       age: text(known.age), sex: (known.sex ?? '') as Sex | '', height: text(known.height), weight: text(known.weight),
       target: text(known.targetWeight), pace: text(known.pace), activity: (known.activity ?? '') as Activity | '', steps: text(known.steps),
       sessions: text(known.sessions ?? 3), minutes: text(known.minutes ?? 60), priorities: known.priorities ?? '',
@@ -70,12 +70,13 @@ export function Goals() {
   const rows: [string, string, string][] = plan ? [
     ['Objectif', current ? GOAL_KINDS[current.kind].label : 'Repères actuels', GOAL_KINDS[plan.kind].label],
     ['Calories', `${fmt(s.daily.kcal)} kcal`, `${fmt(plan.kcal)} kcal`],
-    ['Protéines', `${s.daily.proteinMin}–${s.daily.proteinMax} g`, `${plan.proteinMin}–${plan.proteinMax} g`],
-    ['Glucides', `${s.daily.carbs} g`, `${plan.carbs} g`],
-    ['Lipides', `${s.daily.fat} g`, `${plan.fat} g`],
+    ['Protéines', `${fmt(s.daily.proteinMin)}–${fmt(s.daily.proteinMax)} g`, `${fmt(plan.proteinMin)}–${fmt(plan.proteinMax)} g`],
+    ['Glucides', `${fmt(s.daily.carbs)} g`, `${fmt(plan.carbs)} g`],
+    ['Lipides', `${fmt(s.daily.fat)} g`, `${fmt(plan.fat)} g`],
     ['Fibres', s.daily.fibre ? `${s.daily.fibre} g` : '—', `${plan.fibre} g`],
     ['Eau', `${fr(s.daily.waterMl / 1000)} L`, `${fr(plan.waterMl / 1000)} L`],
-    ['Durée', current?.end ? `jusqu’au ${frDate(current.end)}` : 'sans date', plan.end ? `jusqu’au ${frDate(plan.end)}` : 'sans date'],
+    ['Date demandée', current?.inputs.end ? frDate(current.inputs.end) : 'aucune', plan.inputs.end ? frDate(plan.inputs.end) : 'aucune'],
+    ['Date estimée', current?.end ? frDate(current.end) : 'aucune', plan.end ? frDate(plan.end) : 'aucune'],
   ] : [];
 
   return (
@@ -83,7 +84,7 @@ export function Goals() {
       <PageHead title="Mes objectifs" />
       {current && (
         <Card title={GOAL_KINDS[current.kind].label}>
-          <p>Depuis le {frDate(current.start)}{current.end ? `, jusqu’au ${frDate(current.end)}` : ''} : {fmt(s.daily.kcal)} kcal, {s.daily.proteinMin}–{s.daily.proteinMax} g de protéines.
+          <p>Depuis le {frDate(current.start)}{current.inputs.end ? `, date demandée : ${frDate(current.inputs.end)}` : ''}{current.end && current.end !== current.inputs.end ? `, date estimée : ${frDate(current.end)}` : ''} : {fmt(s.daily.kcal)} kcal, {fmt(s.daily.proteinMin)}–{fmt(s.daily.proteinMax)} g de protéines.
             {current.weeklyKg ? ` Prévision : ${fr(current.weeklyKg)} kg par semaine.` : ' Poids prévu stable.'}</p>
           {review && <p className="note"><span><b>Analyse : {review.status}.</b> {review.message}</span>
             {review.status === 'ajustement proposé' && <span className="actions"><button type="button" className="primary" onClick={adjust}>Appliquer l’ajustement</button></span>}</p>}
@@ -134,9 +135,9 @@ export function Goals() {
           {comparison && plan.direction !== 'hold' && (
             <>
               <h3>Comparer les durées</h3>
-              <ul className="pick">{comparison.map(({ weeks, plan: p }) => (
-                <li key={String(weeks)}><button type="button" onClick={() => { const end = weeks ? addDays(form.start as ISODate, weeks * 7) : ''; setForm((f) => ({ ...f, end, pace: '' })); setPlan(planGoal({ ...plan.inputs, end: end || undefined, pace: undefined })); }}>
-                  <span><b>{weeks ? `${weeks} semaines` : 'Sans date de fin'}</b><small>{fmt(p.kcal)} kcal · {fr(p.weeklyKg)} kg par semaine</small></span>
+              <ul className="pick">{comparison.map(({ months, plan: p }) => (
+                <li key={String(months)}><button type="button" onClick={() => { const end = months ? monthsLater(form.start as ISODate, months) : ''; setForm((f) => ({ ...f, end, pace: '' })); setPlan(planGoal({ ...plan.inputs, end: end || undefined, pace: undefined })); }}>
+                  <span><b>{months ? `${months} mois` : 'Sans date de fin'}</b><small>{fmt(p.kcal)} kcal · {fr(p.weeklyKg)} kg par semaine{months && p.inputs.end && p.end !== p.inputs.end ? ` · date estimée : ${frDate(p.end!)}` : ''}</small></span>
                 </button></li>
               ))}</ul>
             </>

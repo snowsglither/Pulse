@@ -71,7 +71,7 @@ const TOOL = {
             goal: { type: 'string', enum: ['seche', 'masse', 'recomposition', 'maintien', 'force', 'endurance', 'mobilite'] },
             kind: { type: 'string', enum: ['exercise', 'food', 'recipe'] }, id: str(), like: { type: 'boolean' },
             text: str('remember : information durable à retenir, une phrase'),
-            weeks: { type: 'number', description: 'goal : durée souhaitée en semaines' }, targetWeight: { type: 'number', description: 'goal : poids cible en kg, seulement si la personne le donne' },
+            months: { type: 'number', description: 'goal : durée en mois, recopiée telle que dite (« six mois » → 6). Ne la convertis jamais en semaines.' }, weeks: { type: 'number', description: 'goal : seulement si la personne parle en semaines' }, targetWeight: { type: 'number', description: 'goal : poids cible en kg, seulement si la personne le donne' },
             stock: list(object({ food: str('identifiant d’aliment'), qty: { type: 'number' }, op: { type: 'string', enum: ['add', 'set', 'remove'] } }), 'stock : changements du frigo'),
             week: list(str(), '7 valeurs du lundi au dimanche : code de séance ou aucune'),
           },

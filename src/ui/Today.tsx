@@ -162,7 +162,7 @@ export function Today() {
         <Card title="Protéines">
           <p className={`badge ${state === 'atteint' ? 'ok' : ''}`}>{state === 'en cours' ? 'En cours' : state === 'atteint' ? 'Objectif atteint' : 'Objectif dépassé'}</p>
           <dl className="figures">
-            <dt>Objectif</dt><dd>{s.daily.proteinMin}–{s.daily.proteinMax} g</dd>
+            <dt>Objectif</dt><dd>{fmt(s.daily.proteinMin)}–{fmt(s.daily.proteinMax)} g</dd>
             <dt>Prévues</dt><dd>{fmt(planned.p)} g</dd>
             <dt>Consommées</dt><dd>{fmt(eaten.p)} g</dd>
             <dt>Restantes</dt><dd>{fmt(Math.max(0, s.daily.proteinMin - eaten.p))} g</dd>

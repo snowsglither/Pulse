@@ -39,12 +39,16 @@ export function mergeDay(local: Day, remote: Day, localAt: number, remoteAt: num
   return { ...other, ...base, meals, extras, water: Math.max(base.water, other.water), log: { ...other.log, ...base.log } };
 }
 
+/** Signalé quand la fusion a dû se faire sans savoir ce qui avait été supprimé. */
+export const UNSHARED = 'éléments supprimés avant la mise à jour (ils peuvent être réapparus)';
+
 /** first : premier rattachement d’un appareil. Le compte en ligne l’emporte, sans perdre ce qui a été consommé. */
 export async function sync(local: Local, remote: Remote, { first = false, now = Date.now() } = {}) {
   const since = first ? null : await local.since();
   const rows = await remote.pull(since);
   let changed = 0, latest = since;
   const lost: string[] = [];
+  let aside: unknown;
   for (const row of rows) {
     if (!latest || row.synced_at > latest) latest = row.synced_at;
     const remoteAt = Date.parse(row.modified_at);
@@ -62,9 +66,16 @@ export async function sync(local: Local, remote: Remote, { first = false, now = 
         if (!same(merged, mine.data)) changed++;
         await local.put({ ...mine, data: merged, at: Math.max(now, remoteAt + 1), dirty: true });
       }
-    } else if (row.kind === 'settings' && !first && mine.dirty && mine.base) {
-      const merged = mergeSettings(mine.base as Record<string, unknown>, mine.data as Record<string, unknown>, row.data as Record<string, unknown>, mine.at > remoteAt);
+    } else if (row.kind === 'settings' && !first && mine.dirty && !mine.base && since && row.synced_at <= since) {
+      // le compte n'a pas bougé depuis la dernière synchronisation : la modification locale est simplement plus récente
+      await local.put({ ...mine, base: row.data, at: Math.max(mine.at, remoteAt + 1), dirty: true });
+    } else if (row.kind === 'settings' && !first && mine.dirty) {
+      // sans version commune (modification faite avant la mise à jour), rien n'est retiré : les deux côtés sont gardés
+      const merged = mergeSettings((mine.base ?? {}) as Record<string, unknown>, mine.data as Record<string, unknown>, row.data as Record<string, unknown>, mine.at > remoteAt);
       lost.push(...merged.lost);
+      if (!mine.base && !same(merged.data, row.data)) lost.push(UNSHARED);
+      // sans version commune, on ne sait pas qui a changé quoi : la version de l'appareil est gardée de côté
+      if (!mine.base && !same(merged.data, mine.data)) aside = mine.data;
       if (same(merged.data, row.data)) await takeRemote();
       else {
         if (!same(merged.data, mine.data)) changed++;
@@ -80,5 +91,5 @@ export async function sync(local: Local, remote: Remote, { first = false, now = 
     for (const entry of pending) await local.clean(entry);
   }
   if (latest) await local.setSince(latest);
-  return { pulled: changed, pushed: pending.length, lost };
+  return { pulled: changed, pushed: pending.length, lost, aside };
 }

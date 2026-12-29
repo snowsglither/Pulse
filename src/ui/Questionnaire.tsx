@@ -111,7 +111,7 @@ export function Questionnaire() {
         {current === 'sante' && <>
           <div className="checks wide">{(Object.keys(CONSTRAINT_LABEL) as Constraint[]).map((c) => <label key={c}><input type="checkbox" checked={a.constraints.includes(c)} onChange={() => set({ constraints: toggle(a.constraints, c) })} />{CONSTRAINT_LABEL[c]}</label>)}</div>
           <label className="field wide"><span>Autre contrainte physique ou médicale (facultatif)</span><textarea rows={2} maxLength={400} value={a.medical} onChange={(e) => set({ medical: e.target.value })} /></label>
-          {bodyOk && <p className="note wide">Repères calculés : {nutritionTargets(full).daily.kcal} kcal et environ {nutritionTargets(full).daily.proteinMin + 10} g de protéines par jour.{needsAdvice(full) ? ' Ton profil demande un avis médical avant de commencer.' : ' Ce sont des estimations, pas un avis médical.'}</p>}
+          {bodyOk && <p className="note wide">Repères calculés : {nutritionTargets(full).daily.kcal} kcal et environ {Math.round(nutritionTargets(full).daily.proteinMin + 10)} g de protéines par jour.{needsAdvice(full) ? ' Ton profil demande un avis médical avant de commencer.' : ' Ce sont des estimations, pas un avis médical.'}</p>}
         </>}
       </div>
       <div className="actions spread">

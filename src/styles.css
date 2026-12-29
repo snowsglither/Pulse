@@ -415,3 +415,6 @@ pre.small { overflow: auto; max-height: 260px; }
 .row.between { justify-content: space-between; align-items: center; }
 .quick-links { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; }
 .chef-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.warning.aside { display: block; }
+.warning.aside ul { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .5rem; }
+.warning.aside li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
