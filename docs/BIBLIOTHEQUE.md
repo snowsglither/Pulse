@@ -32,9 +32,23 @@ USDA FoodData Central n'est pas branché (clé d'accès à demander).
 - HIIT : seulement pour un adulte non débutant dont le questionnaire ne signale aucune contrainte.
 - Jeûne hydrique, jeûne de plus de 24 h et déficit extrême : expliqués, jamais planifiés.
 
+## Traductions
+
+Table `exercise_translations` (une ligne par fiche et par langue), exportée dans `public/i18n/exercices.<langue>.json`
+par `scripts/export-translations.mjs`. 1 215 fiches sur 1 231 en français, traduction automatique non relue ;
+le nom d'origine reste un nom alternatif. Aucune source ne fournit d'erreurs fréquentes.
+La fonction `translate` est inerte sans jeton dans `job_tokens`.
+
+## Illustrations
+
+307 fiches illustrées sur 1 815, dont 100 dessins Everkinetic (CC BY-SA 4.0, https://github.com/everkinetic/data),
+retenus sur nom identique puis vérification visuelle. Aucune animation ni recherche d'image à la demande.
+
+## Vérification des fiches
+
+Relecture par IA : 3 sur texte intégral, 25 sur résumé, 5 non vérifiables. Aucune relecture humaine.
+
 ## Limites
 
-- Fiches non relues. Les références scientifiques ont été confirmées par titre sur Crossref ; leur contenu
-  n'a pas été recontrôlé texte en main.
-- 1 231 fiches d'exercices en anglais ; 207 illustrées ; pas de recherche automatique de nouvelles images.
-- La version actuelle du coach n'a pas encore été évaluée avec le modèle réel.
+- 16 fiches d'exercices encore en anglais.
+- Le matériel déduit du nom peut se tromper.

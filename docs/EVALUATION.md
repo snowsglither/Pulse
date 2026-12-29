@@ -1,32 +1,31 @@
-# Évaluation de PULSE Intelligence (gemma4:31b, 29/12/2026)
+# Qualification de PULSE Intelligence (gemma4:31b, 29/12/2026)
 
-> **Ces résultats portent sur la version précédente du coach** (séances A à E3). La version « coach dynamique »
-> a de nouvelles actions et de nouveaux outils : le banc `tests/coach.eval.test.ts` est à jour mais n'a pas encore
-> été exécuté contre le modèle.
+Comptes fictifs uniquement. Coûts **estimés** au tarif public (0,14 $ / 0,40 $ par million de jetons) ; le montant facturé se lit sur le compte Ollama.
 
-Banc : `tests/coach.eval.test.ts`, profils fictifs, appels réels à la fonction `coach`. Un cas réussit seulement si les propositions, une fois validées et appliquées, respectent les contraintes.
+## Résultats
 
-| Passage | Réussis | Correctif apporté ensuite |
-|---|---|---|
-| 1 | 22/30 | créneaux belges, choix des actions, lieu dans « adjust », jours de repos, doublons d’exercices |
-| 2 | 24/30 | exercices absents réellement retirés, date par défaut, appel d’outil renvoyé en texte |
-| 3 | 28/30 | type d’action oublié, « 3×10 », nom au lieu de l’identifiant |
-| 4 | 26/30 | (mêmes causes) |
-| 5 à 7 | 30/30, 29/30, 30/30 | test trop strict corrigé (« consultation médicale urgente ») |
-| Demandes inédites | 8/8 au premier essai | |
+- Banc `tests/coach.eval.test.ts` (46 cas, application des actions vérifiée) : 23, 39, 43, 45, 45, 44, 42 sur 46
+  au fil des corrections, puis **46 / 46** sur la version finale. Seconde passe finale interrompue par le plafond de
+  demandes après 29 réussites, sans échec du modèle avant l'arrêt.
+- Parcours réels `e2e/live.spec.ts` (application, Supabase, modèle, deux comptes, deux appareils simulés sur Chromium) :
+  **7 / 7**, joués avant les trois derniers correctifs de validation.
+- Consommation de la phase : 451 appels, 5 027 144 jetons en entrée, 545 161 en sortie, 0,92 $ ;
+  traduction de la bibliothèque : environ 0,10 $. Maximum par demande : 0,008 $.
+- Temps de réponse : 1,5 à 10 s dans les parcours, 4 à 6 s en moyenne sur le banc.
 
-Deux attentes du banc ont été assouplies : « rien à changer » est accepté quand le moteur a déjà filtré le matériel ou l’exercice refusé, et le dit.
+## Défauts trouvés et corrigés
 
-Consommation totale : 221 appels, 1 288 653 jetons en entrée, 201 632 en sortie, 0,261 $ **estimés** au tarif public (facture réelle : voir Ollama). Durée moyenne d’une réponse : environ 3,5 s ; appel le plus cher : 0,003 $.
+- Champ d'action nommé `type`, perdu par le modèle : renommé `action`, emballages remis à plat.
+- Appels d'outil écrits en texte ou réponses vides : relance puis dernier recours en JSON.
+- Repos exprimé en minutes ; jour de semaine mal converti en date ; « aucune » dans le mauvais champ.
+- Exercice « maison » dans une séance en salle : remplacé au lieu d'être supprimé.
+- Matériel acheté non utilisable dans la même réponse : liste des exercices débloqués ajoutée.
+- Bibliothèque : environ 180 exercices donnés « sans matériel » alors qu'il en faut ; déduit du nom.
+- Préférence hors catalogue perdue malgré « c'est noté ».
+- Together : demandes d'ami pas diffusées en direct, événements perdus pendant la connexion,
+  niveaux des participants non transmis au coach depuis un appareil neuf.
 
-## Ce que l’IA fait, et ce que fait l’application
+## Non couvert
 
-L’IA choisit les jours et le type de séance, raccourcit ou allège une séance, déplace, annule, ajoute, et change des repas. Exercices, doses, portions, calories et protéines viennent du moteur de l’application.
-
-## Non validé
-
-- Objectifs nutritionnels sur la journée ou la semaine entière.
-- Programmes différenciés par objectif : la semaine proposée est presque la même d’un profil à l’autre.
-- Conversations à plusieurs tours ; profil réel.
-- Séances communes : un seul scénario, sans vérification fine des contraintes de chaque personne.
-- Les refus médicaux dépendent du modèle : la validation de l’application ne lit pas les symptômes.
+iPhone réel et WebKit pour les parcours réels, notifications reçues sur un appareil, profil réel du fondateur.
+L'indisponibilité de l'IA est testée par coupure simulée. Le banc précédent (séances A à E3) n'est plus pertinent.
