@@ -78,7 +78,7 @@ export function quantity(segment: string): { grams?: number; count?: number; res
   return { count, rest: text };
 }
 
-const FILLER = /\b(finalement|aujourd'hui|ce matin|ce midi|ce soir|hier|j'ai|je viens de|mange|manger|bu|boire|pris|prendre|du|de la|de l'|des|d'|de|le|la|les|avec|aussi|petit|petite|grand|grande|maison|chez moi|au petit dejeuner|au diner|au souper|en plus|environ|quelques)\b/g;
+const FILLER = /\b(autre chose|quelque chose|finalement|aujourd'hui|ce matin|ce midi|ce soir|hier|j'ai|je viens de|mange|manger|bu|boire|pris|prendre|du|de la|de l'|des|d'|de|le|la|les|avec|aussi|petit|petite|grand|grande|maison|chez moi|au petit dejeuner|au diner|au souper|en plus|environ|quelques)\b/g;
 
 export function parseMeal(sentence: string, rows: CiqualRow[]): Parsed {
   const byCode = new Map(rows.map((r) => [r[0], r]));

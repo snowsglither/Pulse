@@ -89,6 +89,8 @@ export interface GoalInputs {
   /** % du poids par semaine ; absent : déduit de la durée. */
   pace?: number;
   activity: Activity; steps?: number; sessions: number; minutes: number;
+  /** Les séances sont déjà dans les pas ou l'activité : elles ne sont pas ajoutées une seconde fois. */
+  trainingIncluded?: boolean;
   constraints: Constraint[]; priorities?: string;
 }
 export interface GoalPlan {

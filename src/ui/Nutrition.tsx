@@ -6,7 +6,7 @@ import { compromise, makeMeal, recipeAllowed } from '../engine/generator';
 import { dayTotals, mealTotals } from '../engine/nutrition';
 import { useStore } from '../state/store';
 import { SLOT_LABEL, SLOTS, type RecipeSlot } from '../types';
-import { Card, DateSwitch, Empty, fmt, go, PageHead, Segmented, Sheet } from './common';
+import { Card, DateSwitch, Empty, fmt, go, PageHead, Segmented, Sheet, Targets } from './common';
 import { AddSheet, MealRow, MealSheet, type MealRef } from './meals';
 import { Photo } from './visuals';
 
@@ -36,6 +36,7 @@ export function Nutrition() {
   return (
     <div>
       <PageHead title="Nutrition"><DateSwitch date={date} /></PageHead>
+      <Targets />
       <div className="week" role="group" aria-label="Semaine">
         {range(monday, addDays(monday, 6)).map((d) => (
           <button type="button" key={d} className={`${d === date ? 'on' : ''} ${d === today ? 'now' : ''}`} onClick={() => setDate(d)}>

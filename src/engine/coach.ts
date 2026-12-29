@@ -3,6 +3,7 @@
  * les calories sont calculées ici (ou viennent d'une base consultée par le serveur), jamais du modèle,
  * et tout ce qui sort des règles de la personne est rejeté.
  */
+import { recordMeal } from './journal';
 import { unwrap } from '../../supabase/functions/coach/library';
 import { addDays, diffDays, type ISODate } from '../core/date';
 import { EQUIPMENT, EXERCISE_BY_ID, exerciseOf, EXERCISES, MUSCLE_LABEL, PATTERN, type Exercise } from '../data/exercises';
@@ -33,7 +34,7 @@ export type Action =
   | { type: 'week'; week: (SessionCode | null)[] }
   | { type: 'meal'; date: ISODate; slot: Slot; recipe: string }
   | { type: 'recipe'; date: ISODate; recipe: Recipe }
-  | { type: 'log'; date: ISODate; label: string; items: LoggedItem[] }
+  | { type: 'log'; date: ISODate; label: string; items: LoggedItem[]; slot?: Slot }
   | { type: 'equipment'; add: string[]; remove: string[] }
   | { type: 'goal'; goal: Goal; weeks?: number; targetWeight?: number }
   | { type: 'stock'; changes: StockChange[] }
@@ -242,6 +243,9 @@ function amend(a: any, out: Action[], world: World, settings: Settings, focus: I
 }
 
 /** Rejette toute proposition hors catalogue, hors dates, ou contraire aux règles de la personne. */
+/** Le modèle recopie parfois l’unité avec l’identifiant : « oeuf (piece) ». */
+const foodId = (value: unknown) => String(value ?? '').split(' ')[0];
+
 export function validate(raw: unknown, world: World, focus: ISODate = world.today): Action[] {
   if (!Array.isArray(raw)) return [];
   const { settings, today } = world;
@@ -323,7 +327,7 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
       const current = world.days[a.date]?.meals[a.slot as Slot];
       const list = Array.isArray(a.ingredients) ? a.ingredients.slice(0, 10) : [];
       const items = list.flatMap((x: any) => {
-        const food = world.foods[x?.food];
+        const food = world.foods[foodId(x?.food)];
         const qty = Number(x?.qty);
         return food && !foodExcluded(food.id, world.foods, settings) && qty > 0 && qty <= (food.unit === 'piece' ? 8 : 600) ? [{ food: food.id, qty: Math.round(qty), role: 'fixed' as const }] : [];
       });
@@ -340,7 +344,7 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
         if (!(grams > 0 && grams <= 3000) || !(Number(x.kcal) >= 0 && Number(x.kcal) <= 900) || !text(x.name, 80) || !text(x.source, 40)) return [];
         return [{ name: text(x.name, 80), grams: Math.round(grams), kcal: Number(x.kcal), p: Number(x.p) || 0, c: Number(x.c) || 0, f: Number(x.f) || 0, fib: x.fib == null ? null : Number(x.fib), source: text(x.source, 40), approx: x.approx !== false }];
       });
-      if (items.length) out.push({ type: 'log', date: a.date, label: text(a.label, 60) || items.map((i) => i.name).join(', ').slice(0, 60), items });
+      if (items.length) out.push({ type: 'log', date: a.date, label: text(a.label, 60) || items.map((i) => i.name).join(', ').slice(0, 60), items, slot: SLOTS.includes(a.slot) ? a.slot : undefined });
     } else if (a?.type === 'goal' && GOALS.includes(a.goal)) {
       const weeks = Number(a.weeks) >= 2 && Number(a.weeks) <= 104 ? Math.round(Number(a.weeks)) : undefined;
       const targetWeight = Number(a.targetWeight) >= 35 && Number(a.targetWeight) <= 300 ? Number(a.targetWeight) : undefined;
@@ -350,12 +354,12 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
       const changes = a.stock.flatMap((x: any): StockChange[] => {
         const op = ['add', 'set', 'remove'].includes(x?.op) ? x.op as StockChange['op'] : null;
         const qty = Number(x?.qty);
-        if (!op || !Object.hasOwn(world.foods, x.food) || (op !== 'remove' && !(qty > 0 && qty <= 20000))) return [];
-        return [{ op, food: x.food, qty: op === 'remove' ? undefined : qty }];
+        if (!op || !Object.hasOwn(world.foods, foodId(x.food)) || (op !== 'remove' && !(qty > 0 && qty <= 20000))) return [];
+        return [{ op, food: foodId(x.food), qty: op === 'remove' ? undefined : qty }];
       });
       if (changes.length) out.push({ type: 'stock', changes });
     } else if (a?.type === 'like' && typeof a.like === 'boolean'
-      && ((a.kind === 'exercise' && EXERCISE_BY_ID[a.id]) || (a.kind === 'food' && world.foods[a.id]) || (a.kind === 'recipe' && RECIPE_BY_ID[a.id]))) {
+      && ((a.kind === 'exercise' && EXERCISE_BY_ID[a.id]) || (a.kind === 'food' && world.foods[foodId(a.id)]) || (a.kind === 'recipe' && RECIPE_BY_ID[a.id]))) {
       out.push({ type: 'like', kind: a.kind, id: a.id, like: a.like });
     } else if (a?.type === 'like' && typeof a.like === 'boolean' && text(a.name, 60)) {
       // hors catalogue (« burpees ») : on le retient en clair plutôt que de le perdre
@@ -581,13 +585,15 @@ export function describe(action: Action, world: World): string {
     }
     case 'log': {
       const m = logMeal(action.label, action.items).manual!;
-      return `Noter « ${action.label} » : ${action.items.map((i) => `${i.name} ${i.grams} g [${i.source}]`).join(', ')} — ${m.kcal} kcal, ${Math.round(m.p)} g prot, ${Math.round(m.c!)} g gluc, ${Math.round(m.f!)} g lip${m.estimated ? ' (estimation)' : ''}`;
+      const replaced = action.slot ? world.days[action.date]?.meals[action.slot] : undefined;
+      return `${!replaced ? 'Noter' : replaced.status === 'eaten' ? `Ce créneau a déjà un repas consommé (« ${replaced.name} »), celui-ci s’ajoute : noter` : `À la place de « ${replaced.name} » : noter`} « ${action.label} » : ${action.items.map((i) => `${i.name} ${i.grams} g [${i.source}]`).join(', ')} — ${m.kcal} kcal, ${Math.round(m.p)} g prot, ${Math.round(m.c!)} g gluc, ${Math.round(m.f!)} g lip${m.estimated ? ' (estimation)' : ''}`;
     }
     case 'equipment': return [action.add.length && `Matériel ajouté : ${gear(action.add)}`, action.remove.length && `Matériel retiré : ${gear(action.remove)}`].filter(Boolean).join(' · ');
     case 'goal': {
-      const next = goalTargets(action.goal, settings, world.today).daily;
+      // les chiffres annoncés sont ceux qui seront appliqués, durée et poids cible compris
       const plan = goalPlanFor(action.goal, settings, world.today, action);
-      const detail = plan ? [plan.end && `jusqu’au ${frDate(plan.end)}`, plan.weeklyKg && `${fr(plan.weeklyKg)} kg par semaine`, ...plan.notes].filter(Boolean).join(' · ') : 'Pour tenir compte de ta durée et de ton poids actuel, passe par « Mes objectifs »';
+      const next = plan ? dailyOf(plan) : goalTargets(action.goal, settings, world.today).daily;
+      const detail = plan ? [plan.end && `jusqu’au ${frDate(plan.end)}`, plan.weeklyKg && `${fr(plan.weeklyKg)} kg par semaine`, ...plan.notes].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join(' · ') || 'Sans date de fin' : 'Pour tenir compte de ta durée et de ton poids actuel, passe par « Mes objectifs »';
       return `Objectif : ${GOAL_LABEL[action.goal]} — ${settings.daily.kcal} → ${next.kcal} kcal, protéines ${next.proteinMin}–${next.proteinMax} g, glucides ${next.carbs} g, lipides ${next.fat} g. L’historique est conservé. ${detail}.`;
     }
     case 'stock': return `Frigo : ${action.changes.map((c) => `${c.op === 'remove' ? 'retirer' : c.op === 'set' ? 'il reste' : 'ajouter'} ${world.foods[c.food].name}${c.qty ? ` ${c.qty}` : ''}`).join(', ')}`;
@@ -652,7 +658,7 @@ export function apply(actions: Action[], world: World): { settings: Settings; da
       registerRecipes(settings.recipes);
       // quantités proposées, sans mise à l'échelle : ce sont celles qui ont été validées
       setMeal(a.date, a.recipe.slot as Slot, { uid: uid(), recipeId: a.recipe.id, name: a.recipe.name, sauce: 'none', locked: true, status: 'planned', items: a.recipe.items });
-    } else if (a.type === 'log') days[a.date] = { ...day(a.date), extras: [...day(a.date).extras, logMeal(a.label, a.items)] };
+    } else if (a.type === 'log') days[a.date] = recordMeal(day(a.date), logMeal(a.label, a.items), a.slot ?? null);
     else if (a.type === 'stock') settings = applyStock(settings, a.changes);
     else if (a.type === 'goal') {
       const plan = goalPlanFor(a.goal, settings, world.today, a);

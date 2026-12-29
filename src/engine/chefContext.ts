@@ -1,3 +1,4 @@
+import type { Recipe, Slot } from '../types';
 /** Ce que le Chef reçoit : l'alimentation et les objectifs partagés avec le coach, rien sur les performances ou le corps. */
 import type { ISODate } from '../core/date';
 import { RECIPE_BY_ID } from '../data/recipes';
@@ -8,7 +9,11 @@ import { foodExcluded } from './generator';
 import { GOAL_KINDS } from './goals';
 import { allMeals, mealTotals } from './nutrition';
 
-export function chefContext(world: World, date: ISODate) {
+/** Gemma oublie souvent le créneau d’un plat : celui choisi à l’écran s’applique, sinon le plat serait écarté. */
+export const withSlot = (actions: unknown[], slot: Slot): unknown[] =>
+  actions.map((a) => { const x = a as { type?: string; slot?: string } | null; return x && (x.type === 'recipe' || x.type === 'meal') && !x.slot ? { ...x, slot } : a; });
+
+export function chefContext(world: World, date: ISODate, ideas: Recipe[] = []) {
   const { settings: s, foods, today } = world;
   const day = world.days[date];
   const name = (id: string) => RECIPE_BY_ID[id]?.name ?? id;
@@ -28,5 +33,7 @@ export function chefContext(world: World, date: ISODate) {
     repasDuJour: day ? [...SLOTS.flatMap((k) => (day.meals[k] ? [`${k} : ${day.meals[k]!.name} (${day.meals[k]!.status})`] : [])), ...day.extras.map((m) => `en plus : ${m.name}`)] : [],
     dejaConsomme: day ? Math.round(allMeals(day).filter((m) => m.status === 'eaten').reduce((n, m) => n + mealTotals(m, foods).kcal, 0)) : 0,
     seanceDuJour: planFor(date, s).label,
+    // les plats affichés à l'écran, pour comprendre « le deuxième »
+    platsProposes: ideas.map((r, i) => ({ rang: i + 1, nom: r.name, ingredients: r.items.map((x) => ({ food: x.food, qty: x.qty })) })),
   };
 }

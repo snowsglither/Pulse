@@ -87,11 +87,22 @@ test('objectif : comparaison avant validation, puis mêmes chiffres partout', as
   await page.getByRole('button', { name: 'Calculer la proposition' }).click();
   await expect(page.getByRole('alert')).toContainText('Confirme');
   await page.getByLabel(/Mon poids et mon activité sont à jour/).check();
+  await page.getByLabel(/déjà dans tes pas/).selectOption('non');
   await page.getByRole('button', { name: 'Calculer la proposition' }).click();
   await expect(page.getByRole('table')).toBeVisible();
   const kcal = (await page.getByRole('row', { name: /Calories/ }).locator('td').nth(1).textContent())!.replace(/\D/g, '');
   await noOverflow(page);
+  const before = await page.evaluate(() => new Promise<string>((resolve) => { const req = indexedDB.open('pulse'); req.onsuccess = () => { const get = req.result.transaction('kv').objectStore('kv').get('settings'); get.onsuccess = () => resolve(JSON.stringify([get.result.daily, get.result.goalHistory])); }; }));
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await page.reload();
+  expect(await page.evaluate(() => new Promise<string>((resolve) => { const req = indexedDB.open('pulse'); req.onsuccess = () => { const get = req.result.transaction('kv').objectStore('kv').get('settings'); get.onsuccess = () => resolve(JSON.stringify([get.result.daily, get.result.goalHistory])); }; }))).toBe(before);
+  await page.getByLabel('Objectif principal').selectOption('seche-moderee');
+  await page.getByLabel(/Mon poids et mon activité sont à jour/).check();
+  await page.getByLabel(/déjà dans tes pas/).selectOption('non');
+  await page.getByRole('button', { name: 'Calculer la proposition' }).click();
   await page.getByRole('button', { name: 'Accepter' }).click();
+  const same = new RegExp(`Objectif du jour : ${kcal.replace(/(\d)(\d{3})/, '$1\\s?$2')} kcal`);
+  for (const route of ['nutrition', 'chef', 'coach']) { await open(page, route); await expect(page.locator('.targets')).toContainText(same); }
   await open(page, 'aujourdhui');
   await expect(page.getByRole('button', { name: /Mes objectifs/ })).toContainText(new RegExp(kcal.replace(/(\d)(\d{3})/, '$1\\s?$2')));
   await page.reload();
@@ -110,4 +121,26 @@ test('frigo et Chef tiennent sur un petit écran', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect(page.getByRole('dialog').getByLabel(/^Stock :/)).toHaveValue('6');
   await noOverflow(page);
+});
+
+test('conversation : trois plats, un seul adapté, puis un repas imprévu sans toucher au stock', async ({ page }) => {
+  await seed(page);
+  await open(page, 'chef');
+  const pantry = () => page.evaluate(() => new Promise<Record<string, number>>((resolve) => { const req = indexedDB.open('pulse'); req.onsuccess = () => { const get = req.result.transaction('kv').objectStore('kv').get('settings'); get.onsuccess = () => resolve(get.result.pantry); }; }));
+  await say(page, 'J’ai acheté 1 kg de poulet, 500 g de riz et six œufs');
+  await page.getByRole('button', { name: 'Confirmer' }).click();
+  await say(page, 'J’ai du poulet, du riz et des œufs. Propose-moi trois plats différents, seulement avec ce que j’ai.');
+  const names = page.locator('.pick li b');
+  await expect(names).toHaveCount(3);
+  await expect(page.locator('.pick')).not.toContainText('il manque');
+  const before = await names.allTextContents();
+  await say(page, 'Finalement, je n’ai plus d’œufs. Adapte le deuxième plat.');
+  await expect.poll(async () => Object.keys(await pantry()).sort()).toEqual(['poulet', 'riz']);
+  const after = await names.allTextContents();
+  console.log('   · plats', JSON.stringify(before), '→', JSON.stringify(after));
+  expect([after[0], after[2]]).toEqual([before[0], before[2]]);
+  await say(page, 'J’ai mangé autre chose, un kebab avec des frites.');
+  await expect(page.getByText(/Portions supposées/)).toContainText('g');
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  expect(await pantry()).toEqual({ poulet: 1000, riz: 500 });
 });

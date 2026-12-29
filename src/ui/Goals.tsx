@@ -24,7 +24,7 @@ export function Goals() {
       age: text(known.age), sex: (known.sex ?? '') as Sex | '', height: text(known.height), weight: text(known.weight),
       target: text(known.targetWeight), pace: text(known.pace), activity: (known.activity ?? '') as Activity | '', steps: text(known.steps),
       sessions: text(known.sessions ?? 3), minutes: text(known.minutes ?? 60), priorities: known.priorities ?? '',
-      constraints: known.constraints ?? [] as Constraint[], confirmed: false,
+      constraints: known.constraints ?? [] as Constraint[], included: known.trainingIncluded == null ? '' : known.trainingIncluded ? 'oui' : 'non', confirmed: false,
     };
   });
   const [plan, setPlan] = useState<Computation | null>(null);
@@ -36,7 +36,7 @@ export function Goals() {
     const out: Partial<GoalInputs> = {
       kind: form.kind, secondary: form.secondary, start: form.start, end: form.end || undefined, age: n(form.age), sex: form.sex || undefined,
       height: n(form.height), weight: n(form.weight), targetWeight: n(form.target), pace: n(form.pace), activity: form.activity || undefined,
-      steps: n(form.steps), sessions: n(form.sessions), minutes: n(form.minutes), constraints: form.constraints, priorities: form.priorities.trim() || undefined,
+      steps: n(form.steps), trainingIncluded: form.included === 'oui', sessions: n(form.sessions), minutes: n(form.minutes), constraints: form.constraints, priorities: form.priorities.trim() || undefined,
     };
     if (!complete(out)) return null;
     if (out.age < 14 || out.age > 100 || out.height < 120 || out.height > 230 || out.weight < 35 || out.weight > 300) return null;
@@ -47,6 +47,7 @@ export function Goals() {
     const i = inputs();
     if (!i) return setError('Complète l’âge (14 à 100), le sexe, la taille, le poids actuel et l’activité.');
     if (!form.confirmed) return setError('Confirme que le poids et l’activité sont à jour.');
+    if (i.sessions && !form.included) return setError('Dis si tes séances sont déjà comprises dans tes pas ou ton activité : sinon elles seraient peut-être comptées deux fois.');
     setError('');
     setPlan(planGoal(i));
   };
@@ -105,7 +106,8 @@ export function Goals() {
             <label className="field" key={key}><span>{label}</span><input inputMode="decimal" value={form[key]} placeholder={hint} onChange={(e) => set(key, e.target.value)} /></label>
           ))}
           <label className="field"><span>Sexe (pour l’estimation)</span><select value={form.sex} onChange={(e) => set('sex', e.target.value as Sex)}><option value="">—</option><option value="femme">Femme</option><option value="homme">Homme</option><option value="nc">Ne pas préciser</option></select></label>
-          <label className="field"><span>Activité quotidienne et travail</span><select value={form.activity} onChange={(e) => set('activity', e.target.value as Activity)}><option value="">—</option><option value="faible">Surtout assis</option><option value="moyenne">Souvent debout</option><option value="elevee">Travail physique</option></select></label>
+          <label className="field"><span>Activité quotidienne et travail, hors séances</span><select value={form.activity} onChange={(e) => set('activity', e.target.value as Activity)}><option value="">—</option><option value="faible">Surtout assis</option><option value="moyenne">Souvent debout</option><option value="elevee">Travail physique</option></select></label>
+          <label className="field wide"><span>Tes séances sont-elles déjà dans tes pas ou cette activité ?</span><select value={form.included} onChange={(e) => set('included', e.target.value)}><option value="">—</option><option value="non">Non : PULSE les ajoute</option><option value="oui">Oui : ne pas les ajouter une seconde fois</option></select></label>
           <label className="field wide"><span>Priorités physiques (facultatif)</span><input value={form.priorities} maxLength={200} onChange={(e) => set('priorities', e.target.value)} /></label>
           <fieldset className="wide"><legend>Situations à prendre en compte</legend><div className="chips">
             {(Object.keys(CONSTRAINT_LABEL) as Constraint[]).map((c) => <button type="button" key={c} className={`chip ${form.constraints.includes(c) ? 'on' : ''}`} aria-pressed={form.constraints.includes(c)}
@@ -127,7 +129,7 @@ export function Goals() {
           </table>
           <p><b>Alimentation :</b> les repas à venir non verrouillés sont recalculés pour ces cibles ; les repas consommés ne changent pas.</p>
           <p><b>Entraînement :</b> {GOAL_KINDS[plan.kind].training} Les séances enregistrées et terminées ne sont pas modifiées.</p>
-          <p className="muted small">Estimations : métabolisme de base {fmt(plan.bmr)} kcal, dépense quotidienne {fmt(plan.tdee)} kcal (dont {fmt(plan.training)} kcal d’entraînement en moyenne).
+          <p className="muted small">Estimations : métabolisme de base {fmt(plan.bmr)} kcal, dépense quotidienne {fmt(plan.tdee)} kcal {plan.inputs.trainingIncluded ? ' (séances comprises dans les pas ou l’activité, non ajoutées)' : ` (dont ${fmt(plan.training)} kcal d’entraînement en moyenne)`}.
             {plan.direction !== 'hold' && ` Rythme visé : ${fr(plan.weeklyKg)} kg par semaine${plan.expectedWeight ? `, environ ${fr(plan.expectedWeight)} kg à l’échéance` : ''}.`} Ce n’est pas un avis médical.</p>
           {comparison && plan.direction !== 'hold' && (
             <>

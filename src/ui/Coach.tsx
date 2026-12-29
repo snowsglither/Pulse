@@ -11,7 +11,7 @@ import { setMeta } from '../storage/db';
 import { giveConsent, invoke } from '../sync/account';
 import { supabase } from '../sync/client';
 import type { Location } from '../types';
-import { Card, DateSwitch, Empty, PageHead, Segmented } from './common';
+import { Card, DateSwitch, Empty, PageHead, Segmented, Targets } from './common';
 
 export const COACH_ERRORS: Record<string, string> = {
   'ia désactivée': 'Le coach IA n’est pas encore activé par l’administrateur.', 'quota atteint': 'Ton quota de demandes du mois est atteint.',
@@ -99,6 +99,7 @@ export function Coach() {
   return (
     <div>
       <PageHead title="Coach"><DateSwitch date={date} /></PageHead>
+      <Targets />
       <Card title="Adapter ma séance">
         <p className="muted small">{code ? `Séance prévue : ${sessionInfo(code, data.settings).short}.` : 'Aucune séance prévue ce jour-là.'} Fonctionne sans IA.</p>
         <Segmented label="Lieu" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={(v: Location) => updateDay(date, (d) => (code ? { ...d, place: { code, location: v } } : { ...d, location: v }))} />

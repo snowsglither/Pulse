@@ -44,13 +44,20 @@ async function touch(kind: Kind, ids: string[], manual = true) {
   for (const id of ids) {
     const key = `${kind}:${id}`;
     const old = await tx.store.get(key);
-    await tx.store.put({ key, kind, id, at: manual ? at : old?.at ?? 0, dirty: true });
+    await tx.store.put({ ...old, key, kind, id, at: manual ? at : old?.at ?? 0, dirty: true });
   }
   await tx.done;
   if (manual) listeners.forEach((fn) => fn());
 }
 
-export async function saveSettings(s: Settings) { await (await database()).put('kv', s, 'settings'); await touch('settings', ['settings']); }
+export async function saveSettings(s: Settings) {
+  const db = await database();
+  const state = await db.get('sync', 'settings:settings');
+  // appareil lié avant cette version : ce qui était déjà synchronisé sert de référence à la fusion
+  if (state && !state.dirty && !state.base) await db.put('sync', { ...state, base: await db.get('kv', 'settings') });
+  await db.put('kv', s, 'settings');
+  await touch('settings', ['settings']);
+}
 export async function saveDays(days: Day[], manual = true) {
   if (!days.length) return;
   const tx = (await database()).transaction('days', 'readwrite');
@@ -108,15 +115,15 @@ export const localStore: Local = {
     const data = kind === 'day' ? await db.get('days', id) : kind === 'workout' ? await db.get('workouts', id) : await db.get('kv', kind);
     const state = await db.get('sync', `${kind}:${id}`);
     if (data === undefined && !(kind === 'active' && state)) return null;
-    return { kind, id, data: data ?? null, at: state?.at ?? 1, dirty: state?.dirty ?? false };
+    return { kind, id, data: data ?? null, at: state?.at ?? 1, dirty: state?.dirty ?? false, base: state?.base };
   },
-  async put({ kind, id, data, at, dirty }: Entry) {
+  async put({ kind, id, data, at, dirty, base }: Entry) {
     const db = await database();
     if (kind === 'day') await db.put('days', data);
     else if (kind === 'workout') await db.put('workouts', data);
     else if (data === null) await db.delete('kv', kind);
     else await db.put('kv', data, kind);
-    await db.put('sync', { key: `${kind}:${id}`, kind, id, at, dirty });
+    await db.put('sync', { key: `${kind}:${id}`, kind, id, at, dirty, base });
   },
   async dirty() {
     const all = await (await database()).getAll('sync');
@@ -131,7 +138,8 @@ export const localStore: Local = {
     const db = await database();
     const key = `${entry.kind}:${entry.id}`;
     const state = await db.get('sync', key);
-    if (state && state.at === entry.at) await db.put('sync', { ...state, dirty: false });
+    // ce qui vient d'être envoyé devient la version commune, même si une nouvelle modification attend
+    if (state) await db.put('sync', { ...state, ...(entry.kind === 'settings' ? { base: entry.data } : {}), dirty: state.at === entry.at ? false : state.dirty });
   },
   async since() { return (await getMeta<string>('syncSince')) ?? null; },
   async setSince(value) { await setMeta('syncSince', value); },
@@ -149,6 +157,6 @@ export async function trackExisting() {
   for (const [kind, id] of keys) {
     const key = `${kind}:${id}`;
     const state = await db.get('sync', key);
-    await db.put('sync', { key, kind, id, at: state?.at ?? (kind === 'day' ? 0 : 1), dirty: true });
+    await db.put('sync', { ...state, key, kind, id, at: state?.at ?? (kind === 'day' ? 0 : 1), dirty: true });
   }
 }

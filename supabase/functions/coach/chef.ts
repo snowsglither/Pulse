@@ -33,7 +33,7 @@ export function forbidden(actions: any[], saved: Exclusions): { actions: any[]; 
   const out = actions.filter((a) => {
     if (a?.type !== 'recipe') return true;
     const names = [String(a.name ?? ''), ...(Array.isArray(a.ingredients) ? a.ingredients.map((i: any) => String(i?.food ?? '').replace(/_/g, ' ')) : [])];
-    const bad = (Array.isArray(a.ingredients) && a.ingredients.some((i: any) => foods.has(i?.food))) || names.some(hit);
+    const bad = (Array.isArray(a.ingredients) && a.ingredients.some((i: any) => foods.has(String(i?.food).split(' ')[0]))) || names.some(hit);
     if (bad) blocked.push(String(a.name ?? 'recette'));
     return !bad;
   });

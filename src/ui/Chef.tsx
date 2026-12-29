@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChefHat, Heart, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { addDays, shortDate } from '../core/date';
 import { RECIPES, RECIPE_BY_ID, registerRecipes } from '../data/recipes';
-import { adaptSteps, alternatives, applyStock, consume, foodFromCiqual, intent, parseStock, RAW_LABEL, readReplacement, readRequest, recipeCost, remember, substitute, suggest, taste, type Idea, type Request, type StockReading } from '../engine/chef';
+import { adaptDish, adaptSteps, alternatives, applyStock, consume, foodFromCiqual, intent, parseStock, RAW_LABEL, readDish, readReplacement, readRequest, recipeCost, remember, substitute, suggest, taste, type Idea, type Request, type StockReading } from '../engine/chef';
 import { foodExcluded, recipeAllowed, uid } from '../engine/generator';
 import { adaptRest, estimate, itemFromRow, journalMeal, parseMeal, recordMeal, searchCiqual, undoMeal, type CiqualRow, type Draft, type Parsed } from '../engine/journal';
 import { itemsTotals, mealTotals } from '../engine/nutrition';
@@ -10,7 +10,7 @@ import { CATALOGUE } from './Shopping';
 import { useStore } from '../state/store';
 import { getMeta } from '../storage/db';
 import { SLOT_LABEL, SLOTS, type Appliance, type Meal, type Recipe, type Slot } from '../types';
-import { Card, DateSwitch, euro, fmt, go, PageHead, parseNumber, Sheet, unitOf } from './common';
+import { Card, DateSwitch, euro, fmt, go, PageHead, parseNumber, Sheet, Targets, unitOf } from './common';
 import { PRESET } from './Goals';
 import { asset, Photo } from './visuals';
 import { ChefAi } from './ChefAi';
@@ -85,6 +85,17 @@ export function Chef() {
     const sentence = (preset ?? text).trim();
     if (!sentence) return;
     setAi(null);
+    const dish = view?.kind === 'ideas' ? readDish(sentence, foods) : null;
+    if (view?.kind === 'ideas' && dish && view.ideas[dish.index]) {
+      const old = view.ideas[dish.index];
+      const recipe = adaptDish(old.recipe, dish.food, dish.to, s, foods);
+      if (dish.gone) updateSettings((x) => ({ ...x, pantry: Object.fromEntries(Object.entries(x.pantry).filter(([id]) => id !== dish.food)) }));
+      if (recipe) setView({ ...view, ideas: view.ideas.map((i, n) => (n === dish.index ? { ...i, recipe, composed: true, missing: [], uses: recipe.items.map((x) => x.food) } : i)) });
+      const others = view.ideas.filter((i, n) => n !== dish.index && i.recipe.items.some((x) => x.food === dish.food)).length;
+      notify(`${recipe ? `Plat ${dish.index + 1} adapté` : `Le plat ${dish.index + 1} ne contient pas « ${foods[dish.food].name} » : il reste tel quel`}.${dish.gone ? ' Retiré du frigo.' : ''}${others ? ` ${others} autre(s) plat(s) en contiennent et n’ont pas été modifiés.` : ''}`);
+      setText('');
+      return;
+    }
     const what = intent(sentence);
     if (what === 'journal') readJournal(sentence);
     else if (what === 'stock') readStock(sentence);
@@ -149,6 +160,7 @@ export function Chef() {
   return (
     <div>
       <PageHead title="Chef"><DateSwitch date={date} /></PageHead>
+      <Targets />
       <Card title={<><ChefHat size={18} />Qu’est-ce qu’on fait ?</>}>
         <div className="chips chef-actions">{actions.map(([label, run]) => <button type="button" className="chip" key={label} onClick={run}>{label}</button>)}
           <button type="button" className="chip" onClick={() => show({ surprise: true, count: 1 })}>Surprends-moi</button></div>
@@ -160,7 +172,7 @@ export function Chef() {
         <p className="muted small">Recettes, frigo et journal fonctionnent sans IA et hors connexion.</p>
       </Card>
 
-      {ai && <ChefAi message={ai} date={date} onDone={() => setAi(null)} />}
+      {ai && <ChefAi message={ai} date={date} slot={slot} ideas={view?.kind === 'ideas' ? view.ideas.map((i) => i.recipe) : []} onDone={() => setAi(null)} />}
 
       <div ref={result} />
       {view?.kind === 'ideas' && (
@@ -307,6 +319,7 @@ function JournalDraft({ parsed, slot, onClose, onCancel }: { parsed: Parsed; slo
       {items.length > 0 && (
         <>
           <p><b>{fmt(total.kcal)} kcal · {fmt(total.p)} g de protéines</b>{total.low !== total.high && <span className="muted"> · estimation, probablement entre {fmt(total.low)} et {fmt(total.high)} kcal</span>}</p>
+          {items.some((i) => i.approx) && <p className="muted small">Portions supposées, faute de quantité : {items.filter((i) => i.approx).map((i) => `${i.text || i.name} ${fmt(i.grams)} ${i.unit} (portion usuelle choisie par PULSE)`).join(' ; ')}.</p>}
           {total.ask.length > 0 && <p className="muted small">Si tu peux, précise la quantité de : {total.ask.join(', ')}.</p>}
           <label className="field"><span>Enregistrer comme</span><select value={where} onChange={(e) => setWhere(e.target.value as Slot | '')}>
             <option value="">En plus des repas prévus</option>

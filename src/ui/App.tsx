@@ -3,6 +3,7 @@ import { CalendarDays, ChartNoAxesColumnIncreasing, Dumbbell, House, Settings as
 import { useStore } from '../state/store';
 import { useSync } from '../sync/useSync';
 import { Admin } from './Admin';
+import { BASE_FOODS } from '../data/foods';
 import { updateApp } from './common';
 import { Calendar } from './Calendar';
 import { Chef } from './Chef';
@@ -57,6 +58,12 @@ export function App() {
   const [page, setPage] = useState(route);
   const [online, setOnline] = useState(navigator.onLine);
   const [updated, setUpdated] = useState(false);
+  const [lost, setLost] = useState<string[]>([]);
+  useEffect(() => {
+    const conflict = (e: Event) => setLost((e as CustomEvent<string[]>).detail);
+    window.addEventListener('pulse-conflit', conflict);
+    return () => window.removeEventListener('pulse-conflit', conflict);
+  }, []);
   useEffect(() => {
     const worker = navigator.serviceWorker;
     if (!worker?.controller) return; // première installation : rien à recharger
@@ -91,6 +98,7 @@ export function App() {
       <main>
         {!online && <p className="offline" role="status">Hors connexion : l’application reste utilisable, tes données sont enregistrées sur l’appareil.</p>}
         {updated && <p className="note" role="status">Une nouvelle version de PULSE est prête. Tes données restent sur l’appareil. <button type="button" onClick={updateApp}>Mettre PULSE à jour</button></p>}
+        {lost.length > 0 && <p className="warning" role="alert"><span>Modifié sur deux appareils à la fois ; seule la version la plus récente est gardée pour : {lost.map((x) => x.replace(/: (.+)$/, (_, id) => `: ${BASE_FOODS.find((f) => f.id === id)?.name ?? id}`)).join(', ')}. Vérifie ces valeurs.</span><button type="button" onClick={() => setLost([])}>Vu</button></p>}
         <PageBoundary key={page}><Page /></PageBoundary>
       </main>
       <nav className="tabbar" aria-label="Navigation">

@@ -25,7 +25,7 @@ function device() {
     async get(kind, id) { const e = store.get(`${kind}:${id}`); return e ? structuredClone(e) : null; },
     async put(e) { store.set(`${e.kind}:${e.id}`, structuredClone(e)); },
     async dirty() { return [...store.values()].filter((e) => e.dirty).map((e) => structuredClone(e)); },
-    async clean(e) { const s = store.get(`${e.kind}:${e.id}`); if (s && s.at === e.at) s.dirty = false; },
+    async clean(e) { const s = store.get(`${e.kind}:${e.id}`); if (!s) return; if (e.kind === 'settings') s.base = structuredClone(e.data); if (s.at === e.at) s.dirty = false; },
     async since() { return since; },
     async setSince(v) { since = v; },
   };
@@ -108,5 +108,44 @@ describe('Chef et objectifs entre deux appareils', () => {
     await sync(phone.local, mine, { now: T });
     await sync(other.local, theirs, { first: true, now: T });
     expect(other.store.size).toBe(0);
+  });
+});
+
+describe('réglages modifiés sur deux appareils', () => {
+  const start = { pantry: { pates: 100 }, pantryExpiry: {}, favorites: ['x'], theme: 'dark', daily: { kcal: 2000 }, goalPlan: null };
+  async function pair() {
+    const cloud = server(), phone = device(), pc = device();
+    phone.store.set('settings:settings', { kind: 'settings', id: 'settings', data: structuredClone(start), at: T, dirty: true });
+    await sync(phone.local, cloud, { now: T });
+    await sync(pc.local, cloud, { first: true, now: T + 1 });
+    const edit = (d: ReturnType<typeof device>, patch: object, at: number) => {
+      const e = d.store.get('settings:settings')!;
+      d.store.set('settings:settings', { ...e, data: { ...(e.data as object), ...patch }, at, dirty: true });
+    };
+    const data = (d: ReturnType<typeof device>) => d.store.get('settings:settings')!.data as typeof start & Record<string, any>;
+    return { cloud, phone, pc, edit, data };
+  }
+  it('frigo : les ajouts des deux appareils sont gardés ; un même aliment changé deux fois est signalé', async () => {
+    const { cloud, phone, pc, edit, data } = await pair();
+    edit(pc, { pantry: { pates: 100, riz: 500, poulet: 300 }, favorites: ['x', 'pc'] }, T + 1000);
+    edit(phone, { pantry: { oeuf: 6, poulet: 800 }, favorites: ['x', 'tel'], theme: 'light' }, T + 2000);
+    await sync(pc.local, cloud, { now: T + 3000 });
+    const result = await sync(phone.local, cloud, { now: T + 4000 });
+    await sync(pc.local, cloud, { now: T + 5000 });
+    expect(data(pc).pantry).toEqual({ riz: 500, oeuf: 6, poulet: 800 });
+    expect(data(phone)).toEqual(data(pc));
+    expect(data(pc).favorites.sort()).toEqual(['pc', 'tel', 'x']);
+    expect(data(pc).theme).toBe('light');
+    expect(result.lost).toEqual(['frigo : poulet']);
+  });
+  it('deux objectifs différents : le plus récent l’emporte en entier, et c’est signalé', async () => {
+    const { cloud, phone, pc, edit, data } = await pair();
+    edit(pc, { daily: { kcal: 2500 }, goalPlan: { kind: 'lean-bulk' } }, T + 1000);
+    edit(phone, { daily: { kcal: 1800 }, goalPlan: { kind: 'seche-progressive' } }, T + 2000);
+    await sync(pc.local, cloud, { now: T + 3000 });
+    const result = await sync(phone.local, cloud, { now: T + 4000 });
+    expect(data(phone).daily).toEqual({ kcal: 1800 });
+    expect(data(phone).goalPlan).toEqual({ kind: 'seche-progressive' });
+    expect(result.lost).toEqual(['objectif']);
   });
 });

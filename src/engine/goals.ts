@@ -53,7 +53,7 @@ const trainingPerDay = (weight: number, sessions: number, minutes: number) => (5
 
 export function expenditure(i: GoalInputs) {
   const bmr = basalMetabolism(i);
-  const training = trainingPerDay(i.weight, clamp(i.sessions, 0, 7), clamp(i.minutes, 0, 150));
+  const training = i.trainingIncluded ? 0 : trainingPerDay(i.weight, clamp(i.sessions, 0, 7), clamp(i.minutes, 0, 150));
   return { bmr, training, tdee: bmr * dailyFactor(i.activity, i.steps) + training };
 }
 
@@ -125,12 +125,19 @@ export function planGoal(inputs: GoalInputs): Computation {
     const byDuration = high - (high - low) * clamp((length - 12) / 14, 0, 1);
     pace = i.pace != null ? clamp(i.pace, low, high) : byDuration;
     if (i.pace != null && Math.abs(i.pace - pace) > 1e-9) { notes.push(`Rythme ramené à ${fr(pace)} % par semaine : la plage retenue pour cet objectif est ${fr(low)} à ${fr(high)} %.`); adjusted = true; }
-    if (target != null && weeks != null) {
+    if (target != null && weeks != null && i.pace != null) {
+      // date et rythme saisis : le rythme l'emporte, et la personne le sait avant de valider
+      const needed = Math.abs(i.weight - target) / weeks / i.weight * 100;
+      if (Math.abs(needed - pace) > 0.03) {
+        notes.push(`Ta date et ton rythme se contredisent : la date demande ${fr(needed)} % par semaine, tu as choisi ${fr(i.pace)} %. PULSE retient le rythme (${fr(pace)} %) et recalcule la date. Pour garder la date, efface le rythme.`);
+        adjusted = true;
+      }
+    } else if (target != null && weeks != null) {
       const needed = Math.abs(i.weight - target) / weeks / i.weight * 100;
       if (needed > high + 1e-9) {
         pace = high;
-        const realistic = Math.ceil(Math.abs(i.weight - target) / (i.weight * high / 100));
-        notes.push(`Date irréaliste : il faudrait ${fr(needed)} % par semaine. PULSE garde ${fr(high)} % et vise ${fr(target)} kg vers le ${frDate(addDays(i.start, realistic * 7))}.`);
+        // la date atteignable est annoncée une seule fois, d'après les calories retenues
+        notes.push(`Date irréaliste : il faudrait ${fr(needed)} % par semaine. PULSE garde ${fr(high)} %.`);
         adjusted = true;
       } else pace = clamp(needed, Math.min(low, needed), high);
     }
@@ -159,7 +166,14 @@ export function planGoal(inputs: GoalInputs): Computation {
   let endEstimate: ISODate | null = i.end ?? null;
   let expectedWeight: number | null = null;
   if (meta.direction !== 'hold' && Math.abs(weeklyKg) >= 0.05) {
-    if (target != null) endEstimate = addDays(i.start, Math.ceil(Math.abs(i.weight - target) / Math.abs(weeklyKg)) * 7);
+    if (target != null) {
+      const exact = Math.abs((kcal - tdee) * 7 / KCAL_PER_KG);
+      const estimate = addDays(i.start, Math.ceil(Math.abs(i.weight - target) / exact - 0.5) * 7);
+      // un écart d'arrondi ne déplace pas la date demandée
+      const close = weeks != null && i.end && Math.abs(diffDays(estimate, i.end)) <= Math.max(10, weeks * 0.7);
+      endEstimate = close ? i.end! : estimate;
+      if (!close && i.end) { notes.push(`La date du ${frDate(i.end)} n’est pas tenue : avec ces calories, ${fr(target)} kg sont attendus vers le ${frDate(estimate)}.`); adjusted = true; }
+    }
     const span = endEstimate ? diffDays(endEstimate, i.start) / 7 : 12;
     expectedWeight = round(i.weight + weeklyKg * span, 0.5);
     if (target != null) expectedWeight = target;

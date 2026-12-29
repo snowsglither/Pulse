@@ -72,6 +72,12 @@ export function DateSwitch({ date }: { date: ISODate }) {
     </div>
   );
 }
+/** La même ligne sur chaque écran : les objectifs viennent d'une seule source. */
+export function Targets() {
+  const { data } = useStore();
+  const d = data.settings.daily;
+  return <p className="muted small targets">Objectif du jour : {fmt(d.kcal)} kcal · {d.proteinMin}–{d.proteinMax} g de protéines · {d.carbs} g de glucides · {d.fat} g de lipides</p>;
+}
 export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
   return <header className="page-head"><h1>{title}</h1>{children}</header>;
 }

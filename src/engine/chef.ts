@@ -265,6 +265,23 @@ export function substitute(recipe: Recipe, from: string, to: string | null, food
     cook: to ? Math.max(recipe.cook, cooking(foods[to])[0]) : recipe.cook, items, steps: [note, ...recipe.steps.filter((s) => !s.startsWith('Remplacement :') && !s.startsWith('Sans «')).map(rename)],
   };
 }
+/** « Je n'ai plus d'œufs, adapte le deuxième plat » : quel plat proposé, quel aliment, et par quoi. */
+export function readDish(sentence: string, foods: Record<string, Food>): { index: number; food: string; to?: string; gone: boolean } | null {
+  const t = plain(sentence);
+  const rank = t.match(/\b(premier|1er|deuxieme|second|2e|2eme|troisieme|3e|3eme)\s+(plat|recette|proposition|idee)/);
+  const [food, to] = findFoods(sentence, foods);
+  if (!rank || !food) return null;
+  return { index: /^(premier|1er)/.test(rank[1]) ? 0 : /^(deuxieme|second|2)/.test(rank[1]) ? 1 : 2, food, to, gone: /n'ai plus|plus (de |d')/.test(t) };
+}
+
+/** Un seul plat change. Le remplaçant vient du stock s'il y en a un du même rôle, sinon l'aliment est retiré. */
+export function adaptDish(recipe: Recipe, food: string, to: string | undefined, settings: Settings, foods: Record<string, Food>): Recipe | null {
+  if (!recipe.items.some((i) => i.food === food)) return null;
+  const free = (id: string) => foods[id] && id !== food && !recipe.items.some((i) => i.food === id) && !foodExcluded(id, foods, { ...settings, extendedFoods: true });
+  const next = to && free(to) ? to : Object.keys(settings.pantry).find((id) => free(id) && familyOf(foods[id]) === familyOf(foods[food]));
+  return substitute(recipe, food, next ?? null, foods);
+}
+
 /** Sans four, les consignes passent à l'airfryer ou à la poêle. */
 export function adaptSteps(recipe: Recipe, appliances: Appliance[]): string[] {
   if (appliances.includes('four') || !recipe.steps.some((s) => /four/i.test(s))) return recipe.steps;

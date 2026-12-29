@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultSettings } from '../src/data/defaults';
 import { foodTable } from '../src/data/foods';
 import { RECIPES, RECIPE_BY_ID } from '../src/data/recipes';
-import { adaptSteps, applyStock, consume, fromLibrary, intent, parseStock, readReplacement, readRequest, remember, substitute, suggest, taste } from '../src/engine/chef';
+import { adaptSteps, applyStock, consume, fromLibrary, adaptDish, intent, readDish, parseStock, readReplacement, readRequest, remember, substitute, suggest, taste } from '../src/engine/chef';
 import { emptyDay, makeMeal, recipeAllowed } from '../src/engine/generator';
 import { adaptRest, estimate, journalMeal, parseMeal, recordMeal, undoMeal, type CiqualRow } from '../src/engine/journal';
 import { dayTotals, itemsTotals, setStatus } from '../src/engine/nutrition';
@@ -162,6 +162,14 @@ describe('comprendre une demande', () => {
     expect(readReplacement('Je n’ai plus de poulet, mais j’ai de la dinde', foods)).toMatchObject({ from: 'poulet', to: 'dinde' });
     expect(readReplacement('Je n’aime pas les oignons', foods)).toMatchObject({ from: 'oignon', never: true });
     expect(readReplacement('Je n’ai pas de four, seulement un air fryer', foods).appliances).toEqual(['airfryer']);
+  });
+  it('adapte seulement le plat désigné', () => {
+    expect(readDish('Finalement, je n’ai plus d’œufs. Adapte le deuxième plat.', foods)).toMatchObject({ index: 1, food: 'oeuf', gone: true });
+    expect(readDish('Je n’ai plus d’œufs', foods)).toBeNull();
+    const recipe = { id: 'chef-x', name: 'Poêlée : poulet, riz, oeuf', slot: 'dinner' as const, protein: 'poulet', prep: 5, cook: 10, sauce: 'none' as const, steps: ['Cuire.'], economic: '', quick: '', items: [{ food: 'poulet', qty: 150, role: 'fixed' as const }, { food: 'riz', qty: 60, role: 'fixed' as const }, { food: 'oeuf', qty: 2, role: 'fixed' as const }] };
+    const mine = settings({ pantry: { poulet: 500, riz: 500, oeuf: 6 } });
+    expect(adaptDish(recipe, 'oeuf', undefined, mine, foods)!.items.map((i) => i.food)).toEqual(['poulet', 'riz']);
+    expect(adaptDish(recipe, 'dinde', undefined, mine, foods)).toBeNull();
   });
   it('lit les contraintes', () => {
     const r = readRequest('Propose-moi trois plats différents pour ce soir avec seulement ce que j’ai', foods);

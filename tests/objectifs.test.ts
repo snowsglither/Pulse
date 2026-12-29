@@ -5,6 +5,7 @@ import { foodTable } from '../src/data/foods';
 import { adjustPlan, applyPlan, basalMetabolism, comparePaces, dailyOf, mealTargets, planGoal, reviewProgress, weightTrend } from '../src/engine/goals';
 import { emptyDay, generate, makeMeal } from '../src/engine/generator';
 import { dayTotals, setStatus } from '../src/engine/nutrition';
+import { apply, describe as describeAction } from '../src/engine/coach';
 import { RECIPES } from '../src/data/recipes';
 import type { Day, GoalInputs, Settings } from '../src/types';
 
@@ -142,5 +143,17 @@ describe('ajustement selon les résultats', () => {
   it('tendance conforme : rien à changer', () => {
     const good = flat.map((_, i) => 90 + plan.weeklyKg * (i * 4) / 7);
     expect(reviewProgress(plan, logged(good), weeks(4)).status).toBe('dans la trajectoire');
+  });
+});
+
+describe('objectif proposé par le chat', () => {
+  it('annonce les mêmes calories que celles appliquées, durée comprise', () => {
+    const base = { kind: 'maintien' as const, start: '2026-11-01', age: 30, sex: 'homme' as const, height: 175, weight: 90, activity: 'faible' as const, sessions: 3, minutes: 45, constraints: [], trainingIncluded: false };
+    const settings = applyPlan(defaultSettings(), planGoal(base), '2026-11-01');
+    const world = { settings, days: {}, workouts: [], foods: foodTable(), today: '2027-02-01' };
+    for (const weeks of [12, 26]) {
+      const action = { type: 'goal' as const, goal: 'seche' as const, weeks };
+      expect(describeAction(action, world)).toContain(`→ ${apply([action], world).settings.daily.kcal} kcal`);
+    }
   });
 });

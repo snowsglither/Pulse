@@ -1,12 +1,13 @@
 /** Synchronisation indépendante de l’interface et de Supabase (testable avec de faux appareils). */
 import type { Day, Meal, Slot } from '../types';
+import { mergeSettings } from './merge';
 
 export type Kind = 'settings' | 'day' | 'workout' | 'active';
 export interface Row { kind: Kind; id: string; data: unknown; modified_at: string }
 export interface RemoteRow extends Row { synced_at: string }
 export interface Remote { pull(since: string | null): Promise<RemoteRow[]>; push(rows: Row[]): Promise<void> }
 /** at : date de la dernière modification faite à la main (0 = menu généré automatiquement). */
-export interface Entry { kind: Kind; id: string; data: unknown; at: number; dirty: boolean }
+export interface Entry { kind: Kind; id: string; data: unknown; at: number; dirty: boolean; /** Réglages : dernière version commune avec le serveur. */ base?: unknown }
 export interface Local {
   get(kind: Kind, id: string): Promise<Entry | null>;
   put(entry: Entry): Promise<void>;
@@ -43,13 +44,14 @@ export async function sync(local: Local, remote: Remote, { first = false, now = 
   const since = first ? null : await local.since();
   const rows = await remote.pull(since);
   let changed = 0, latest = since;
+  const lost: string[] = [];
   for (const row of rows) {
     if (!latest || row.synced_at > latest) latest = row.synced_at;
     const remoteAt = Date.parse(row.modified_at);
     const mine = await local.get(row.kind, row.id);
     const takeRemote = async () => {
       if (!mine || !same(mine.data, row.data)) changed++;
-      await local.put({ kind: row.kind, id: row.id, data: row.data, at: remoteAt, dirty: false });
+      await local.put({ kind: row.kind, id: row.id, data: row.data, at: remoteAt, dirty: false, ...(row.kind === 'settings' ? { base: row.data } : {}) });
     };
     if (!mine) await takeRemote();
     else if (same(mine.data, row.data)) await takeRemote();
@@ -60,6 +62,15 @@ export async function sync(local: Local, remote: Remote, { first = false, now = 
         if (!same(merged, mine.data)) changed++;
         await local.put({ ...mine, data: merged, at: Math.max(now, remoteAt + 1), dirty: true });
       }
+    } else if (row.kind === 'settings' && !first && mine.dirty && mine.base) {
+      const merged = mergeSettings(mine.base as Record<string, unknown>, mine.data as Record<string, unknown>, row.data as Record<string, unknown>, mine.at > remoteAt);
+      lost.push(...merged.lost);
+      if (same(merged.data, row.data)) await takeRemote();
+      else {
+        if (!same(merged.data, mine.data)) changed++;
+        // la date reste celle de la vraie modification (sinon une simple synchronisation la ferait paraître plus récente)
+        await local.put({ ...mine, data: merged.data, base: row.data, at: Math.max(mine.at, remoteAt + 1), dirty: true });
+      }
     } else if (first || remoteAt >= mine.at) await takeRemote();
     else await local.put({ ...mine, dirty: true });
   }
@@ -69,5 +80,5 @@ export async function sync(local: Local, remote: Remote, { first = false, now = 
     for (const entry of pending) await local.clean(entry);
   }
   if (latest) await local.setSince(latest);
-  return { pulled: changed, pushed: pending.length };
+  return { pulled: changed, pushed: pending.length, lost };
 }

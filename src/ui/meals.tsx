@@ -138,7 +138,7 @@ export function MealSheet({ target, onClose }: { target: MealRef; onClose: () =>
             <label key={i} className="field"><span>{item.name} (g) · {item.source}</span>
               <input type="number" min={1} max={3000} defaultValue={item.grams} onBlur={(e) => {
                 const grams = Math.min(3000, Math.max(1, Math.round(Number(e.target.value) || item.grams)));
-                if (grams !== item.grams) save(logMeal(meal.name, meal.manual!.items!.map((x, n) => (n === i ? { ...x, grams } : x)), meal.uid));
+                if (grams !== item.grams) save({ ...logMeal(meal.name, meal.manual!.items!.map((x, n) => (n === i ? { ...x, grams, approx: false } : x)), meal.uid), replaced: meal.replaced });
               }} /></label>
           ))}
         </>

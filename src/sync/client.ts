@@ -39,14 +39,18 @@ const remote: Remote = {
 };
 
 export const linkedUser = () => getMeta<string>('syncUser');
-let running: Promise<{ pulled: number; pushed: number }> | null = null;
+let running: Promise<{ pulled: number; pushed: number; lost: string[] }> | null = null;
 /** Une seule synchronisation à la fois. Ne fait rien tant que l’appareil n’est pas rattaché au compte connecté. */
 export async function syncNow(session: Session | null, first = false) {
   if (!session || !navigator.onLine) return null;
   if (first) {
     await trackExisting();
   } else if ((await linkedUser()) !== session.user.id) return null;
-  running ??= sync(localStore, remote, { first }).finally(() => { running = null; });
+  running ??= sync(localStore, remote, { first }).then((r) => {
+    // ce que la fusion n'a pas pu garder reste affiché jusqu'à ce qu'on l'ait lu
+    if (r.lost.length) window.dispatchEvent(new CustomEvent('pulse-conflit', { detail: r.lost }));
+    return r;
+  }).finally(() => { running = null; });
   const result = await running;
   if (first) await setMeta('syncUser', session.user.id);
   await setMeta('lastSync', new Date().toISOString());

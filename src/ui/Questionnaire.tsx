@@ -77,7 +77,7 @@ export function Questionnaire() {
         {current === 'niveau' && <>
           {pick('level', 'Niveau sportif', [['debutant', 'Débutant'], ['intermediaire', 'Intermédiaire'], ['avance', 'Avancé']])}
           {pick('difficulty', 'Difficulté souhaitée', [['douce', 'Tout en douceur'], ['normale', 'Normale'], ['soutenue', 'Soutenue']])}
-          {pick('activity', 'Activité quotidienne', [['faible', 'Surtout assis'], ['moyenne', 'Un peu en mouvement'], ['elevee', 'Très actif']])}
+          {pick('activity', 'Activité quotidienne, hors séances de sport', [['faible', 'Surtout assis'], ['moyenne', 'Un peu en mouvement'], ['elevee', 'Très actif']])}
           <label className="field wide"><span>{a.level === 'debutant' ? 'As-tu déjà fait du sport ? (facultatif)' : 'Ton expérience en musculation (années, mouvements maîtrisés)'}</span><textarea rows={3} maxLength={400} value={a.experience} onChange={(e) => set({ experience: e.target.value })} /></label>
         </>}
         {current === 'temps' && <>
