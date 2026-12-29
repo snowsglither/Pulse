@@ -176,7 +176,8 @@ Deno.serve(async (req) => {
       retries++;
     }
     let args = parse(proposal?.function.arguments);
-    const unusable = () => !proposal && (leaked(result) || !String(result.message?.content ?? '').trim());
+    const actionsOf = () => { const list = parse(args.actions); return Array.isArray(list) ? list : []; };
+    const unusable = () => (!proposal && (leaked(result) || !String(result.message?.content ?? '').trim())) || (body.task === 'programme' && !actionsOf().length);
     if (unusable()) {
       // dernier recours quand l'appel d'outil n'est pas lisible : la même proposition en JSON, sans outil
       const response = await fetch('https://ollama.com/api/chat', {
@@ -190,11 +191,12 @@ Deno.serve(async (req) => {
         const text = String(extra.message?.content ?? '');
         args = parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
       }
-      if (!Array.isArray(args.actions)) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
+      if (!actionsOf().length && !String(args.explication ?? '').trim()) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
     }
-    const named = (Array.isArray(args.actions) ? args.actions : []).map(unwrap);
+    const named = actionsOf().map(unwrap);
     const logged = resolveLogs(named, found);
-    const note = logged.missing.length ? ` Sans valeurs fiables, non comptés : ${logged.missing.join(', ')}.` : '';
+    const note = (logged.missing.length ? ` Sans valeurs fiables, non comptés : ${logged.missing.join(', ')}.` : '')
+      + (body.task === 'programme' && !logged.actions.length ? ' (Aucune séance n’a pu être préparée : réessaie.)' : '');
     await save(true);
     return reply(200, {
       usage: { ...usage, cost: cost(usage.prompt, usage.completion) },
