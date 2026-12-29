@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { shortDate } from '../core/date';
 import { EXERCISE_BY_ID } from '../data/exercises';
+import { tidy } from '../engine/coach';
 import { SESSION_NAMES } from '../engine/calendar';
 import { createWorkout } from '../engine/training';
 import { uid } from '../engine/generator';
@@ -58,7 +59,7 @@ export function Together() {
         task: 'together', message: `Prépare la séance commune du ${s.date} (${s.minutes} min). Réponds avec une action adjust pour cette date.`,
         context: { seance: s.code, lieu: s.location, minutes: s.minutes, exercices: options, participants: participants.filter((p) => p.status === 'accepted' && p.share.ia).map(({ share: { ia: _, ...share } }, i) => ({ personne: i + 1, ...share })) },
       });
-      const exercises: any[] = result.actions.find((a) => a?.type === 'adjust')?.exercises ?? [];
+      const exercises: any[] = result.actions.map(tidy).find((a) => a?.type === 'adjust')?.exercises ?? [];
       const plan = exercises.flatMap((x) => {
         const slot = options.find((o) => o.slot === x.slot);
         const sets = Math.round(Number(x.sets));

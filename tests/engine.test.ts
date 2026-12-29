@@ -8,6 +8,7 @@ import { foodTable } from '../src/data/foods';
 import { POSES } from '../src/data/poses';
 import { RECIPE_BY_ID, RECIPES } from '../src/data/recipes';
 import { SESSIONS } from '../src/data/sessions';
+import { tidy } from '../src/engine/coach';
 import { adjacencyWarning, cycleFor, moveSession, planFor, resetSession, SESSION_NAMES, setSession, stepTarget, suggestSession, weighDue } from '../src/engine/calendar';
 import { emptyDay, foodExcluded, generate, makeMeal, recipeAllowed, type Context } from '../src/engine/generator';
 import { allMeals, dayTotals, mealTotals, proteinState, setStatus } from '../src/engine/nutrition';
@@ -36,6 +37,21 @@ describe('catalogue', () => {
       for (const i of r.items) expect(foods[i.food], `${r.id} ${i.food}`).toBeDefined();
       // catalogue d'origine seulement : les ajouts sont vérifiés par les tests de régimes
       if (!r.id.startsWith('x') && !r.items.some((i) => i.food === 'whey')) expect(recipeAllowed(r, foods, settings), r.id).toBe(true);
+    }
+  });
+  it('une séance adaptée ne garde que les exercices listés', () => {
+    const full = resolveSession('B', 'gym', '2027-01-04', settings);
+    const kept = full.slice(0, 2).map((r) => ({ slot: r.slot, exercise: r.exercise.id, sets: 2, reps: '10' }));
+    expect(resolveSession('B', 'gym', '2027-01-04', settings, {}, { exercises: kept }).map((r) => r.slot)).toEqual(kept.map((k) => k.slot));
+  });
+  it('aucune séance ne répète un exercice, même sans matériel', () => {
+    for (const equipment of [[], ['chaise'], settings.equipment]) {
+      for (const code of Object.keys(SESSIONS) as SessionCode[]) {
+        for (const place of ['home', 'gym'] as const) {
+          const ids = resolveSession(code, place, '2027-01-04', { ...settings, equipment }).map((r) => r.exercise.id);
+          expect(new Set(ids).size, `${code} ${place} ${equipment.length}`).toBe(ids.length);
+        }
+      }
     }
   });
   it('chaque exercice de séance existe, avec schéma et variante plus facile', () => {
@@ -289,3 +305,12 @@ describe('entraînement', () => {
   });
 });
 
+
+describe('mise en forme des propositions du coach', () => {
+  it('retrouve le type évident, les répétitions et l’identifiant d’un exercice', () => {
+    expect(tidy({ date: '2027-01-04', slot: 'dinner', recipe: 'd-riz-thon' }).type).toBe('meal');
+    expect(tidy({ week: [] }).type).toBe('week');
+    expect(tidy({ exercises: [{ exercise: 'Dead bug', reps: '3×8' }] })).toMatchObject({ type: 'adjust', exercises: [{ exercise: 'dead-bug', reps: '8' }] });
+    expect(tidy({ date: '2027-01-04' }).type).toBeUndefined();
+  });
+});

@@ -52,7 +52,7 @@ export function Coach() {
       const programme = /semaine type|programme/i.test(text);
       const context = { ...buildContext(world, date, programme), formeDuJour: { minutes, fatigue, lieu: location } };
       const result = await invoke<{ text: string; actions: unknown[] }>('coach', { task: programme ? 'programme' : 'chat', message: text, context, history });
-      const actions = validate(result.actions, world);
+      const actions = validate(result.actions, world, date);
       setProposals(actions.map((action) => ({ action, keep: true })));
       updateSettings((s) => ({ ...s, coachHistory: [...s.coachHistory, { role: 'user' as const, text }, { role: 'assistant' as const, text: result.text || 'Voici ma proposition.' }].slice(-20) }));
       if (result.actions.length && !actions.length) notify('La proposition ne respectait pas tes règles : elle a été écartée.');

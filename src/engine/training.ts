@@ -35,8 +35,9 @@ function fitTime(list: Resolved[], minutes: number): Resolved[] {
 
 export function resolveSession(code: SessionCode, location: Location, date: ISODate, settings: Settings, swaps: Record<string, string> = {}, adjust?: Adjust): Resolved[] {
   const out: Resolved[] = [];
+  const used = new Set<string>(); // jamais deux fois le même exercice dans une séance
   SESSIONS[code].forEach((def, slot) => {
-    const options = slotOptions(def, location, settings);
+    const options = slotOptions(def, location, settings).filter((x) => !used.has(x.id));
     if (!options.length) return;
     const listed = options.filter((x) => def[location].includes(x.id));
     let exercise = listed[0] ?? options[0];
@@ -46,6 +47,7 @@ export function resolveSession(code: SessionCode, location: Location, date: ISOD
     const chosen = options.find((x) => x.id === swaps[key]) ?? options.find((x) => x.id === planned?.exercise)
       ?? options.find((x) => x.id === settings.preferred[key]) ?? listed.find((x) => settings.likedExercises.includes(x.id));
     if (chosen) exercise = chosen;
+    used.add(exercise.id);
     const tableDose = location === 'home' ? def.homeDose : def.gymDose;
     const dose = exercise.id === def[location][0] && tableDose ? tableDose : exercise.dose;
     let { sets, reps } = parseDose(dose);
@@ -59,8 +61,10 @@ export function resolveSession(code: SessionCode, location: Location, date: ISOD
       replaced: !def[location].length || !listed.some((x) => x.id === def[location][0]),
     });
   });
+  // une séance adaptée liste tout ce qu'on garde : les autres positions sont retirées
+  const kept = adjust?.exercises?.length ? out.filter((r) => adjust.exercises!.some((x) => x.slot === r.slot)) : out;
   const minutes = adjust?.minutes ?? settings.profile?.minutes;
-  return minutes ? fitTime(out, minutes) : out;
+  return minutes ? fitTime(kept, minutes) : kept;
 }
 
 /** Dernière performance de la variante exacte : jamais de comparaison entre mouvements différents. */

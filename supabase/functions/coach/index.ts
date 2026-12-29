@@ -28,12 +28,12 @@ const TOOL = {
           items: {
             type: 'object', required: ['type'],
             properties: {
-              type: { type: 'string', enum: ['session', 'move', 'adjust', 'meal', 'week'] },
-              date: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' },
+              type: { type: 'string', enum: ['session', 'move', 'adjust', 'meal', 'week'], description: 'session : ajouter, remplacer ou annuler (code « aucune ») la séance d’une date, avec son lieu. move : déplacer une séance existante de from vers to. adjust : adapter les exercices ou la durée d’une séance. meal : changer un repas. week : semaine type.' },
+              date: { type: 'string', description: 'AAAA-MM-JJ, toujours indiquée' }, from: { type: 'string' }, to: { type: 'string' },
               code: { type: 'string', description: 'A, B, C, D, E1, E2, E3 ou aucune' },
               location: { type: 'string', enum: ['home', 'gym'] },
               minutes: { type: 'number' }, fatigue: { type: 'number' },
-              exercises: { type: 'array', items: { type: 'object', properties: { slot: { type: 'number' }, exercise: { type: 'string' }, sets: { type: 'number' }, reps: { type: 'string' } } } },
+              exercises: { type: 'array', description: 'Liste COMPLÈTE des exercices de la séance adaptée : ceux absents sont retirés.', items: { type: 'object', properties: { slot: { type: 'number' }, exercise: { type: 'string' }, sets: { type: 'number' }, reps: { type: 'string' } } } },
               slot: { type: 'string', enum: ['breakfast', 'lunch', 'dinner'] }, recipe: { type: 'string' },
               week: { type: 'array', items: { type: 'string' }, description: '7 valeurs du lundi au dimanche : code de séance ou aucune' },
             },
@@ -43,6 +43,8 @@ const TOOL = {
     },
   },
 };
+
+const leaked = (r: any) => !r.message?.tool_calls?.length && /<call:|<tool_call|<\|/.test(r.message?.content ?? '');
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -82,26 +84,34 @@ Deno.serve(async (req) => {
   const history = (Array.isArray(body.history) ? body.history.slice(-6) : [])
     .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.text).slice(0, 800) }));
   try {
-    const response = await fetch('https://ollama.com/api/chat', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(120000),
-      body: JSON.stringify({
-        model: MODEL, stream: false, think: true, options: { num_predict: task.maxTokens }, tools: [TOOL],
-        messages: [
-          { role: 'system', content: SYSTEM },
-          { role: 'system', content: `Données : ${JSON.stringify(body.context ?? {})}` },
-          ...history,
-          { role: 'user', content: body.message },
-        ],
-      }),
+    const payload = JSON.stringify({
+      model: MODEL, stream: false, think: true, options: { num_predict: task.maxTokens }, tools: [TOOL],
+      messages: [
+        { role: 'system', content: SYSTEM },
+        { role: 'system', content: `Données : ${JSON.stringify(body.context ?? {})}` },
+        ...history,
+        { role: 'user', content: body.message },
+      ],
     });
-    if (!response.ok) await admin.from('ai_usage').update({ cost_usd: 0 }).eq('id', reserved.data); // refusé par Ollama : rien n'est facturé
-    if (!response.ok) return reply(502, { error: response.status === 402 || response.status === 429 ? 'crédit épuisé' : 'modèle indisponible' });
-    const result = await response.json();
+    const usage = { prompt: 0, completion: 0 };
+    let result: any;
+    // Gemma écrit parfois l'appel d'outil en texte au lieu de l'appeler : un seul nouvel essai
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch('https://ollama.com/api/chat', {
+        method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000), body: payload,
+      });
+      if (!response.ok) {
+        if (!attempt) await admin.from('ai_usage').update({ cost_usd: 0 }).eq('id', reserved.data); // refusé par Ollama : rien n'est facturé
+        return reply(502, { error: response.status === 402 || response.status === 429 ? 'crédit épuisé' : 'modèle indisponible' });
+      }
+      result = await response.json();
+      usage.prompt += result.prompt_eval_count ?? 0;
+      usage.completion += result.eval_count ?? 0;
+      if (!leaked(result)) break;
+    }
+    if (leaked(result)) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
     let args = result.message?.tool_calls?.[0]?.function?.arguments;
     if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = undefined; } }
-    const usage = { prompt: result.prompt_eval_count ?? 0, completion: result.eval_count ?? 0 };
     const spent = cost(usage.prompt, usage.completion);
     await admin.from('ai_usage').update({ ok: true, prompt_tokens: usage.prompt, completion_tokens: usage.completion, cost_usd: spent }).eq('id', reserved.data);
     return reply(200, {
