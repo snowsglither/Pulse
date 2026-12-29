@@ -146,12 +146,12 @@ Deno.serve(async (req) => {
     };
     let result: any;
     let proposal: any;
-    let retried = false;
-    for (let round = 0; round < ROUNDS; round++) {
+    let retries = 0;
+    for (let round = 0; round < ROUNDS + retries; round++) {
       const response = await fetch('https://ollama.com/api/chat', {
         method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000),
         // au dernier tour, plus de recherche : il faut conclure
-        body: JSON.stringify({ model: MODEL, stream: false, think: true, options: { num_predict: task.maxTokens }, tools: round < ROUNDS - 1 ? [...LOOKUPS, TOOL] : [TOOL], messages }),
+        body: JSON.stringify({ model: MODEL, stream: false, think: retries === 0, options: { num_predict: task.maxTokens }, tools: round < ROUNDS - 1 && !retries ? [...LOOKUPS, TOOL] : [TOOL], messages }),
       });
       if (!response.ok) {
         await save(false); // un appel refusé par Ollama n'est pas facturé ; les tours précédents le sont
@@ -169,13 +169,13 @@ Deno.serve(async (req) => {
         for (const c of searches) messages.push({ role: 'tool', tool_name: c.function.name, content: await lookup(c.function.name, parse(c.function.arguments)) });
         continue;
       }
-      // Gemma écrit parfois l'appel d'outil en texte, ou ne conclut pas après ses recherches : un seul nouvel essai
+      // Gemma écrit parfois l'appel d'outil en texte, ou rend une réponse vide : deux nouveaux essais, sans réflexion longue
       const silent = !String(result.message?.content ?? '').trim();
-      if ((!leaked(result) && !silent) || retried) break;
+      if ((!leaked(result) && !silent) || retries >= 2) break;
       if (silent) messages.push({ role: 'user', content: 'Conclus maintenant avec l’outil « proposer ».' });
-      retried = true;
+      retries++;
     }
-    if (leaked(result) && !proposal) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
+    if (!proposal && (leaked(result) || !String(result.message?.content ?? '').trim())) result.message.content = 'Je n’ai pas réussi à préparer la proposition. Reformule ta demande.';
     const args = parse(proposal?.function.arguments);
     const named = (Array.isArray(args.actions) ? args.actions : []).map(unwrap);
     const logged = resolveLogs(named, found);

@@ -97,6 +97,8 @@ export function buildContext(world: World, focus: ISODate) {
   const focusDay = world.days[focus];
   return {
     aujourdhui: today, jourConcerne: focus,
+    // « samedi » → sa date : le modèle se trompe quand il doit la calculer
+    prochainsJours: Object.fromEntries(Array.from({ length: 7 }, (_, i) => addDays(today, i + 1)).map((d) => [WEEKDAYS[(new Date(`${d}T12:00:00`).getDay() + 6) % 7], d])),
     creneaux: { breakfast: 'déjeuner, le matin', lunch: 'dîner, à midi', dinner: 'souper, le soir' },
     objectif: settings.profile?.goal ?? settings.cycles.at(-1)?.goal ?? 'maintien',
     objectifsPrecedents: settings.cycles.map((c) => `${c.start} : ${GOAL_LABEL[c.goal]}`),
