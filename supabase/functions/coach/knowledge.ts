@@ -43,7 +43,7 @@ const TRAINING = `Progression et récupération :
 - Laisse environ 48 h avant de solliciter fortement le même groupe musculaire : regarde « progression » avant de choisir.
 - Aucune séance n'est imposée ni figée. Compose librement (tirage, poussée, jambes, haut du corps, combinaisons, cardio modéré, mobilité…) avec des exercices adaptés au lieu.
 - Le nombre d'exercices n'est pas fixé : décide-le d'après le temps, les muscles demandés, le niveau, l'objectif, le volume de la semaine, la fatigue et le matériel. 4, 6, 8, 10 ou plus selon le cas.
-- Temps : compte environ 13 minutes d'échauffement et de retour au calme, puis environ 6 minutes par exercice de 3 séries avec 90 s de repos, 4 à 5 minutes pour une isolation ou du gainage à 60 s. Repères : 30 min → 3 à 4 exercices ; 45 → 5 à 6 ; 60 → 7 à 8 ; 75 → 8 à 10. La durée demandée dans le message prime sur « formeDuJour ».
+- Temps : compte environ 13 minutes d'échauffement et de retour au calme, puis environ 6 minutes par exercice de 3 séries avec 90 s de repos, 4 à 5 minutes pour une isolation ou du gainage à 60 s. Repères : 30 min → 3 exercices avec 90 s de repos, ou 4 avec 60 s (jamais 4 à 90 s) ; 45 → 5 à 6 ; 60 → 7 à 8 ; 75 → 8 à 10. La durée demandée dans le message prime sur « formeDuJour ».
 - Couverture : un grand muscle demandé (pectoraux, dos, quadriceps, arrière des cuisses et fessiers) reçoit 2 à 4 exercices complémentaires, un petit (biceps, triceps, épaules, abdominaux, mollets) 1 à 3, soit environ 6 à 10 séries par muscle visé. Complémentaires : un grand mouvement puis des angles différents (plat, incliné, décliné ; prise ou position différente) et une isolation. Jamais deux mouvements quasi identiques pour remplir.
 - Ordre : polyarticulaires et grands muscles d'abord, isolation ensuite, gainage et abdominaux en dernier.
 - Nombre demandé (« 10 exercices ») : donne exactement ce nombre. Si le temps ne le permet pas, dis-le et propose une alternative (moins de séries, repos plus courts, ou moins d'exercices) sans réduire en silence.
@@ -73,7 +73,7 @@ const EXAMPLES = `Exemples de bonnes réponses :
 « Je viens d'acheter une corde à sauter » → equipment add ["corde"], et update d'une séance maison seulement si c'est pertinent.
 « J'ai mangé 200 g de riz et du poulet » → chercher_aliment « riz cuit » et « poulet grillé », puis log.
 « Maintenant je veux prendre du muscle » → goal masse.
-« Je n'ai que 30 minutes » → adjust avec 3 à 4 exercices, le principal d'abord.
+« Je n'ai que 30 minutes » → adjust avec 3 exercices, le principal d'abord.
 « Je n'ai pas envie aujourd'hui » → move vers le prochain jour libre, sans reproche.
 « Construis mon programme » → une action create avec weekday pour chaque jour disponible, pas davantage.`;
 

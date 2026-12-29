@@ -158,7 +158,7 @@ export function tidy(raw: unknown): any {
       : has('exercises') ? 'adjust' : 'code' in item ? 'session' : undefined);
   const exercises = Array.isArray(item.exercises) ? item.exercises.map((x: any) => ({
     ...x, exercise: EXERCISE_BY_ID[x?.exercise] ? x.exercise : EXERCISES.find((e) => e.name === x?.exercise)?.id ?? x?.exercise,
-    reps: String(x?.reps ?? '').replace(/^\s*\d\s*[×x]\s*/, ''),
+    reps: String(x?.reps ?? '').replace(/^\s*\d\s*[×x]\s*/, '').replace(/\s*(par|de chaque) (côté|jambe|bras)\s*$/i, ''),
   })) : item.exercises;
   return { ...item, type, exercises };
 }
@@ -366,6 +366,8 @@ const ASKED: [RegExp, string, (e: Exercise) => boolean][] = [
 ];
 /** Mouvements qui demandent le plus : à placer avant l'isolation et le gainage. */
 const COMPOUND = new Set(['squat', 'fente', 'charniere', 'poussee', 'pousseeV', 'tirageV', 'tirageH', 'developpe']);
+// à plat, incliné ou décliné : des angles complémentaires, pas un doublon
+const angle = (e: Exercise) => plain(e.name).match(/inclin|declin/)?.[0] ?? '';
 const count = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 /**
  * Vérifie une proposition de séance face à la demande, avant que la personne l'accepte. Ne coûte aucun appel.
@@ -392,7 +394,8 @@ export function review(message: string, raw: unknown, actions: Action[], world?:
   const number = Number(asked.match(/(\d{1,2}) (autres? |nouveaux? )?exercices?/)?.[1]);
   const adding = /\b(ajoute|ajouter|rajoute|encore|complete)\b/.test(asked);
   for (const { items, added, date } of sessions) {
-    const list = items.map((i) => ({ exercise: exerciseOf(i.exercise), sets: i.sets, reps: i.reps }));
+    // avec le repos proposé, pas celui de la fiche : c'est lui qui sera appliqué
+    const list = items.map((i) => { const e = exerciseOf(i.exercise); const rest = (i as SessionItem).rest; return { exercise: rest == null ? e : { ...e, rest }, sets: i.sets, reps: i.reps }; });
     const got = adding && added ? added.length : items.length;
     if (number && sessions.length === 1 && got !== number) notes.push(`${count(number, 'exercice')} demandés, ${got} proposés.`);
     const length = totalMinutes(list);
@@ -405,7 +408,7 @@ export function review(message: string, raw: unknown, actions: Action[], world?:
       if (thin.length) notes.push(`Un seul exercice pour : ${thin.join(', ')}.`);
     }
     const close = list.flatMap((x, i) => list.slice(i + 1).filter((y) => PATTERN[x.exercise.id] && PATTERN[x.exercise.id] === PATTERN[y.exercise.id]
-      && x.exercise.muscles[0] === y.exercise.muscles[0] && x.exercise.equipment[0] === y.exercise.equipment[0]).map((y) => `${x.exercise.name} / ${y.exercise.name}`));
+      && x.exercise.muscles[0] === y.exercise.muscles[0] && x.exercise.equipment[0] === y.exercise.equipment[0] && angle(x.exercise) === angle(y.exercise)).map((y) => `${x.exercise.name} / ${y.exercise.name}`));
     if (close.length) notes.push(`Mouvements très proches : ${close.join(' ; ')}.`);
     const firstCore = list.findIndex((x) => x.exercise.muscles[0] === 'abdos' || x.exercise.muscles[0] === 'obliques');
     if (firstCore >= 0 && list.slice(firstCore + 1).some((x) => COMPOUND.has(PATTERN[x.exercise.id] ?? ''))) notes.push('Ordre à revoir : du gainage précède un grand mouvement.');

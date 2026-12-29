@@ -96,6 +96,15 @@ describe('contrôle avant proposition', () => {
     expect(notes).toMatch(/seulement, échauffement compris, pour 75 min/);
     expect(notes).toContain('Séries par muscle : pectoraux 3');
   });
+  it('compte le repos proposé, et ne prend pas un développé incliné pour un doublon', () => {
+    const w = world();
+    const four = [...here(w, 'pectoraux', 2), ...here(w, 'dos', 2)];
+    const actions = validate([{ type: 'create', name: 'T', location: 'gym', date: today, exercises: four.map((e) => ({ ...line(e), rest: 180 })) }], w);
+    expect(review('séance de 30 min', [], actions, w, today).join()).toContain('pour 30 min demandées');
+    const press = EXERCISES.filter((e) => ['developpe-halteres', 'developpe-incline'].includes(e.id));
+    expect(press).toHaveLength(2);
+    expect(review('pectoraux', [], propose(w, press), w, today).join()).not.toContain('très proches');
+  });
   it('signale un dépassement de durée et le muscle travaillé la veille', () => {
     const w = world();
     const ids = [...here(w, 'pectoraux', 3), ...here(w, 'biceps', 3)];
