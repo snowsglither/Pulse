@@ -43,8 +43,8 @@ describe('séances personnalisées', () => {
   });
   it('résumé : effort et pauses d’après les séries réelles', () => {
     const { list } = adaptSession(IDS.cardio, 'home', '2026-12-30', settings());
-    expect(summarize(list)).toMatchObject({ count: 1, effortMin: 15, pauseMin: 4, minutes: 20, dominant: 'Cardio' });
-    expect(sessionInfo(IDS.cardio, settings())).toMatchObject({ minutes: 20, dominant: 'Cardio' });
+    expect(summarize(list)).toMatchObject({ count: 1, effortMin: 15, pauseMin: 4, minutes: 19, dominant: 'Cardio' });
+    expect(sessionInfo(IDS.cardio, settings())).toMatchObject({ minutes: 19, dominant: 'Cardio' });
   });
   it('proposition du coach : muscles manquants, exercices écartés et durée signalés', () => {
     const raw = [{ type: 'create', name: 'Jambes, bras, pecs', location: 'gym', exercises: [{ exercise: 'presse-cuisses', sets: 8, reps: '10' }, { exercise: 'corde-a-sauter', sets: 2, reps: '60 s' }, { exercise: 'leg-curl', sets: 8, reps: '10' }] }];

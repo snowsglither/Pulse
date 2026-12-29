@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { shortDate } from '../core/date';
 import { EXERCISE_BY_ID, exerciseOf, EXERCISES } from '../data/exercises';
-import { tidy } from '../engine/coach';
+import { choices, tidy } from '../engine/coach';
 import { sessionChoices, sessionInfo } from '../engine/calendar';
 import { summarize, available, createWorkout, fits } from '../engine/training';
 import { uid } from '../engine/generator';
@@ -52,21 +52,32 @@ export function Together() {
     const exercises = EXERCISES.filter((e) => !e.source && fits(e, s.location) && available(e, data.settings)) // l'invité n'a pas mes fiches de bibliothèque
      .map((e) => `${e.id} | ${e.name} | ${e.muscles.join(', ')}`);
     try {
-      const result = await invoke<{ text: string; actions: any[] }>('coach', {
-        task: 'together', message: `Prépare la séance commune du ${s.date} (${s.minutes} min). Réponds avec une seule action create (name, location ${s.location}, exercises).`,
-        context: { seancePrevue: s.name, lieu: s.location, minutes: s.minutes, exercices: exercises, planActuel: s.plan, participants: participants.filter((p) => p.status === 'accepted' && p.share.ia).map(({ share: { ia: _, ...share } }, i) => ({ personne: i + 1, ...share })) },
+      const result = await invoke<{ text: string; actions: any[]; participants?: unknown[] }>('coach', {
+        task: 'together', message: `Prépare la séance commune du ${s.date}, ${s.minutes} min maximum, adaptée au niveau de chaque participant. Dans l’explication, dis en une phrase par personne (personne 1, personne 2…) son niveau et ce qu’elle ajuste (séries, répétitions, charge ou effort). Réponds avec une seule action create (name, location ${s.location}, exercises).`,
+        // les participants ne sont pas envoyés d'ici : le serveur les lit en base et vérifie l'accord de chacun à cet instant
+        context: { sessionId: s.id, seancePrevue: s.name, lieu: s.location, minutes: s.minutes, exercices: exercises, planActuel: s.plan },
       });
       const created = result.actions.map(tidy).find((a) => Array.isArray(a?.exercises) && a.exercises.length);
       const seen = new Set<string>();
-      const plan = (created?.exercises ?? []).slice(0, 10).flatMap((x: any) => {
+      let plan = (created?.exercises ?? []).slice(0, 20).flatMap((x: any) => {
         const sets = Math.round(Number(x.sets));
         if (!exercises.some((line) => line.startsWith(`${x.exercise} |`)) || seen.has(x.exercise) || !(sets >= 1 && sets <= 5)) return [];
         seen.add(x.exercise);
         return [{ exercise: String(x.exercise), sets, reps: String(x.reps).slice(0, 8) }];
       }).map((x: any, slot: number) => ({ slot, ...x }));
       if (!plan.length) return notify('Le coach n’a pas proposé de programme utilisable.');
+      // la durée de la séance commune est un maximum
+      const cut = choices({ type: 'create', name: s.name, location: s.location, items: plan }, s.minutes, { settings: data.settings, days: data.days, workouts: [], foods: {}, today });
+      let shortened = '';
+      if (cut.length > 1) {
+        const short = cut[0].action as { items: { exercise: string; sets: number; reps: string }[] };
+        plan = short.items.map((x, slot) => ({ slot, exercise: x.exercise, sets: x.sets, reps: x.reps }));
+        shortened = `\n\nLa proposition dépassait ${s.minutes} min : ${cut[0].label}.`;
+      }
+      const left = participants.filter((p) => p.status === 'accepted').length - (result.participants?.length ?? 0);
+      const without = left > 0 ? `\n\nPréparée sans les informations de ${left} participant${left > 1 ? 's' : ''} qui n’utilise${left > 1 ? 'nt' : ''} pas le coach.` : '';
       const names = plan.map((x: any) => `${EXERCISE_BY_ID[x.exercise].name} ${x.sets}×${x.reps}`).join('\n');
-      if (confirm(`${result.text}\n\n${names}\n\nAppliquer à la séance commune ? (Tes programmes personnels ne changent pas.)`)) { await api.setPlan(s.id, plan, `Commune · ${summarize(plan.map((x: any) => ({ exercise: EXERCISE_BY_ID[x.exercise], sets: x.sets, reps: x.reps }))).dominant}`); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
+      if (confirm(`${result.text}\n\n${names}${shortened}${without}\n\nAppliquer à la séance commune ? (Tes programmes personnels ne changent pas.)`)) { await api.setPlan(s.id, plan, `Commune · ${summarize(plan.map((x: any) => ({ exercise: EXERCISE_BY_ID[x.exercise], sets: x.sets, reps: x.reps }))).dominant}`); notifyPush({ action: 'session', sessionId: s.id, event: 'plan' }); }
     } catch (e) { notify(coachError(e)); }
   });
 

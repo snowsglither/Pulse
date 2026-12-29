@@ -4,7 +4,8 @@ import { defaultSettings } from '../src/data/defaults';
 import { EXERCISES, type Exercise } from '../src/data/exercises';
 import { foodTable } from '../src/data/foods';
 import { planFor } from '../src/engine/calendar';
-import { apply, describe as tell, review, validate, type Action, type World } from '../src/engine/coach';
+import { apply, askedMinutes, choices, describe as tell, proposalMinutes, review, validate, type Action, type World } from '../src/engine/coach';
+import { consenting } from '../supabase/functions/coach/library';
 import { available, fits, resolveSession, totalMinutes } from '../src/engine/training';
 
 const today = '2027-02-01';
@@ -115,5 +116,56 @@ describe('contrôle avant proposition', () => {
     expect(totalMinutes(ids.map((exercise) => ({ exercise, sets: 3, reps: '8–12' })))).toBeGreaterThan(33);
     expect(notes).toMatch(/pour 30 min demandées : retire/);
     expect(notes).toContain('moins de 48 h : pectoraux');
+  });
+});
+
+describe('durée annoncée : un maximum', () => {
+  it('lit les façons courantes de la dire', () => {
+    expect(['30 minutes maximum', 'en 1h15', 'une heure', 'une demi-heure', '45 mn', 'repos 2 min', 'ce soir'].map(askedMinutes))
+      .toEqual([30, 75, 60, 30, 45, undefined, undefined]);
+  });
+  it('33 minutes pour 30 demandées : un choix, et chaque option proposée tient', () => {
+    const w = world();
+    const four = [...here(w, 'pectoraux', 2), ...here(w, 'dos', 2)];
+    const [action] = validate([{ type: 'create', name: 'T', location: 'gym', date: today, exercises: four.map(line) }], w);
+    expect(proposalMinutes(action, w)).toBeGreaterThan(30);
+    const options = choices(action, 30, w);
+    expect(options.length).toBeGreaterThanOrEqual(3);
+    for (const o of options.slice(0, -1)) {
+      expect(o.minutes).toBeLessThanOrEqual(30);
+      const after = apply([o.action], w);
+      expect(totalMinutes(list(w, after))).toBeLessThanOrEqual(30);
+    }
+    expect((options[0].action as { items: unknown[] }).items).toHaveLength(4);
+    expect(options.at(-1)!.label).toContain('au-delà des 30 min');
+  });
+  it('dix exercices en 30 minutes : tous gardés en raccourcissant, ou moins d’exercices', () => {
+    const w = world();
+    const ten = EXERCISES.filter((e) => !e.mobility && !e.timed && fits(e, 'gym') && available(e, w.settings)).slice(0, 10);
+    const [action] = validate([{ type: 'create', name: 'T', location: 'gym', date: today, exercises: ten.map(line) }], w);
+    const options = choices(action, 30, w);
+    expect(options[0].label).toContain('Garder les 10 exercices');
+    expect(options[0].minutes).toBeLessThanOrEqual(30);
+  });
+  it('une limite trop courte le dit au lieu de couper', () => {
+    const w = world();
+    const [action] = validate([{ type: 'create', name: 'T', location: 'gym', date: today, exercises: here(w, 'pectoraux', 2).map(line) }], w);
+    expect(choices(action, 10, w)).toHaveLength(1);
+  });
+});
+
+describe('séance commune : ce qui part au modèle', () => {
+  const rows = [
+    { user_id: 'a', status: 'accepted', share: { niveau: 'avance', objectif: 'masse', ia: true } },
+    { user_id: 'b', status: 'accepted', share: { niveau: 'debutant', objectif: 'seche', contraintes: 'MARQUEUR', ia: true, autre: 'x' } },
+    { user_id: 'c', status: 'invited', share: { niveau: 'intermediaire' } },
+  ];
+  it('les deux niveaux quand les deux ont accepté', () => {
+    expect(consenting(rows, new Set(['a', 'b', 'c'])).map((p) => p.niveau)).toEqual(['avance', 'debutant']);
+  });
+  it('rien de la personne sans accord en vigueur, même si elle l’avait donné à l’invitation', () => {
+    const sent = JSON.stringify(consenting(rows, new Set(['a'])));
+    expect(sent).not.toMatch(/MARQUEUR|debutant|seche/);
+    expect(sent).not.toMatch(/user_id|"ia"/);
   });
 });

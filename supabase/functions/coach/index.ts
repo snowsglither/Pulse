@@ -1,7 +1,7 @@
 // Seul point qui parle à Ollama Cloud. La clé vit dans les secrets de la fonction, jamais dans l'application.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { MODEL, SYSTEM } from './knowledge.ts';
-import { unwrap } from './library.ts';
+import { unwrap, consenting } from './library.ts';
 import { resolveLogs, search, searchExercises, searchStudies, type Found, type Safety } from './search.ts';
 
 const cors = {
@@ -112,6 +112,17 @@ Deno.serve(async (req) => {
   if (!task || typeof body.message !== 'string' || !body.message.trim() || body.message.length > 2000) return reply(400, { error: 'demande incomplète' });
   if (!key) return reply(503, { error: 'clé absente' });
   if (!profile.ai_consent_at) return reply(403, { error: 'consentement requis' });
+  // séance commune : la liste envoyée par l'application est ignorée, le serveur la reconstruit
+  let participants: Record<string, unknown>[] | undefined;
+  if (body.task === 'together') {
+    const { sessionId, participants: _ignored, ...context } = (body.context ?? {}) as Record<string, unknown>;
+    const { data: shared } = await admin.from('shared_sessions').select('id').eq('id', String(sessionId)).eq('host', auth.user.id).maybeSingle();
+    if (!shared) return reply(403, { error: 'séance commune introuvable : recharge l’application' });
+    const { data: rows } = await admin.from('shared_participants').select('user_id, status, share').eq('session_id', shared.id);
+    const { data: agreed } = await admin.from('profiles').select('id').in('id', (rows ?? []).map((r) => r.user_id)).eq('status', 'approved').not('ai_consent_at', 'is', null);
+    participants = consenting(rows ?? [], new Set((agreed ?? []).map((p) => p.id)));
+    body.context = { ...context, participants };
+  }
   // on réserve un coût large avant l'appel (plusieurs tours possibles), puis on le remplace par le coût réel
   const estimate = cost(((SYSTEM.length + raw.length) / 3) * 2, task.maxTokens);
   const reserved = await admin.rpc('ai_reserve', { account: auth.user.id, task: body.task, model: MODEL, estimate });
@@ -205,6 +216,8 @@ Deno.serve(async (req) => {
       // fiches des exercices de la bibliothèque réellement proposés, et liens des sources consultées
       library: [...new Set<string>(logged.actions.flatMap((a: any) => (Array.isArray(a?.exercises) ? a.exercises.map((x: any) => x?.exercise) : [])))].flatMap((id) => exercises.get(id) ?? []),
       sources: [...sources].slice(0, 4).map(([url, titre]) => ({ url, titre })),
+      // l'hôte voit exactement ce qui a été transmis au modèle sur les participants
+      participants,
     });
   } catch {
     return reply(502, { error: 'modèle indisponible' });

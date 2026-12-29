@@ -396,3 +396,8 @@ pre.small { overflow: auto; max-height: 260px; }
 .library-row { display: flex; align-items: center; gap: 8px; }
 .library-row .grow, .sheet-exercise .grow { flex: 1; min-width: 0; }
 .sheet-exercise { flex-wrap: nowrap; align-items: center; }
+
+.fit { border: 0; display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.fit legend { font-weight: 600; padding: 0; }
+.fit label { display: flex; gap: 10px; align-items: flex-start; }
+.fit input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }

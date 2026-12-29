@@ -120,3 +120,14 @@ export function searchLibrary(entries: LibraryEntry[], query: string, limit = 12
     return { entry, score: hits * 100 + (entry.lang === 'fr' ? 20 : 0) + (entry.img.length ? 15 : 0) - name.length };
   }).filter((x) => x.score > 50).sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.entry);
 }
+
+export interface ParticipantRow { user_id: string; status: string; share: Record<string, unknown> | null }
+const SHARED = ['niveau', 'objectif', 'fatigue', 'contraintes'];
+/**
+ * Ce qui part au modèle pour une séance commune : seulement les personnes présentes dont l'accord est
+ * en vigueur MAINTENANT (pas celui recopié à l'invitation), et seulement les champs prévus. Ni nom ni identifiant.
+ */
+export function consenting(rows: ParticipantRow[], consented: Set<string>): Record<string, unknown>[] {
+  return rows.filter((r) => r.status === 'accepted' && consented.has(r.user_id))
+    .map((r, i) => ({ personne: i + 1, ...Object.fromEntries(SHARED.filter((k) => r.share?.[k] != null).map((k) => [k, r.share![k]])) }));
+}

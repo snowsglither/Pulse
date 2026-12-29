@@ -1,5 +1,6 @@
 /**
  * Parcours réels : application, Supabase et modèle. PAYANT, ignoré sans identifiants.
+ *   PULSE_COACH_FUNCTION : nom de la fonction du coach à appeler à la place de « coach » (version candidate).
  *   PULSE_LIVE_PASSWORD : mot de passe commun à essai-c@test.invalid et essai-d@test.invalid (comptes fictifs approuvés, sans données).
  */
 import { devices, expect, test, type BrowserContext, type Page } from '@playwright/test';
@@ -27,6 +28,8 @@ test.describe.serial('parcours réels', () => {
     const context = await browser.newContext({ ...base, locale: 'fr-BE', timezoneId: 'Europe/Brussels', serviceWorkers: 'block', baseURL: 'http://localhost:4173/' });
     context.setDefaultTimeout(20000);
     contexts.push(context);
+    const candidate = process.env.PULSE_COACH_FUNCTION;
+    if (candidate) await context.route(`${SERVER}/functions/v1/coach`, (route) => route.continue({ url: `${SERVER}/functions/v1/${candidate}` }));
     const page: Page = await context.newPage();
     page.on('dialog', (d) => d.accept());
     await page.goto('./');
@@ -63,7 +66,7 @@ test.describe.serial('parcours réels', () => {
     await expect(consent.or(field)).toBeVisible({ timeout: 30000 });
     if (await consent.isVisible()) await consent.click();
     await field.fill(message);
-    const answered = page.waitForResponse((r) => r.url().includes('/functions/v1/coach') && r.request().method() === 'POST', { timeout: 200000 });
+    const answered = page.waitForResponse((r) => r.url().includes('/functions/v1/coach') && r.request().method() === 'POST' && r.ok(), { timeout: 200000 });
     const start = Date.now();
     await page.getByRole('button', { name: 'Envoyer' }).click();
     const body = await (await answered).json();
@@ -77,7 +80,8 @@ test.describe.serial('parcours réels', () => {
   const api = async (email: string) => {
     const auth = await (await fetch(`${SERVER}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) })).json();
     const headers = { apikey: KEY, Authorization: `Bearer ${auth.access_token}`, 'Content-Type': 'application/json' };
-    return { id: auth.user.id as string, get: async (path: string) => (await fetch(`${SERVER}/rest/v1/${path}`, { headers })).json() };
+    return { id: auth.user.id as string, get: async (path: string) => (await fetch(`${SERVER}/rest/v1/${path}`, { headers })).json(),
+      post: async (path: string, body: unknown) => (await fetch(`${SERVER}/rest/v1/${path}`, { method: 'POST', headers, body: JSON.stringify(body) })).status };
   };
 
   test.afterAll(async () => { for (const c of contexts) await c.close(); });
@@ -157,13 +161,126 @@ test.describe.serial('parcours réels', () => {
     await expect.poll(async () => JSON.stringify((await settings(pc)).memory).toLowerCase(), { timeout: 30000 }).toContain('matin');
   });
 
-  test('PULSE Together : deux comptes, temps réel, statistiques séparées', async ({ browser }) => {
+  /** Les exercices tels que l'application les enregistre pour aujourd'hui : modification du jour, sinon séance. */
+  const itemsNow = async (page: Page, id: string) => {
+    const day = (await stored(page, 'days')).find((d) => d.date === new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }));
+    return (day?.adjust?.code === id && day.adjust.items) || (await settings(page)).sessions.find((s: any) => s.id === id).items;
+  };
+  const sheet = async (page: Page, name: string) => {
+    await page.goto('./#/entrainement');
+    await page.reload();
+    await page.getByRole('button', { name: `Voir ${name}`, exact: true }).click();
+    const rows = (await page.locator('.sheet-exercise > .grow').allInnerTexts()).map((x) => x.split('\n').slice(0, 2).join(' | '));
+    await page.keyboard.press('Escape');
+    return rows;
+  };
+  const syncNow = async (page: Page) => {
+    await page.goto('./#/parametres');
+    await page.getByRole('button', { name: 'Synchroniser maintenant' }).click();
+    await page.waitForTimeout(2500);
+  };
+
+  test('séance de 10 exercices : rechargement, deuxième appareil, un seul exercice modifié', async () => {
+    const before = (await settings(pc)).sessions.length;
+    await coach(pc, 'Crée une séance de 10 exercices à la salle pour aujourd’hui, 90 minutes maximum.');
+    await expect.poll(async () => (await settings(pc)).sessions.length).toBe(before + 1);
+    const made = (await settings(pc)).sessions.at(-1);
+    expect(made.items).toHaveLength(10);
+    const rows = await sheet(pc, made.name); // après rechargement
+    expect(rows).toHaveLength(10);
+    made.items.forEach((item: any, i: number) => {
+      expect(rows[i]).toContain(`${item.sets}×${item.reps}`);
+      if (item.rest != null) expect(rows[i]).toContain(`Repos ${item.rest} s`);
+    });
+    log('10 exercices :', rows.join(' ; '));
+    await syncNow(pc);
+    await syncNow(phone);
+    expect((await settings(phone)).sessions.find((s: any) => s.id === made.id).items).toEqual(made.items);
+    expect(await sheet(phone, made.name), 'même ordre et mêmes valeurs sur le deuxième appareil').toEqual(rows);
+    await phone.goto('./#/entrainement');
+    await expect(phone.locator('article.exercise')).toHaveCount(10);
+
+    // un seul exercice modifié à la main : le troisième
+    await sheet(pc, made.name);
+    await pc.getByRole('button', { name: `Voir ${made.name}`, exact: true }).click();
+    await pc.getByRole('button', { name: 'Modifier le modèle' }).click();
+    await pc.getByLabel('Séries').nth(2).fill('5');
+    await pc.getByLabel('Repos (s)').nth(2).fill('75');
+    await pc.getByRole('button', { name: 'Enregistrer la séance' }).click();
+    const edited = (await settings(pc)).sessions.find((s: any) => s.id === made.id).items;
+    expect(edited[2]).toMatchObject({ exercise: made.items[2].exercise, sets: 5, rest: 75 });
+    expect(edited.filter((_: unknown, i: number) => i !== 2)).toEqual(made.items.filter((_: unknown, i: number) => i !== 2));
+    await syncNow(pc);
+    await syncNow(phone);
+    const there = await sheet(phone, made.name);
+    expect(there[2]).toContain('Repos 75 s');
+    expect(there.filter((_, i) => i !== 2)).toEqual(rows.filter((_, i) => i !== 2));
+
+    // puis un seul exercice remplacé par le coach
+    const target = rows[4].split(' | ')[0];
+    await coach(pc, `Dans ma séance d’aujourd’hui « ${made.name} », remplace « ${target} », je ne l’aime pas.`);
+    await expect.poll(async () => (await itemsNow(pc, made.id))[4].exercise).not.toBe(edited[4].exercise);
+    const replaced = await itemsNow(pc, made.id);
+    expect(replaced).toHaveLength(10);
+    expect(replaced.filter((_: unknown, i: number) => i !== 4)).toEqual(edited.filter((_: unknown, i: number) => i !== 4));
+  });
+
+  /** Envoie une demande avec une durée maximale ; choisit la première option si l'application en propose ; renvoie la durée affichée. */
+  async function limited(page: Page, message: string, offset: number) {
+    const before = (await settings(page)).sessions.length;
+    const { proposals } = await coach(page, message, false);
+    expect(proposals.length).toBeGreaterThan(0);
+    const fit = page.locator('.proposals .fit').first();
+    if (await fit.isVisible()) {
+      const options = await fit.locator('label').allInnerTexts();
+      log('choix proposés :', options.join(' / '));
+      await expect(page.getByRole('button', { name: 'Accepter' })).toBeDisabled();
+      for (const option of options.slice(0, -1)) expect(Number(option.match(/\((\d+) min\)/)![1])).toBeLessThanOrEqual(30);
+      expect(options.length, 'au moins une façon de tenir').toBeGreaterThan(1);
+      await fit.locator('input').first().check();
+    } else log('aucun choix nécessaire');
+    await page.getByRole('button', { name: 'Accepter' }).click();
+    await expect.poll(async () => (await settings(page)).sessions.length).toBe(before + 1);
+    await page.goto('./#/entrainement');
+    for (let i = 0; i < offset; i++) await page.getByRole('button', { name: 'Jour suivant' }).click();
+    const summary = await page.getByText(/environ \d+ min au total/).first().innerText();
+    log('affiché :', summary);
+    return Number(summary.match(/environ (\d+) min/)![1]);
+  }
+
+  test('30 minutes maximum : jamais dépassées', async () => {
+    expect(await limited(pc, 'Fais-moi une séance pectoraux et dos à la salle pour demain, 30 minutes maximum.', 1)).toBeLessThanOrEqual(30);
+    expect(await limited(pc, 'Une séance de 10 exercices à la salle pour après-demain, 30 minutes maximum.', 2)).toBeLessThanOrEqual(30);
+  });
+
+  let asked = '';
+  /** « Adapter avec le coach » : renvoie ce qui est parti au modèle sur les participants, et le texte de confirmation. */
+  async function adapt() {
+    const answered = pc.waitForResponse((r) => r.url().includes('/functions/v1/coach') && r.request().method() === 'POST' && r.ok(), { timeout: 200000 });
+    asked = '';
+    const dialog = pc.waitForEvent('dialog', { timeout: 200000 });
+    await pc.getByRole('button', { name: 'Adapter avec le coach' }).click();
+    const response = await answered;
+    const reply = await response.json();
+    asked = (await dialog).message();
+    const request = response.request().postDataJSON();
+    expect(request.context.participants, 'l’application n’envoie aucune donnée de participant').toBeUndefined();
+    log('envoyé au modèle :', JSON.stringify(reply.participants), '|', reply.usage?.prompt, '+', reply.usage?.completion, 'jetons |', reply.text?.slice(0, 260));
+    return { sent: reply.participants as any[], text: String(reply.text ?? ''), message: asked, sessionId: request.context.sessionId as string };
+  }
+  async function invite() {
+    await pc.goto('./#/ensemble');
+    await friend.goto('./#/ensemble');
+    await pc.locator('.checks input[type=checkbox]').first().check();
+    await pc.getByRole('group', { name: 'Lieu' }).getByRole('button', { name: 'Salle' }).click();
+    await pc.getByRole('button', { name: 'Inviter' }).click();
+    await friend.getByRole('button', { name: 'Participer' }).click({ timeout: 30000 });
+    await expect(pc.getByText(/participe · 0 \//).first()).toBeVisible({ timeout: 30000 });
+  }
+
+  test('PULSE Together : un refus, un accord, puis un accord retiré', async ({ browser }) => {
     friend = await device(browser, 'phone', 'essai-d@test.invalid');
     await questionnaire(friend, '62', 'masse', 'debutant');
-    // son accord pour le coach : sans lui, son niveau n'est pas transmis à la séance commune
-    await friend.goto('./#/coach');
-    await friend.getByRole('button', { name: 'J’accepte', exact: true }).click();
-    await expect(friend.getByLabel(/^Ta demande/)).toBeVisible();
     const a = await api('essai-c@test.invalid'), b = await api('essai-d@test.invalid');
     const [{ pulse_id }] = await b.get('profiles?select=pulse_id');
     await pc.goto('./#/ensemble');
@@ -173,26 +290,9 @@ test.describe.serial('parcours réels', () => {
     await pc.getByRole('button', { name: 'Ajouter' }).click();
     await friend.getByRole('button', { name: 'Accepter' }).click({ timeout: 30000 }); // sans rechargement
     await expect(pc.getByText('ami', { exact: true })).toBeVisible({ timeout: 30000 });
-    await pc.locator('.checks input[type=checkbox]').first().check();
-    await pc.getByLabel('Lieu').getByText('Salle').click().catch(() => {});
-    await pc.getByRole('button', { name: 'Inviter' }).click();
-    await friend.getByRole('button', { name: 'Participer' }).click({ timeout: 30000 });
-    await expect(pc.getByText(/participe · 0 \//).first()).toBeVisible({ timeout: 30000 });
-    const [shared] = await a.get('shared_sessions?select=id,plan');
-    const answered = pc.waitForResponse((r) => r.url().includes('/functions/v1/coach') && r.request().method() === 'POST', { timeout: 200000 });
-    await pc.getByRole('button', { name: 'Adapter avec le coach' }).click();
-    const reply = await (await answered).json();
-    log('séance commune :', reply.usage?.prompt, '+', reply.usage?.completion, 'jetons ;', reply.text?.slice(0, 200));
-    const proposed = (reply.actions ?? []).find((x: any) => Array.isArray(x.exercises))?.exercises ?? [];
-    log('proposé :', proposed.map((x: any) => `${x.exercise} ${x.sets}×${x.reps}`).join(', '));
-    expect(proposed.length, 'le coach propose un programme commun').toBeGreaterThan(0);
-    // les deux comptes lisent le même plan, et il correspond à la proposition acceptée
-    await expect.poll(async () => (await b.get(`shared_sessions?select=plan&id=eq.${shared.id}`))[0].plan.map((x: any) => x.exercise), { timeout: 30000 })
-      .toEqual(expect.arrayContaining([proposed[0].exercise]));
-    const [{ plan }] = await b.get(`shared_sessions?select=plan&id=eq.${shared.id}`);
-    expect((await a.get(`shared_sessions?select=plan&id=eq.${shared.id}`))[0].plan).toEqual(plan);
-    const shares = await a.get('shared_participants?select=share');
-    expect(shares.map((s: any) => s.share.ia), 'les deux niveaux sont transmis au coach').toEqual([true, true]);
+
+    // 1. l'ami n'a pas accepté le coach : la séance commune s'organise et se fait sans IA
+    await invite();
     const personal = JSON.stringify((await settings(pc)).sessions);
     for (const page of [pc, friend]) {
       await page.getByRole('button', { name: 'Démarrer ma séance' }).click();
@@ -204,11 +304,43 @@ test.describe.serial('parcours réels', () => {
       await expect(page.getByRole('heading', { name: 'Séance enregistrée' })).toBeVisible();
     }
     const mine = (await stored(pc, 'workouts')).filter((w) => w.shared), theirs = await stored(friend, 'workouts');
-    expect(mine).toHaveLength(1);
-    expect(theirs).toHaveLength(1);
-    expect(mine[0].rpe).toBe(5);
-    expect(theirs[0].rpe).toBe(7);
+    expect([mine.length, theirs.length]).toEqual([1, 1]);
+    expect([mine[0].rpe, theirs[0].rpe]).toEqual([5, 7]);
     expect(JSON.stringify((await settings(pc)).sessions), 'programme personnel inchangé').toBe(personal);
+    // si l'hôte demande quand même le coach, rien de l'ami ne part
+    await pc.goto('./#/ensemble');
+    const alone = await adapt();
+    expect(alone.sent.map((p) => p.niveau)).toEqual(['intermediaire']);
+    expect(JSON.stringify(alone.sent)).not.toMatch(/debutant|masse/);
+    expect(alone.message).toContain('Préparée sans les informations de 1 participant');
+    await pc.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect(pc.getByRole('button', { name: 'Adapter avec le coach' })).toHaveCount(0);
+
+    // 2. les deux acceptent : les deux niveaux partent, et la séance en tient compte
+    await friend.goto('./#/coach');
+    await friend.getByRole('button', { name: 'J’accepte', exact: true }).click();
+    await expect(friend.getByLabel(/^Ta demande/)).toBeVisible();
+    await invite();
+    const both = await adapt();
+    expect(both.sent.map((p) => p.niveau).sort()).toEqual(['debutant', 'intermediaire']);
+    expect(both.text.toLowerCase(), 'le coach dit ce que chacun ajuste').toMatch(/débutant|personne 2/);
+    expect(both.text.toLowerCase()).toMatch(/intermédiaire|personne 1/);
+    const [{ plan }] = await b.get(`shared_sessions?select=plan&id=eq.${both.sessionId}`);
+    expect((await a.get(`shared_sessions?select=plan&id=eq.${both.sessionId}`))[0].plan).toEqual(plan);
+    expect(plan.length).toBeGreaterThan(0);
+    log('plan commun :', plan.map((x: any) => `${x.exercise} ${x.sets}×${x.reps}`).join(', '));
+    await friend.goto('./#/ensemble');
+    await friend.getByRole('button', { name: 'Démarrer ma séance' }).click();
+    const sets = await friend.getByRole('button', { name: /^Valider la série/ }).count();
+    expect(sets, 'débutant : 3 séries au plus').toBeLessThanOrEqual(3);
+    await friend.getByRole('button', { name: 'Arrêter la séance' }).click();
+    await friend.getByRole('button', { name: 'Enregistrer la séance' }).click();
+
+    // 3. l'accord est retiré après l'invitation : le serveur ne transmet plus rien de cette personne
+    await b.post('rpc/give_consent', { kind: 'ai', granted: false });
+    await pc.goto('./#/ensemble');
+    const withdrawn = await adapt();
+    expect(withdrawn.sent.map((p) => p.niveau)).toEqual(['intermediaire']);
   });
 
   test('isolation : un compte ne lit pas les données de l’autre', async () => {

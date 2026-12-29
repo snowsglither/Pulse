@@ -22,9 +22,9 @@ export const GOAL_LABEL: Record<Goal, string> = {
 
 export type Action =
   | { type: 'create'; name: string; location: Location; items: SessionItem[]; date?: ISODate; weekday?: number }
-  | { type: 'update'; code: string; name?: string; items?: SessionItem[]; added?: string[]; removed?: string[] }
+  | { type: 'update'; code: string; name?: string; items?: SessionItem[]; added?: string[]; removed?: string[]; dropped?: string[] }
   // la séance d'un seul jour, complétée ou avec un exercice remplacé : le modèle enregistré ne change pas
-  | { type: 'extend'; date: ISODate; code: string; items: SessionItem[]; added: string[]; removed: string[] }
+  | { type: 'extend'; date: ISODate; code: string; items: SessionItem[]; added: string[]; removed: string[]; dropped?: string[] }
   | { type: 'delete'; code: string }
   | { type: 'session'; date: ISODate; code: SessionCode | null; location?: Location }
   | { type: 'move'; from: ISODate; to: ISODate }
@@ -302,7 +302,8 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
         return [{ slot: slot.slot, exercise: x.exercise as string, sets, reps }];
       });
       const minutes = Number(a.minutes) >= 10 && Number(a.minutes) <= 180 ? Math.round(a.minutes) : undefined;
-      if (exercises.length || minutes) out.push({ type: 'adjust', date: a.date, minutes, exercises });
+      // avec une liste d'exercices, pas de coupe automatique en plus : un dépassement est montré et se choisit
+      if (exercises.length || minutes) out.push({ type: 'adjust', date: a.date, minutes: exercises.length ? undefined : minutes, exercises });
     } else if (a?.type === 'week' && Array.isArray(a.week) && a.week.length === 7 && a.week.every((c: unknown) => isRest(c) || isCode(c, settings))
       // jamais plus de séances que la personne n'a de jours disponibles
       && !(settings.profile && a.week.filter((c: unknown) => !isRest(c)).length > settings.profile.trainingDays.length)) {
@@ -390,7 +391,7 @@ export function review(message: string, raw: unknown, actions: Action[], world?:
   const kept = new Set(sessions.flatMap((s) => s.items).map((i) => i.exercise));
   const lost = [...new Set(wanted.map((x: any) => String(x.exercise)).filter((id) => !kept.has(id)))].map((id) => exerciseOf(id).name);
   if (lost.length) notes.push(`Proposé par le modèle mais remplacé ou écarté (matériel, lieu, contrainte ou doublon) : ${lost.join(', ')}.`);
-  const minutes = Number(asked.match(/(\d{2,3}) ?(min|mn)/)?.[1]);
+  const minutes = askedMinutes(message);
   const number = Number(asked.match(/(\d{1,2}) (autres? |nouveaux? )?exercices?/)?.[1]);
   const adding = /\b(ajoute|ajouter|rajoute|encore|complete)\b/.test(asked);
   for (const { items, added, date } of sessions) {
@@ -399,7 +400,7 @@ export function review(message: string, raw: unknown, actions: Action[], world?:
     const got = adding && added ? added.length : items.length;
     if (number && sessions.length === 1 && got !== number) notes.push(`${count(number, 'exercice')} demandés, ${got} proposés.`);
     const length = totalMinutes(list);
-    if (minutes && length > minutes * 1.1) notes.push(`Séance d’environ ${length} min, échauffement compris, pour ${minutes} min demandées : retire un exercice ou des séries.`);
+    if (minutes && length > minutes) notes.push(`Séance d’environ ${length} min, échauffement compris, pour ${minutes} min demandées : retire un exercice ou des séries.`);
     else if (minutes && length < minutes * 0.75) notes.push(`Séance d’environ ${length} min seulement, échauffement compris, pour ${minutes} min demandées.`);
     if (items.length < 2) continue;
     // une séance longue mérite mieux qu'un seul exercice pour un grand groupe demandé
@@ -430,6 +431,67 @@ export function review(message: string, raw: unknown, actions: Action[], world?:
     }
   }
   return notes;
+}
+
+/** Durée annoncée dans la demande, en minutes. C'est un maximum. */
+export function askedMinutes(message: string): number | undefined {
+  const t = plain(message);
+  const hours = t.match(/\b([123]) ?h(?:eures?)? ?(\d{2})?\b/);
+  const minutes = hours ? Number(hours[1]) * 60 + Number(hours[2] ?? 0)
+    : /demi heure/.test(t) ? 30 : /\bune heure et quart\b/.test(t) ? 75 : /\bune heure et demie\b/.test(t) ? 90 : /\bune heure\b/.test(t) ? 60
+      : Number(t.match(/\b(\d{2,3}) ?(?:min|mn)/)?.[1]);
+  return minutes >= 10 && minutes <= 240 ? minutes : undefined;
+}
+const sessionItems = (a: Action): SessionItem[] | undefined => (a.type === 'create' || a.type === 'update' || a.type === 'extend' ? a.items : a.type === 'adjust' ? a.exercises : undefined);
+const itemsMinutes = (items: SessionItem[]) => totalMinutes(items.map((i) => { const e = exerciseOf(i.exercise); return { exercise: i.rest == null ? e : { ...e, rest: i.rest }, sets: i.sets, reps: i.reps }; }));
+/** Durée complète de la séance telle que l'application l'afficherait après acceptation. */
+export function proposalMinutes(action: Action, world: World): number | undefined {
+  if (action.type === 'adjust') {
+    const after = apply([action], world);
+    const code = planFor(action.date, after.settings).code;
+    return code ? totalMinutes(resolveSession(code, dayPlace(world, action.date), action.date, after.settings, {}, after.days[action.date]?.adjust)) : undefined;
+  }
+  const items = sessionItems(action);
+  return items?.length ? itemsMinutes(items) : undefined;
+}
+export interface Choice { label: string; action: Action; minutes: number }
+/** Quand une séance dépasse la limite : les façons d'y tenir, puis la garder telle quelle. Rien n'est coupé sans choix. */
+export function choices(action: Action, limit: number, world: World): Choice[] {
+  const items = sessionItems(action);
+  const length = proposalMinutes(action, world);
+  if (!items?.length || !length || length <= limit) return [];
+  const withItems = (next: SessionItem[], dropped: string[] = []): Action => (action.type === 'adjust'
+    ? { ...action, exercises: next.map((n) => ({ ...(n as typeof action.exercises[number]) })) }
+    : { ...(action as Extract<Action, { type: 'create' | 'update' | 'extend' }>), items: next, ...(dropped.length ? { dropped } : {}) }) as Action;
+  const out: Choice[] = [];
+  // 1. tout garder, avec moins de séries, des repos plus courts et des durées réduites (au plus loin : 1 série, 30 s)
+  const rests = action.type !== 'adjust';
+  for (const [sets, rest] of [[3, 60], [2, 60], [2, 45], [1, 45], [1, 30]]) {
+    let next = items.map((i) => ({ ...i, sets: Math.min(i.sets, sets), ...(rests ? { rest: Math.min(i.rest ?? exerciseOf(i.exercise).rest, rest) } : {}) }));
+    while (itemsMinutes(next) > limit) {
+      const longest = next.filter((i) => / min$/.test(i.reps) && parseInt(i.reps, 10) > 5).sort((a, b) => parseInt(b.reps, 10) - parseInt(a.reps, 10))[0];
+      if (!longest) break;
+      next = next.map((i) => (i === longest ? { ...i, reps: `${parseInt(i.reps, 10) - 1} min` } : i));
+    }
+    const candidate = withItems(next);
+    const minutes = proposalMinutes(candidate, world)!;
+    if (minutes <= limit) {
+      out.push({ label: `Garder les ${items.length} exercices : ${sets} série${sets > 1 ? 's' : ''} maximum${rests ? `, repos ${rest} s maximum` : ''} (${minutes} min)`, action: candidate, minutes });
+      break;
+    }
+  }
+  // 2. mêmes séries et repos, moins d'exercices : les derniers partent
+  for (let n = items.length - 1; n >= 1; n--) {
+    const gone = items.slice(n).map((i) => exerciseOf(i.exercise).name);
+    const candidate = withItems(items.slice(0, n), gone);
+    const minutes = proposalMinutes(candidate, world)!;
+    if (minutes <= limit) {
+      out.push({ label: `Retirer ${gone.join(', ')} : ${n} exercice${n > 1 ? 's' : ''} sans changer les séries (${minutes} min)`, action: candidate, minutes });
+      break;
+    }
+  }
+  out.push({ label: `Garder la séance entière : ${length} min, au-delà des ${limit} min demandées`, action, minutes: length });
+  return out;
 }
 
 /** Totaux d'un repas décrit, à partir des valeurs pour 100 g et des quantités. */
@@ -472,10 +534,11 @@ export function describe(action: Action, world: World): string {
     const kept = total - added.length;
     return `${removed.length ? `${names(removed)} remplacé par ${names(added)}` : `ajout de ${names(added)}`} ; ${kept} autre${kept > 1 ? 's' : ''} exercice${kept > 1 ? 's' : ''} conservé${kept > 1 ? 's' : ''} (${total} au total)`;
   };
+  const dropped = (action.type === 'update' || action.type === 'extend') && action.dropped?.length ? ` ; retiré pour tenir dans le temps : ${action.dropped.join(', ')}` : '';
   switch (action.type) {
     case 'create': return `Nouvelle séance « ${action.name} »${place(action.location)}${action.date ? `, ${day(action.date)}` : ''}${action.weekday != null ? `, chaque ${WEEKDAYS[action.weekday]}` : ''} : ${list(action.items)}`;
-    case 'update': return `Modifier « ${name(action.code)} »${action.name ? `, renommée « ${action.name} »` : ''}${action.added?.length ? ` : ${changes(action.added, action.removed, action.items!.length)}` : ''}${action.items ? ` : ${list(action.items)}` : ''}`;
-    case 'extend': return `${day(action.date)}, « ${name(action.code)} » pour ce jour : ${changes(action.added, action.removed, action.items.length)} : ${list(action.items)}`;
+    case 'update': return `Modifier « ${name(action.code)} »${action.name ? `, renommée « ${action.name} »` : ''}${action.added?.length ? ` : ${changes(action.added, action.removed, action.items!.length)}` : ''}${dropped}${action.items ? ` : ${list(action.items)}` : ''}`;
+    case 'extend': return `${day(action.date)}, « ${name(action.code)} » pour ce jour : ${changes(action.added, action.removed, action.items.length)}${dropped} : ${list(action.items)}`;
     case 'delete': return `Supprimer la séance « ${name(action.code)} »`;
     case 'session': return action.code ? `${day(action.date)} : ${name(action.code)}${place(action.location)}` : `${day(action.date)} : pas de séance`;
     case 'move': return `Déplacer la séance du ${day(action.from)} au ${day(action.to)}`;

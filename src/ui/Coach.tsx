@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Send } from 'lucide-react';
 import { shortDate } from '../core/date';
 import { planFor, sessionInfo } from '../engine/calendar';
-import { review, apply, buildContext, describe, validate, type Action, type World } from '../engine/coach';
+import { review, apply, buildContext, describe, validate, type Action, type World, askedMinutes, choices, type Choice } from '../engine/coach';
 import { registerRecipes } from '../data/recipes';
 import { registerExercises, type Exercise } from '../data/exercises';
 import { placeFor } from '../engine/training';
@@ -36,7 +36,7 @@ export function Coach() {
     if (preset) { sessionStorage.removeItem('coachPreset'); setMessage(preset); }
   }, []);
   const [busy, setBusy] = useState(false);
-  const [proposals, setProposals] = useState<{ action: Action; keep: boolean }[]>([]);
+  const [proposals, setProposals] = useState<{ action: Action; keep: boolean; options?: Choice[]; chosen?: number; limit?: number }[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
   const record = day(date);
   const [minutes, setMinutes] = useState(record.adjust?.minutes ?? data.settings.profile?.minutes ?? 45);
@@ -64,7 +64,11 @@ export function Coach() {
       const result = await invoke<{ text: string; actions: unknown[]; library?: Exercise[]; sources?: { titre: string; url: string }[] }>('coach', { task: programme ? 'programme' : 'chat', message: text, context, history });
       registerExercises(result.library ?? []); // fiches trouvées par le serveur dans la bibliothèque
       const actions = validate(result.actions, world, date);
-      setProposals(actions.map((action) => ({ action, keep: true })));
+      const limit = askedMinutes(text);
+      setProposals(actions.map((action) => {
+        const options = limit ? choices(action, limit, world) : [];
+        return { action, keep: true, limit, options: options.length ? options : undefined };
+      }));
       setNotes(review(text, result.actions, actions, world, date));
       // le texte ne doit jamais faire croire à un enregistrement qui n'aura pas lieu
       if (!actions.length && /c’est noté|c'est noté|j’enregistre|je retiens|je note/i.test(result.text)) result.text += ' (Rien n’a été enregistré : redis-le autrement.)';
@@ -135,8 +139,18 @@ export function Coach() {
             <h3>Propositions à valider</h3>
             <div className="checks">{proposals.map((p, i) => <label key={i}><input type="checkbox" checked={p.keep} onChange={() => setProposals(proposals.map((x, n) => (n === i ? { ...x, keep: !x.keep } : x)))} />{describe(p.action, world)}</label>)}</div>
             {notes.map((n) => <p key={n} className="note small">{n}</p>)}
+            {proposals.map((p, i) => p.keep && p.options && (
+              <fieldset key={i} className="note fit">
+                <legend>Plus long que les {p.limit} min demandées : choisis</legend>
+                {p.options.map((o, n) => (
+                  <label key={n}><input type="radio" name={`fit-${i}`} checked={p.chosen === n}
+                    onChange={() => setProposals(proposals.map((x, k) => (k === i ? { ...x, action: o.action, chosen: n } : x)))} />{o.label}</label>
+                ))}
+                {p.options.length === 1 && <p className="small">Impossible de tenir en {p.limit} min : l’échauffement et le retour au calme prennent déjà 13 min.</p>}
+              </fieldset>
+            ))}
             <div className="actions">
-              <button type="button" className="primary" disabled={!proposals.some((p) => p.keep)} onClick={accept}>Accepter</button>
+              <button type="button" className="primary" disabled={!proposals.some((p) => p.keep) || proposals.some((p) => p.keep && p.options && p.chosen === undefined)} onClick={accept}>Accepter</button>
               <button type="button" onClick={() => setProposals([])}>Refuser</button>
             </div>
           </div>

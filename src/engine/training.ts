@@ -50,7 +50,7 @@ export function summarize(list: { exercise: Exercise; sets: number; reps: string
   }
   return {
     count: list.length, effortMin: Math.round(effort / 60), pauseMin: Math.round(pauses / 60),
-    minutes: list.length ? Math.max(5, Math.round((effort + pauses) / 300) * 5) : 0,
+    minutes: list.length ? Math.max(5, Math.ceil((effort + pauses) / 60)) : 0,
     dominant: [...groups].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m).join(' · ') || 'Séance libre',
   };
 }
@@ -75,12 +75,13 @@ export function slotOptions(def: SlotDef, location: Location, settings: Settings
 
 /**
  * Ce qu'on garde quand le temps manque : les mouvements principaux d'abord, tant que la durée réelle
- * (séries, repos, échauffement et retour au calme) tient dans le temps annoncé, avec 10 % de marge.
+ * (séries, repos, échauffement et retour au calme) tient dans le temps annoncé. Une limite donnée pour le jour
+ * est stricte ; la durée habituelle du profil tolère 10 %.
  */
-function fitTime(list: Resolved[], minutes: number): Resolved[] {
+function fitTime(list: Resolved[], minutes: number, strict: boolean): Resolved[] {
   const byPriority = [...list].sort((a, b) => Number(b.main) - Number(a.main) || a.slot - b.slot);
   let count = byPriority.length;
-  while (count > 2 && totalMinutes(byPriority.slice(0, count)) > minutes * 1.1) count--;
+  while (count > (strict ? 1 : 2) && totalMinutes(byPriority.slice(0, count)) > (strict ? minutes : minutes * 1.1)) count--;
   const kept = new Set(byPriority.slice(0, count).map((r) => r.slot));
   return list.filter((r) => kept.has(r.slot));
 }
@@ -165,7 +166,7 @@ export function adaptSession(code: SessionCode, location: Location, date: ISODat
   const kept = adjust?.exercises?.length ? out.filter((r) => adjust.exercises!.some((x) => x.slot === r.slot)) : out;
   // une séance composée librement garde sa longueur, sauf demande explicite pour ce jour
   const minutes = adjust?.minutes ?? (saved ? undefined : settings.profile?.minutes);
-  const list = minutes ? fitTime(kept, minutes) : kept;
+  const list = minutes ? fitTime(kept, minutes, !!adjust?.minutes) : kept;
   if (saved) {
     for (const r of out) if (!list.includes(r)) changes.push({ slot: r.slot, kind: 'removed', from: r.exercise.name, reason: kept.includes(r) ? `temps limité à ${minutes} min` : 'séance adaptée pour ce jour' });
   }
