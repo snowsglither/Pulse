@@ -48,6 +48,15 @@ export const RECIPES: Recipe[] = [
   r('breakfast', 'b-shake-vanille', 'Shake vanille et tartines au gouda', 'whey', 4, 0, 'p:whey:30 x:lait:300 c:pain:70 f:gouda:20', 'none',
     ['Secouer la whey avec le lait.', 'Préparer les tartines au gouda.'],
     'La whey reste facultative.', '4 minutes, sans cuisson.'),
+  r('breakfast', 'b-omelette-pdt', 'Omelette aux pommes de terre', 'oeufs', 8, 15, 'p:oeuf:3 c:pdt:200 p:jambon_dinde:50 f:huile:5', 'none',
+    ['Couper les pommes de terre en petits dés et les cuire 10 min à la poêle couverte, avec l’huile.', 'Ajouter la dinde en lanières.', 'Verser les œufs battus et laisser prendre 4 min.'],
+    'Utiliser un reste de pommes de terre cuites.', 'Dés précuits 3 min au micro-ondes.'),
+  r('breakfast', 'b-riz-oeufs', 'Riz aux œufs et à la dinde', 'oeufs', 5, 15, 'p:oeuf:2 p:jambon_dinde:80 c:riz:70 f:huile:8', 'none',
+    ['Cuire le riz.', 'Brouiller les œufs dans l’huile.', 'Ajouter le riz et la dinde, mélanger 2 min.'],
+    'Utiliser le riz de la veille.', 'Riz cuit d’avance : 5 min.'),
+  r('breakfast', 'b-poelee-dinde', 'Poêlée de pommes de terre, dinde et œuf', 'dinde', 8, 18, 'p:dinde:100 p:oeuf:1 c:pdt:220 f:huile:8', 'none',
+    ['Dorer les pommes de terre en dés 15 min dans l’huile.', 'Ajouter la dinde en dés et cuire 7 min à cœur.', 'Poser l’œuf au plat par-dessus.'],
+    'Préparer les pommes de terre pour deux jours.', 'Pommes de terre précuites : 10 min au total.', 'Dés de pommes de terre 200 °C, 15 min.'),
 
   // ——— Dîners ———
   r('lunch', 'l-poulet-riz', 'Poulet grillé et riz', 'poulet', 10, 20, 'p:poulet:210 c:riz:110 v:haricots:150 f:huile:12', 'none',

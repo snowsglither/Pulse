@@ -22,7 +22,7 @@ const remote: Remote = {
     // marge d’une minute : une écriture en cours au moment du dernier passage n’est pas perdue
     const from = since ? new Date(Date.parse(since) - 60000).toISOString() : null;
     for (let page = 0; ; page++) {
-      let query = supabase.from('records').select('kind,id,data,modified_at,synced_at').order('synced_at').order('kind').order('id').range(page * 500, page * 500 + 499);
+      let query = supabase.from('records').select('kind,id,data,modified_at,synced_at').neq('kind', 'photo').order('synced_at').order('kind').order('id').range(page * 500, page * 500 + 499);
       if (from) query = query.gte('synced_at', from);
       const { data, error } = await query;
       if (error) throw error;

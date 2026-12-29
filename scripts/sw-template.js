@@ -13,3 +13,11 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(caches.match(request, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit
     || fetch(request).catch(() => (request.mode === 'navigate' ? caches.match('./') : Response.error()))));
 });
+self.addEventListener('push', (event) => {
+  const data = event.data ? event.data.json() : {};
+  event.waitUntil(self.registration.showNotification(data.title || 'PULSE', { body: data.body || '', icon: './icons/icon-192.png', data: { url: data.url || './' } }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(new URL(event.notification.data.url, self.registration.scope).href));
+});

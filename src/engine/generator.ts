@@ -24,6 +24,7 @@ export function recipeItems(recipe: Recipe, sauce: SauceId = recipe.sauce): Item
   return [...recipe.items.map((i) => ({ ...i })), ...SAUCES[sauce].items.map((i) => ({ ...i }))];
 }
 export function recipeAllowed(recipe: Recipe, foods: Record<string, Food>, settings: Settings): boolean {
+  if (settings.refusedRecipes.includes(recipe.id)) return false;
   const titles: Record<string, Food> = { _: { ...Object.values(foods)[0], name: recipe.name } };
   return recipeItems(recipe).every((i) => !foodExcluded(i.food, foods, settings))
     && !foodExcluded('_', titles, { ...settings, excludedFoods: [], useWhey: true });
@@ -114,6 +115,9 @@ export function pickRecipe(slot: RecipeSlot, date: ISODate, days: Record<ISODate
     if (previous === r.protein) score -= 3;
     if (ctx.settings.favorites.includes(r.id)) score += 0.8;
     if (exam && r.prep + r.cook > 20) score -= 5;
+    const profile = ctx.settings.profile;
+    if (profile && r.prep + r.cook > profile.cookMinutes) score -= 6;
+    if (profile) score += r.items.filter((i) => profile.likedFoods.includes(i.food)).length * 0.6;
     score += r.items.filter((i) => owned.has(i.food)).length * 0.3;
     return { r, score };
   });

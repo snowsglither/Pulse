@@ -118,6 +118,7 @@ export function MealSheet({ target, onClose }: { target: MealRef; onClose: () =>
         {recipe && <button type="button" aria-pressed={favorite} onClick={() => updateSettings((s) => ({ ...s, favorites: favorite ? s.favorites.filter((x) => x !== recipe.id) : [...s.favorites, recipe.id] }))}>
           <Heart size={18} fill={favorite ? 'currentColor' : 'none'} />{favorite ? 'Favori' : 'Ajouter aux favoris'}
         </button>}
+        {recipe && !data.settings.refusedRecipes.includes(recipe.id) && <button type="button" onClick={() => { if (confirm(`Ne plus proposer « ${recipe.name} » ?`)) updateSettings((s) => ({ ...s, refusedRecipes: [...s.refusedRecipes, recipe.id] })); }}>Ne plus proposer</button>}
         {!meal.manual && <button type="button" onClick={() => { updateSettings((s) => ({ ...s, shoppingExtras: [...s.shoppingExtras, ...meal.items.map((i) => ({ food: i.food, qty: i.qty }))] })); notify('Ingrédients ajoutés à tes courses.'); }}>
           <ShoppingCart size={18} />Ajouter à mes courses
         </button>}

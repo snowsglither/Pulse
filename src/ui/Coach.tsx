@@ -1,0 +1,120 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Send } from 'lucide-react';
+import { shortDate } from '../core/date';
+import { planFor, SESSION_NAMES } from '../engine/calendar';
+import { apply, buildContext, describe, validate, type Action, type World } from '../engine/coach';
+import { useStore } from '../state/store';
+import { getMeta, setMeta } from '../storage/db';
+import { invoke } from '../sync/account';
+import { supabase } from '../sync/client';
+import type { Location } from '../types';
+import { Card, DateSwitch, Empty, PageHead, Segmented } from './common';
+
+export const COACH_ERRORS: Record<string, string> = {
+  'ia désactivée': 'Le coach IA n’est pas encore activé par l’administrateur.', 'quota atteint': 'Ton quota de demandes du mois est atteint.',
+  'clé absente': 'Le coach IA n’est pas encore configuré.', 'crédit épuisé': 'Le crédit IA est épuisé pour le moment.',
+};
+export const coachError = (e: unknown) => COACH_ERRORS[(e as Error).message] ?? 'Le coach est indisponible. Le reste de PULSE fonctionne normalement.';
+const EXAMPLES = ['Je n’ai que 30 minutes aujourd’hui.', 'Je préfère m’entraîner à la maison aujourd’hui.', 'Remplace mon souper par quelque chose avec du poulet.', 'Déplace ma séance à demain.', 'Construis-moi une semaine type adaptée à mon profil.'];
+
+export function useAiStatus() {
+  const [status, setStatus] = useState<{ enabled: boolean; used: number; quota: number } | null>(null);
+  const read = () => supabase.rpc('ai_status').then(({ data }) => setStatus(data?.[0] ?? null));
+  useEffect(() => { read(); }, []);
+  return [status, read] as const;
+}
+
+export function Coach() {
+  const { data, foods, today, date, day, updateDay, updateSettings, notify } = useStore();
+  const [status, readStatus] = useAiStatus();
+  const [consent, setConsent] = useState(false);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [proposals, setProposals] = useState<{ action: Action; keep: boolean }[]>([]);
+  const record = day(date);
+  const [minutes, setMinutes] = useState(record.adjust?.minutes ?? data.settings.profile?.minutes ?? 45);
+  const [fatigue, setFatigue] = useState(record.adjust?.fatigue ?? 2);
+  useEffect(() => { getMeta<boolean>('aiConsent').then((v) => setConsent(!!v)); }, []);
+  const world: World = { settings: data.settings, days: data.days, workouts: data.workouts, foods, today };
+  const location = record.location ?? data.settings.defaultLocation;
+  const code = planFor(date, data.settings).code;
+
+  const adapt = () => {
+    updateDay(date, (d) => ({ ...d, adjust: { ...d.adjust, minutes, fatigue } }));
+    notify('Séance adaptée à ta forme et à ton temps.');
+  };
+  const ask = async (e?: FormEvent, preset?: string) => {
+    e?.preventDefault();
+    const text = (preset ?? message).trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setProposals([]);
+    const history = data.settings.coachHistory;
+    try {
+      const programme = /semaine type|programme/i.test(text);
+      const context = { ...buildContext(world, date, programme), formeDuJour: { minutes, fatigue, lieu: location } };
+      const result = await invoke<{ text: string; actions: unknown[] }>('coach', { task: programme ? 'programme' : 'chat', message: text, context, history });
+      const actions = validate(result.actions, world);
+      setProposals(actions.map((action) => ({ action, keep: true })));
+      updateSettings((s) => ({ ...s, coachHistory: [...s.coachHistory, { role: 'user' as const, text }, { role: 'assistant' as const, text: result.text || 'Voici ma proposition.' }].slice(-20) }));
+      if (result.actions.length && !actions.length) notify('La proposition ne respectait pas tes règles : elle a été écartée.');
+      setMessage('');
+    } catch (error) { notify(coachError(error)); } finally { setBusy(false); readStatus(); }
+  };
+  const accept = () => {
+    const chosen = proposals.filter((p) => p.keep).map((p) => p.action);
+    const result = apply(chosen, world);
+    updateSettings(() => result.settings);
+    for (const d of Object.values(result.days)) updateDay(d.date, () => d);
+    setProposals([]);
+    notify('Changements appliqués.');
+  };
+
+  return (
+    <div>
+      <PageHead title="Coach"><DateSwitch date={date} /></PageHead>
+      <Card title="Adapter ma séance">
+        <p className="muted small">{code ? `Séance prévue : ${SESSION_NAMES[code].short}.` : 'Aucune séance prévue ce jour-là.'} Fonctionne sans IA.</p>
+        <Segmented label="Lieu" value={location} options={[['home', 'Maison'], ['gym', 'Salle']]} onChange={(v: Location) => updateDay(date, (d) => ({ ...d, location: v }))} />
+        <div className="row">
+          <label className="field"><span>Temps disponible</span><select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{[20, 30, 45, 60, 75].map((m) => <option key={m} value={m}>{m} min</option>)}</select></label>
+          <label className="field"><span>Fatigue</span><select value={fatigue} onChange={(e) => setFatigue(Number(e.target.value))}>{['Très en forme', 'En forme', 'Correct', 'Fatigué·e', 'Épuisé·e'].map((l, i) => <option key={l} value={i + 1}>{l}</option>)}</select></label>
+          <button type="button" className="primary" onClick={adapt}>Adapter</button>
+        </div>
+        {fatigue >= 5 && <p className="note">Épuisement : le repos est un bon choix aujourd’hui.</p>}
+      </Card>
+
+      <Card title="Demander au coach IA" action={status && <span className="muted small">{status.used} / {status.quota} ce mois-ci</span>}>
+        {!status?.enabled ? <Empty>Le coach IA n’est pas encore activé (ou tu n’es pas connecté). Tout le reste fonctionne sans lui.</Empty>
+          : !consent ? (
+            <>
+              <p>Pour répondre, le coach envoie à Ollama Cloud (serveurs surtout aux États-Unis) ta demande, ton objectif, tes contraintes de santé, ton calendrier, tes menus et tes dernières séances. Ni ton nom, ni ton e-mail, ni tes photos.</p>
+              <button type="button" className="primary" onClick={async () => { await setMeta('aiConsent', true); setConsent(true); }}>J’accepte</button>
+            </>
+          ) : (
+            <>
+              <div className="chips">{EXAMPLES.map((x) => <button type="button" className="chip" key={x} disabled={busy} onClick={() => setMessage(x)}>{x}</button>)}</div>
+              <div className="chat">
+                {data.settings.coachHistory.slice(-6).map((m, i) => <p key={i} className={m.role}>{m.text}</p>)}
+                {busy && <p className="assistant muted"><span className="spinner" /> Le coach réfléchit…</p>}
+              </div>
+              <form className="row" onSubmit={ask}>
+                <label className="field"><span>Ta demande (concerne le {shortDate(date)})</span><input value={message} maxLength={500} onChange={(e) => setMessage(e.target.value)} /></label>
+                <button type="submit" className="primary" disabled={busy || !message.trim()} aria-label="Envoyer"><Send size={18} /></button>
+              </form>
+            </>
+          )}
+        {proposals.length > 0 && (
+          <div className="proposals">
+            <h3>Propositions à valider</h3>
+            <div className="checks">{proposals.map((p, i) => <label key={i}><input type="checkbox" checked={p.keep} onChange={() => setProposals(proposals.map((x, n) => (n === i ? { ...x, keep: !x.keep } : x)))} />{describe(p.action)}</label>)}</div>
+            <div className="actions">
+              <button type="button" className="primary" disabled={!proposals.some((p) => p.keep)} onClick={accept}>Accepter</button>
+              <button type="button" onClick={() => setProposals([])}>Refuser</button>
+            </div>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

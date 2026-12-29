@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, ChartNoAxesColumnIncreasing, Dumbbell, House, Settings as Gear, ShoppingCart, Utensils } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumnIncreasing, Dumbbell, House, Settings as Gear, Sparkles, Users, ShoppingCart, Utensils } from 'lucide-react';
 import { useStore } from '../state/store';
 import { useSync } from '../sync/useSync';
+import { Admin } from './Admin';
 import { Calendar } from './Calendar';
+import { Coach } from './Coach';
+import { Logo } from './Logo';
+import { Together } from './Together';
 import { Nutrition } from './Nutrition';
 import { Progress } from './Progress';
 import { Session } from './Session';
@@ -16,18 +20,9 @@ const NAV = [
   ['courses', 'Courses', ShoppingCart], ['calendrier', 'Calendrier', CalendarDays], ['progression', 'Progression', ChartNoAxesColumnIncreasing],
 ] as const;
 const PAGES: Record<string, () => React.JSX.Element> = {
-  aujourdhui: Today, entrainement: Training, seance: Session, nutrition: Nutrition, courses: Shopping, calendrier: Calendar, progression: Progress, parametres: Settings,
+  aujourdhui: Today, entrainement: Training, seance: Session, nutrition: Nutrition, courses: Shopping, calendrier: Calendar, progression: Progress, parametres: Settings, coach: Coach, ensemble: Together, administration: Admin,
 };
 const route = () => { const r = location.hash.replace('#/', ''); return PAGES[r] ? r : 'aujourdhui'; };
-
-export function Logo() {
-  return (
-    <span className="logo" role="img" aria-label="PULSE">
-      <svg viewBox="0 0 46 30" aria-hidden="true"><path d="M0 30L12 0h7L7 30zM13 30L25 0h7L20 30zM26 30L38 0h7L33 30z" /></svg>
-      <b>PULSE</b>
-    </span>
-  );
-}
 
 export function App() {
   const { toast, refresh } = useStore();
@@ -51,10 +46,12 @@ export function App() {
         <Logo />
         <nav aria-label="Navigation principale">
           {NAV.map(([id, label, Icon]) => <a key={id} href={`#/${id}`} className={current === id ? 'on' : ''} aria-current={current === id ? 'page' : undefined}><Icon size={28} />{label}</a>)}
+          <a href="#/coach" className={current === 'coach' ? 'on' : ''}><Sparkles size={28} />Coach</a>
+          <a href="#/ensemble" className={current === 'ensemble' ? 'on' : ''}><Users size={28} />Together</a>
         </nav>
         <a className={`settings ${current === 'parametres' ? 'on' : ''}`} href="#/parametres"><Gear size={28} />Paramètres</a>
       </aside>
-      <header className="mobile-top"><Logo /><a href="#/parametres" aria-label="Paramètres"><Gear size={22} /></a></header>
+      <header className="mobile-top"><Logo /><span><a href="#/coach" aria-label="Coach"><Sparkles size={22} /></a><a href="#/ensemble" aria-label="PULSE Together"><Users size={22} /></a><a href="#/parametres" aria-label="Paramètres"><Gear size={22} /></a></span></header>
       <main>
         {!online && <p className="offline" role="status">Hors connexion : l’application reste utilisable, tes données sont enregistrées sur l’appareil.</p>}
         <Page />

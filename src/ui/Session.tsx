@@ -7,6 +7,7 @@ import { describeSets, elapsedSec, finish, lastPerformance, pause, resolveSessio
 import { useStore } from '../state/store';
 import type { Workout } from '../types';
 import { Bar, Card, Empty, go, parseNumber } from './common';
+import { SharedPanel } from './SharedPanel';
 import { ExerciseDetail, MedicalWarning } from './Training';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -40,7 +41,7 @@ export function Session() {
   if (summary) return <Summary workout={summary} />;
   if (!w) return <div><h1>Séance</h1><Empty>Aucune séance en cours.</Empty><button type="button" className="primary" onClick={() => go('entrainement')}>Choisir une séance</button></div>;
 
-  const resolved = resolveSession(w.code, w.location, w.date, data.settings, day(w.date).swaps);
+  const resolved = resolveSession(w.code, w.location, w.date, data.settings, day(w.date).swaps, day(w.date).adjust);
   const current = w.exercises[w.index];
   const exercise = EXERCISE_BY_ID[current.exerciseId];
   const item = resolved.find((r) => r.slot === current.slot);
@@ -84,6 +85,7 @@ export function Session() {
       <Bar value={done} max={total} label="Progression de la séance" />
       <p className="muted small">{done} / {total} séries · exercice {w.index + 1} / {w.exercises.length}</p>
       <MedicalWarning />
+      {w.shared && <SharedPanel workout={w} />}
 
       {ending ? (
         <Card title="Terminer la séance">

@@ -43,7 +43,10 @@ export interface Day {
   /** Variantes choisies avec « Changer », par position dans la séance. */
   swaps?: Record<string, string>;
   trainingSkipped?: boolean;
+  /** Séance adaptée à la forme et au temps du jour. */
+  adjust?: Adjust;
 }
+export interface Adjust { minutes?: number; fatigue?: number; exercises?: { slot: number; exercise: string; sets: number; reps: string }[] }
 export type Location = 'home' | 'gym';
 export type SessionCode = 'A' | 'B' | 'C' | 'D' | 'E1' | 'E2' | 'E3';
 export type ExceptionType = 'exam' | 'vacation' | 'work' | 'busy' | 'rest' | 'unavailable' | 'recovery' | 'session';
@@ -51,7 +54,7 @@ export interface CalendarException {
   id: string; date: ISODate; type: ExceptionType; session?: SessionCode | null; optional?: boolean; note?: string;
 }
 export interface Move { id: string; from: ISODate; to: ISODate; code: SessionCode }
-export type Goal = 'seche' | 'maintien' | 'masse' | 'force' | 'endurance' | 'mobilite';
+export type Goal = 'seche' | 'maintien' | 'masse' | 'recomposition' | 'force' | 'endurance' | 'mobilite';
 export interface Cycle { id: string; name: string; start: ISODate; days: number; goal: Goal }
 export type Store = 'colruyt' | 'lidl' | 'aldi';
 export interface Price {
@@ -96,6 +99,25 @@ export interface Settings {
   reviewedMonths: string[];
   medicalAck: boolean;
   lastExport: ISODate | null;
+  /** Réponses au questionnaire (null pour un profil importé ou existant). */
+  profile: Profile | null;
+  /** Exercices écartés à cause d'une contrainte physique. */
+  avoid: string[];
+  /** Variante préférée par position, ex. « A:home:0 ». */
+  preferred: Record<string, string>;
+  coachHistory: { role: 'user' | 'assistant'; text: string }[];
+  /** Retours personnels : ils orientent les propositions et les menus. */
+  likedExercises: string[]; refusedExercises: string[]; refusedRecipes: string[];
+}
+export type Constraint = 'genoux' | 'epaules' | 'dos' | 'poignets' | 'coeur' | 'grossesse' | 'alimentaire';
+export interface Profile {
+  age: number; sex: 'femme' | 'homme' | 'nc'; height: number; weight: number; goal: Goal;
+  level: 'debutant' | 'intermediaire' | 'avance'; experience: string;
+  trainingDays: number[]; minutes: number; activity: 'faible' | 'moyenne' | 'elevee';
+  budgetWeek: number | null; constraints: Constraint[]; medical: string;
+  customGoal: string; place: 'home' | 'gym' | 'both'; difficulty: 'douce' | 'normale' | 'soutenue';
+  likedFoods: string[]; allergies: string[]; diet: 'tout' | 'sans-porc' | 'vegetarien' | 'vegetalien';
+  cookMinutes: number; habits: string;
 }
 export interface SetLog { reps: number | null; load: number | null; done: boolean }
 export interface ExerciseLog { exerciseId: string; slot: number; sets: SetLog[] }
@@ -105,6 +127,8 @@ export interface Workout {
   startedAt: number; endedAt?: number; pausedMs: number; pausedAt: number | null;
   index: number; restUntil: number | null;
   rpe?: number; comment?: string; durationSec?: number;
+  /** Séance commune PULSE Together. */
+  shared?: string;
 }
 export interface Photo { id: string; date: ISODate; view: string; type: string; bytes: ArrayBuffer }
 export interface AppData { settings: Settings; days: Record<ISODate, Day>; workouts: Workout[]; active: Workout | null }

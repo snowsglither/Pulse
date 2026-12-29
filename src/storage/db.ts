@@ -69,7 +69,12 @@ export const getMeta = async <T>(key: string) => (await (await database()).get('
 export async function setMeta(key: string, value: unknown) { await (await database()).put('kv', value, key); }
 export const listPhotos = async () => (await (await database()).getAll('photos')) as Photo[];
 export async function savePhoto(p: Photo) { await (await database()).put('photos', p); }
-export async function deletePhoto(id: string) { await (await database()).delete('photos', id); }
+export async function removePhotoLocally(id: string) { await (await database()).delete('photos', id); }
+export async function deletePhoto(id: string) {
+  await removePhotoLocally(id);
+  // retenu pour effacer aussi la copie en ligne à la prochaine synchronisation
+  await setMeta('deletedPhotos', [...((await getMeta<string[]>('deletedPhotos')) ?? []), id]);
+}
 
 /** Remplace tout le contenu en une seule transaction : un import raté ne laisse rien à moitié. */
 export async function replaceAll(data: AppData, photos: Photo[] | null) {

@@ -1,12 +1,13 @@
 import { diffDays, type ISODate } from '../core/date';
 import { EXERCISE_BY_ID, type Exercise } from '../data/exercises';
 import { SESSIONS, type SlotDef } from '../data/sessions';
-import type { Location, SessionCode, Settings, Workout } from '../types';
+import type { Adjust, Location, SessionCode, Settings, Workout } from '../types';
 
 export interface Resolved { slot: number; exercise: Exercise; dose: string; sets: number; reps: string; rpe: string; main: boolean; options: Exercise[]; replaced: boolean }
 
 export const isExamSession = (code: SessionCode) => code.startsWith('E');
-export const available = (ex: Exercise, settings: Settings) => ex.equipment.every((q) => settings.equipment.includes(q));
+export const available = (ex: Exercise, settings: Settings) =>
+  ex.equipment.every((q) => settings.equipment.includes(q)) && !settings.avoid.includes(ex.id) && !settings.refusedExercises.includes(ex.id);
 export const parseDose = (dose: string) => {
   const [sets, reps] = dose.split('×');
   return { sets: Number(sets) || 1, reps: reps ?? '' };
@@ -24,7 +25,15 @@ export function slotOptions(def: SlotDef, location: Location, settings: Settings
   return ids.map((id) => EXERCISE_BY_ID[id]).filter((x) => x && available(x, settings));
 }
 
-export function resolveSession(code: SessionCode, location: Location, date: ISODate, settings: Settings, swaps: Record<string, string> = {}): Resolved[] {
+/** Ce qu'on garde quand le temps manque : environ 8 minutes par exercice, les mouvements principaux d'abord. */
+function fitTime(list: Resolved[], minutes: number): Resolved[] {
+  const count = Math.max(2, Math.floor(minutes / 8));
+  if (list.length <= count) return list;
+  const kept = new Set([...list].sort((a, b) => Number(b.main) - Number(a.main) || a.slot - b.slot).slice(0, count).map((r) => r.slot));
+  return list.filter((r) => kept.has(r.slot));
+}
+
+export function resolveSession(code: SessionCode, location: Location, date: ISODate, settings: Settings, swaps: Record<string, string> = {}, adjust?: Adjust): Resolved[] {
   const out: Resolved[] = [];
   SESSIONS[code].forEach((def, slot) => {
     const options = slotOptions(def, location, settings);
@@ -32,20 +41,26 @@ export function resolveSession(code: SessionCode, location: Location, date: ISOD
     const listed = options.filter((x) => def[location].includes(x.id));
     let exercise = listed[0] ?? options[0];
     if (!def.main && !isExamSession(code) && listed.length > 1) exercise = listed[rotationBlock(date) % 2 === 0 ? 0 : 1];
-    const chosen = options.find((x) => x.id === swaps[`${code}:${location}:${slot}`]);
+    const key = `${code}:${location}:${slot}`;
+    const planned = adjust?.exercises?.find((x) => x.slot === slot);
+    const chosen = options.find((x) => x.id === swaps[key]) ?? options.find((x) => x.id === planned?.exercise)
+      ?? options.find((x) => x.id === settings.preferred[key]) ?? listed.find((x) => settings.likedExercises.includes(x.id));
     if (chosen) exercise = chosen;
     const tableDose = location === 'home' ? def.homeDose : def.gymDose;
     const dose = exercise.id === def[location][0] && tableDose ? tableDose : exercise.dose;
     let { sets, reps } = parseDose(dose);
     if (settings.loads[exercise.id]) exercise = { ...exercise, load: settings.loads[exercise.id] };
-    if (isExamSession(code)) sets = Math.min(sets, 2);
+    if (planned) { sets = Math.min(5, Math.max(1, planned.sets)); reps = planned.reps; }
+    if (isExamSession(code) || settings.profile?.difficulty === 'douce') sets = Math.min(sets, 2);
+    if ((adjust?.fatigue ?? 0) >= 4 || settings.profile?.level === 'debutant') sets = Math.min(sets, (adjust?.fatigue ?? 0) >= 4 ? 2 : 3);
     out.push({
       slot, exercise, sets, reps, dose: `${sets}×${reps}`, main: !!def.main, options,
       rpe: exercise.mobility ? 'Mobilité facile' : isExamSession(code) ? 'RPE 6 maximum' : 'RPE 6–7 · 3–4 répétitions en réserve',
       replaced: !def[location].length || !listed.some((x) => x.id === def[location][0]),
     });
   });
-  return out;
+  const minutes = adjust?.minutes ?? settings.profile?.minutes;
+  return minutes ? fitTime(out, minutes) : out;
 }
 
 /** Dernière performance de la variante exacte : jamais de comparaison entre mouvements différents. */

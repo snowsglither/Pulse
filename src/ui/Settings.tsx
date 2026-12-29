@@ -54,7 +54,7 @@ function DeviceStatus() {
   );
 }
 
-export const GOALS: Record<Goal, string> = { seche: 'Sèche', maintien: 'Maintien', masse: 'Prise de masse progressive', force: 'Force', endurance: 'Endurance', mobilite: 'Mobilité' };
+export const GOALS: Record<Goal, string> = { seche: 'Sèche', maintien: 'Maintien', masse: 'Prise de masse progressive', recomposition: 'Recomposition corporelle', force: 'Force', endurance: 'Endurance', mobilite: 'Mobilité' };
 
 export function Settings() {
   const { data, foods, today, updateSettings, reload, notify } = useStore();
@@ -107,6 +107,12 @@ export function Settings() {
     <div>
       <PageHead title="Paramètres" />
       <Account />
+      {(data.settings.refusedExercises.length > 0 || data.settings.refusedRecipes.length > 0) && (
+        <Card title="Propositions écartées">
+          <p className="muted">{data.settings.refusedExercises.length} exercice(s), {data.settings.refusedRecipes.length} recette(s).</p>
+          <button type="button" onClick={() => updateSettings((s) => ({ ...s, refusedExercises: [], refusedRecipes: [] }))}>Tout réautoriser</button>
+        </Card>
+      )}
       <DeviceStatus />
       <Card title="Apparence">
         <Segmented label="Thème" value={s.theme} options={[['dark', 'Sombre'], ['light', 'Clair']]} onChange={(theme) => patch({ theme })} />

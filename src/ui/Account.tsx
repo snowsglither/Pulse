@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { getMeta, wipeAll } from '../storage/db';
+import { getMeta, setMeta, wipeAll } from '../storage/db';
 import { useStore } from '../state/store';
 import { linkedUser, recovering, redirectTo, supabase, syncNow } from '../sync/client';
 import { Card } from './common';
+import { useAccess } from './Gate';
+import { syncPhotos } from '../sync/photos';
 
 const MESSAGES: Record<string, string> = {
   invalid_credentials: 'E-mail ou mot de passe incorrect.',
@@ -15,7 +17,9 @@ const MESSAGES: Record<string, string> = {
 };
 const explain = (e: unknown) => MESSAGES[(e as { code?: string }).code ?? ''] ?? 'Opération impossible. Vérifie ta connexion Internet et réessaie.';
 
-export function Account() {
+export function Account({ required = false }: { required?: boolean }) {
+  const [photos, setPhotos] = useState(false);
+  const access = useAccess();
   const { refresh, notify } = useStore();
   const [session, setSession] = useState<Session | null>(null);
   const [linked, setLinked] = useState<string>();
@@ -25,7 +29,7 @@ export function Account() {
   const [reset, setReset] = useState(recovering);
   const [busy, setBusy] = useState(false);
 
-  const read = async () => { setLinked(await linkedUser()); setLast(await getMeta<string>('lastSync')); };
+  const read = async () => { setLinked(await linkedUser()); setLast(await getMeta<string>('lastSync')); setPhotos(!!(await getMeta<boolean>('syncPhotos'))); };
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, next) => { setSession(next); if (event === 'PASSWORD_RECOVERY') setReset(true); });
@@ -86,7 +90,7 @@ export function Account() {
     <Card title="Compte et synchronisation">
       {!session ? (
         <form className="form" onSubmit={signIn}>
-          <p className="muted wide">Facultatif. Un compte synchronise tes appareils ; sans compte, tout reste ici.</p>
+          {!required && <p className="muted wide">Un compte synchronise tes appareils.</p>}
           <label className="field"><span>E-mail</span><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field"><span>Mot de passe</span><input type="password" autoComplete="current-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <div className="actions wide">
@@ -98,15 +102,25 @@ export function Account() {
       ) : (
         <>
           <p>Connecté : <b>{session.user.email}</b></p>
+          {access.account && <p className="muted small">Identifiant PULSE : <b className="code">{access.account.pulseId}</b></p>}
           {linked === session.user.id
-            ? <p className="muted">Synchronisation active. {last ? `Dernière : ${new Date(last).toLocaleString('fr-BE')}.` : ''} Les photos restent sur l’appareil.</p>
+            ? <>
+                <p className="muted">Synchronisation active. {last ? `Dernière : ${new Date(last).toLocaleString('fr-BE')}.` : ''}</p>
+                <label className="toggle"><input type="checkbox" checked={photos} onChange={async (e) => {
+                  const on = e.target.checked;
+                  await setMeta('syncPhotos', on);
+                  setPhotos(on);
+                  if (on) act(async () => { await syncPhotos(session.user.id); notify('Photos synchronisées.'); });
+                }} /> Synchroniser aussi mes photos de progression (espace privé)</label>
+              </>
             : <p className="muted">Synchronisation pas encore activée sur cet appareil : rien n’a été envoyé.</p>}
           <div className="actions">
             {linked === session.user.id
               ? <button type="button" className="primary" disabled={busy} onClick={() => synchronize(false)}>Synchroniser maintenant</button>
               : <button type="button" className="primary" disabled={busy} onClick={enable}>Activer la synchronisation</button>}
             <button type="button" disabled={busy} onClick={() => act(() => supabase.auth.signOut({ scope: 'local' }))}>Se déconnecter</button>
-            <button type="button" className="danger" disabled={busy} onClick={removeAccount}>Supprimer mon compte</button>
+            {access.account?.role !== 'owner' && <button type="button" className="danger" disabled={busy} onClick={removeAccount}>Supprimer mon compte</button>}
+            {access.account?.role === 'owner' && <a className="button" href="#/administration">Administration</a>}
           </div>
         </>
       )}

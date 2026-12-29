@@ -21,8 +21,9 @@ export function MedicalWarning() {
 }
 
 export function ExerciseDetail({ item, onSwap }: { item: Resolved; onSwap?: (id: string) => void }) {
-  const { data } = useStore();
+  const { data, updateSettings, notify } = useStore();
   const ex = item.exercise;
+  const liked = data.settings.likedExercises.includes(ex.id);
   const last = lastPerformance(ex.id, data.workouts);
   return (
     <div className="exercise-detail">
@@ -41,6 +42,10 @@ export function ExerciseDetail({ item, onSwap }: { item: Resolved; onSwap?: (id:
       <p><b>À éviter.</b> {ex.errors}</p>
       {ex.easier !== ex.id && <p><b>Plus facile.</b> {EXERCISE_BY_ID[ex.easier].name}</p>}
       <p><b>Dernière performance.</b> {last ? `${shortDate(last.date)} : ${describeSets(last.sets)}${last.rpe ? ` · RPE ${last.rpe}` : ''}` : 'Aucune pour cette variante exacte.'}</p>
+      <div className="actions">
+        <button type="button" aria-pressed={liked} onClick={() => updateSettings((s) => ({ ...s, likedExercises: liked ? s.likedExercises.filter((x) => x !== ex.id) : [...s.likedExercises, ex.id] }))}>{liked ? 'Apprécié ✓' : 'J’aime cet exercice'}</button>
+        {item.options.length > 1 && <button type="button" onClick={() => { if (confirm(`Ne plus proposer « ${ex.name} » ? Tu pourras l’autoriser à nouveau dans Paramètres.`)) { updateSettings((s) => ({ ...s, refusedExercises: [...s.refusedExercises, ex.id] })); notify('Exercice écarté.'); } }}>Ne plus proposer</button>}
+      </div>
       {onSwap && item.options.length > 1 && (
         <label className="field">
           <span>Changer (même mouvement)</span>
@@ -63,7 +68,7 @@ export function Training() {
   const code = library ?? plan.code ?? suggestion;
   const record = day(date);
   const location = record.location ?? data.settings.defaultLocation;
-  const list = code ? resolveSession(code, location, date, data.settings, record.swaps) : [];
+  const list = code ? resolveSession(code, location, date, data.settings, record.swaps, record.adjust) : [];
   const warning = adjacencyWarning(date, data.settings);
   const history = [...data.workouts].filter((w) => w.endedAt).sort((a, b) => b.startedAt - a.startedAt).slice(0, 12);
   const doneToday = data.workouts.find((w) => w.date === date && w.endedAt);

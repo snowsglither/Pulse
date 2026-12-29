@@ -21,6 +21,8 @@ async function importProfile(page: Page) {
 const names = (page: Page) => page.locator('.meal-name span').allTextContents();
 
 test.beforeEach(async ({ page }) => {
+  // les parcours locaux ne dépendent pas du serveur
+  await page.route('**/klkptrgpmdgitleteuml.supabase.co/**', (route) => route.abort());
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('dialog', (d) => d.accept());
@@ -270,7 +272,7 @@ for (const width of [320, 375, 390, 430, 768, 1366, 1920, 2560]) {
   });
 }
 
-test('hors connexion après installation, sans aucune requête externe', async ({ page, context }) => {
+test('hors connexion après installation ; sans compte, rien ne sort hormis la question « application privée ? »', async ({ page, context }) => {
   const external: string[] = [];
   context.on('request', (r) => { if (!r.url().startsWith('http://localhost:4173/') && !/^(data|blob):/.test(r.url())) external.push(r.url()); });
   await open(page);
@@ -289,5 +291,27 @@ test('hors connexion après installation, sans aucune requête externe', async (
     return images.length;
   });
   expect(missing).toBeGreaterThan(0);
-  expect(external).toEqual([]);
+  expect(external.filter((url) => url !== 'https://klkptrgpmdgitleteuml.supabase.co/rest/v1/rpc/app_is_private')).toEqual([]);
+});
+
+test('sans IA, moins de temps donne une séance plus courte', async ({ page }) => {
+  await importProfile(page);
+  await page.goto('./#/entrainement');
+  await page.getByRole('group', { name: 'Choisir une séance' }).getByRole('button', { name: 'A', exact: true }).click();
+  const count = await page.locator('article.exercise').count();
+  await page.goto('./#/coach');
+  await page.getByLabel('Temps disponible').selectOption('20');
+  await page.getByRole('button', { name: 'Adapter', exact: true }).click();
+  await page.goto('./#/entrainement');
+  await page.getByRole('group', { name: 'Choisir une séance' }).getByRole('button', { name: 'A', exact: true }).click();
+  expect(await page.locator('article.exercise').count()).toBeLessThan(count);
+});
+
+test('coach et Together restent utilisables sans compte, sans débordement', async ({ page }) => {
+  for (const [hash, title] of [['coach', 'Coach'], ['ensemble', 'PULSE Together'], ['administration', 'Administration']]) {
+    await open(page, `#/${hash}`);
+    await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await expect(page.getByText('Réservé à l’administrateur.')).toBeVisible();
 });

@@ -13,6 +13,6 @@ export function defaultSettings(): Settings {
     loads: {}, medicalNote: '', cycles: [], stepRanges: [], stepsAfter: null,
     weighFrequency: 'monthly', weighEveryDays: 30, firstReview: null,
     customPrices: [], pantry: {}, checked: {}, shoppingExtras: [], budgetWeek: null, budgetMonth: null,
-    analysis: '', reviewedMonths: [], medicalAck: false, lastExport: null,
+    analysis: '', reviewedMonths: [], medicalAck: false, lastExport: null, profile: null, avoid: [], preferred: {}, coachHistory: [], likedExercises: [], refusedExercises: [], refusedRecipes: [],
   };
 }
