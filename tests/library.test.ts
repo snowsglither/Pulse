@@ -61,3 +61,14 @@ describe('bibliothèque d’exercices', () => {
     expect(toExercise(list[0], 'home').source.url).toContain('http');
   });
 });
+
+it('matériel annoncé par le nom quand la source ne le donne pas', () => {
+  const entry = (en: string) => ({ id: 'x', n: en, en, alt: [], g: [] }) as unknown as Parameters<typeof gearFor>[0];
+  expect(gearFor(entry('Battle Ropes'), 'home')).toBeNull();
+  expect(gearFor(entry('TRX Rows'), 'gym')).toBeNull();
+  expect(gearFor(entry('Stationary bike cardio'), 'home')).toEqual(['velo']);
+  expect(gearFor(entry('Leg Curls Machine'), 'home')).toBeNull();
+  expect(gearFor(entry('Single-leg hamstring curl'), 'home')).toEqual([]);
+  expect(gearFor(entry('Archer Pull Up'), 'home')).toEqual(['barre']);
+  expect(gearFor(entry('Bicycle Crunches'), 'home')).toEqual([]);
+});

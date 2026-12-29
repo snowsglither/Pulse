@@ -57,12 +57,40 @@ export function allowed(entry: LibraryEntry, person: Person): boolean {
   return !person.constraints.some((c) => entry.m.some((m) => ZONES[c]?.includes(m)));
 }
 
+/**
+ * Matériel que le nom annonce et que la source ne renseigne pas. Dans l'ordre : la première règle qui correspond l'emporte.
+ * Liste vide : matériel que PULSE ne sait pas inventorier, donc exercice écarté.
+ */
+const NAMED: [RegExp, Partial<Record<Place, string>>][] = [
+  [/bicycle crunch|air bike crunch/, { home: '', gym: '' }],
+  [/battle|rope climb|trx|suspension|suspended|\brings?\b|\bball\b|sled|swim|sandbag|\byoke\b|\btire\b/, {}],
+  [/jump ?rope|skipping|rope jump/, { home: 'corde', gym: 'accessoires-salle' }],
+  [/treadmill/, { home: 'tapis', gym: 'tapis-salle' }], [/elliptic/, { gym: 'elliptique' }], [/rowing machine/, { gym: 'rameur' }],
+  [/\bbike\b|cycling/, { home: 'velo', gym: 'velo-salle' }],
+  [/machine|smith|hammerstrength|leg press|hack|captain|roman chair|stair ?master/, { gym: 'machines-salle' }],
+  [/\bcable\b|pulldown/, { gym: 'poulie' }],
+  [/pull[ -]?ups?\b|chin[ -]?ups?\b|parallel|(?<!floor |chair |bench )\bdips\b/, { home: 'barre', gym: 'traction-salle' }],
+  [/barbell|t-bar|trap bar/, { home: 'barre-musculation', gym: 'barre-salle' }],
+  [/dumbbell|weighted|\bplates?\b/, { home: 'halteres', gym: 'banc-halteres' }],
+  [/\bbands?\b|banded/, { home: 'elastiques' }],
+  [/\bbench\b/, { home: 'banc', gym: 'banc-halteres' }],
+  [/\bbox\b|roller|foam|ab wheel|slider|flexbar/, { home: 'accessoires', gym: 'accessoires-salle' }],
+];
+
 /** Identifiants d'équipement requis à cet endroit, ou null si le mouvement n'y est pas réalisable. */
 export function gearFor(entry: LibraryEntry, place: Place): string[] | null {
+  if (!entry.g.length) {
+    // « en » et les noms alternatifs gardent le nom d'origine après traduction
+    const name = `${entry.en} ${entry.alt.join(' ')}`.toLowerCase();
+    const rule = NAMED.find(([pattern]) => pattern.test(name));
+    if (!rule) return [];
+    const needed = rule[1][place];
+    return needed === undefined ? null : needed ? [needed] : [];
+  }
   const ids = entry.g.map((g) => GEAR[g]?.[place]);
   return ids.every(Boolean) ? [...new Set(ids as string[])] : null;
 }
-export const libraryId = (entry: LibraryEntry, place: Place) => `lib-${entry.id}${place === 'gym' && entry.g.length ? '-g' : ''}`;
+export const libraryId = (entry: LibraryEntry, place: Place) => `lib-${entry.id}${place === 'gym' && (entry.g.length || gearFor(entry, 'gym')?.length) ? '-g' : ''}`;
 
 export function toExercise(entry: LibraryEntry, place: Place) {
   const mobility = entry.cat === 'mobilite';

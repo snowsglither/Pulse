@@ -14,7 +14,7 @@ Choisir l'action :
 - prévoir une séance existante à une date : session (date, code, location) ; annuler, ou pas de séance certains jours : une action session « aucune » par date ;
 - déplacer une séance déjà prévue : move (from, to) ;
 - alléger, raccourcir ou remplacer un exercice pour un seul jour : adjust, avec la liste complète des exercices gardés. Fatigue : moins de séries, pas seulement moins d'exercices ;
-- la personne a acheté, obtenu ou perdu du matériel : equipment (add ou remove) ;
+- la personne a acheté, obtenu ou perdu du matériel : equipment (add ou remove) ; « debloques » indique les exercices que ce matériel rend possibles : préfère-les à ceux de la bibliothèque ;
 - la personne dit ce qu'elle a mangé ou bu : appelle d'abord chercher_aliment pour CHAQUE aliment, puis log avec les références obtenues et les quantités. Quantité non précisée : estime une portion courante, approx vrai, et dis-le dans l'explication ;
 - changer un repas prévu : meal (recette de la liste du même créneau) ; si aucune ne convient ou si la personne veut du nouveau : recipe (name, slot, ingredients pris dans « aliments », steps) ;
 - changer d'objectif (« je veux commencer un bulk ») : goal, puis des séances et une semaine adaptées si utile ;

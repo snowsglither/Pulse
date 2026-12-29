@@ -117,6 +117,9 @@ export function buildContext(world: World, focus: ISODate) {
       possede: EQUIPMENT.filter((e) => settings.equipment.includes(e.id)).map((e) => `${e.id} = ${e.name} (${e.place === 'home' ? 'maison' : 'salle'})`),
       nonDeclare: EQUIPMENT.filter((e) => !settings.equipment.includes(e.id)).map((e) => `${e.id} = ${e.name} (${e.place === 'home' ? 'maison' : 'salle'})`),
     },
+    // ce qu'un achat rendrait faisable : sans cela, le modèle ne peut pas utiliser un matériel ajouté dans la même réponse
+    debloques: Object.fromEntries(EQUIPMENT.filter((q) => !settings.equipment.includes(q.id)).map((q) => [q.id,
+      EXERCISES.filter((e) => !available(e, settings) && available(e, { ...settings, equipment: [...settings.equipment, q.id] })).map((e) => e.id)] as const).filter(([, ids]) => ids.length)),
     // seuls les exercices réalisables avec le matériel et les contraintes actuelles
     exercices: EXERCISES.filter((e) => available(e, settings)).map((e) => `${e.id} | ${e.name} | ${e.muscles.map((m) => MUSCLE_LABEL[m]).join(', ')} | ${where(e.equipment)}${e.mobility ? ' | mobilité' : ''}`),
     seancesEnregistrees: settings.sessions.map((s) => ({ code: s.id, nom: s.name, lieu: s.location, exercices: s.items.map((i) => `${i.exercise} ${i.sets}×${i.reps}`) })),
