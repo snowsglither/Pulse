@@ -7,7 +7,7 @@ import { foodTable } from '../src/data/foods';
 import { apply, validate } from '../src/engine/coach';
 import { generate } from '../src/engine/generator';
 import { buildProgram } from '../src/engine/program';
-import { resolveSession } from '../src/engine/training';
+import { resolveSession, totalMinutes } from '../src/engine/training';
 import { mySession, planFrom } from '../src/sync/together';
 import { PROFILS } from './profils';
 
@@ -26,7 +26,8 @@ describe('profils fictifs', () => {
       expect(s.week.filter(Boolean)).toHaveLength(0);
       for (const code of ['A', 'B', 'C', 'D'] as const) for (const place of ['home', 'gym'] as const) {
         const list = resolveSession(code, place, today, s);
-        expect(list.length).toBeLessThanOrEqual(Math.max(2, Math.floor(PROFILS[id].minutes / 8)));
+        // le nombre suit la durée réelle, échauffement compris, avec 10 % de marge
+        if (list.length > 2) expect(totalMinutes(list)).toBeLessThanOrEqual(PROFILS[id].minutes * 1.1);
         for (const r of list) {
           expect(r.exercise.equipment.every((q) => s.equipment.includes(q))).toBe(true);
           expect([...s.avoid, ...s.refusedExercises]).not.toContain(r.exercise.id);

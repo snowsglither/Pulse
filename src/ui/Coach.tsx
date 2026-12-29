@@ -58,12 +58,14 @@ export function Coach() {
     const history = data.settings.coachHistory;
     try {
       const programme = /semaine|programme|mes séances/i.test(text);
-      const context = { ...buildContext(world, date), formeDuJour: { minutes, fatigue, lieu: location } };
+      // une séance proposée mais pas encore acceptée reste modifiable en continuant la conversation
+      const pending = proposals.flatMap((p) => (p.action.type === 'create' ? [{ nom: p.action.name, lieu: p.action.location, date: p.action.date, exercices: p.action.items.map((i) => ({ exercise: i.exercise, sets: i.sets, reps: i.reps })) }] : []));
+      const context = { ...buildContext(world, date), formeDuJour: { minutes, fatigue, lieu: location }, propositionEnAttente: pending.length ? pending : undefined };
       const result = await invoke<{ text: string; actions: unknown[]; library?: Exercise[]; sources?: { titre: string; url: string }[] }>('coach', { task: programme ? 'programme' : 'chat', message: text, context, history });
       registerExercises(result.library ?? []); // fiches trouvées par le serveur dans la bibliothèque
       const actions = validate(result.actions, world, date);
       setProposals(actions.map((action) => ({ action, keep: true })));
-      setNotes(review(text, result.actions, actions));
+      setNotes(review(text, result.actions, actions, world, date));
       // le texte ne doit jamais faire croire à un enregistrement qui n'aura pas lieu
       if (!actions.length && /c’est noté|c'est noté|j’enregistre|je retiens|je note/i.test(result.text)) result.text += ' (Rien n’a été enregistré : redis-le autrement.)';
       updateSettings((s) => ({ ...s, coachHistory: [...s.coachHistory, { role: 'user' as const, text }, { role: 'assistant' as const, text: (result.text || 'Voici ma proposition.') + (result.sources?.length ? `\n\nSources : ${result.sources.map((s) => `${s.titre} — ${s.url}`).join(' ; ')}` : '') }].slice(-20) }));

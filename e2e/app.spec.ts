@@ -110,6 +110,7 @@ test('séance : validation série par série, pause, reprise après fermeture, b
   await page.close();
 
   const again = await context.newPage();
+  await fakeSession(again);
   again.on('dialog', (d) => d.accept());
   await again.clock.setFixedTime(new Date('2027-01-04T12:10:00+01:00'));
   await again.goto('./#/seance');

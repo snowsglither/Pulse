@@ -13,7 +13,7 @@ import { moveSession, planFor, sessionInfo, setSession, TEMPLATES } from './cale
 import { emptyDay, foodExcluded, makeMeal, recipeAllowed, uid } from './generator';
 import { allMeals, itemsTotals, mealTotals, sum } from './nutrition';
 import { nutritionTargets } from './program';
-import { available, equivalents, fits, impactBlocked, parseDose, placeFor, resolveSession, summarize } from './training';
+import { available, equivalents, fits, impactBlocked, parseDose, placeFor, resolveSession, totalMinutes, type Resolved } from './training';
 
 export const GOAL_LABEL: Record<Goal, string> = {
   seche: 'sèche', masse: 'prise de masse', recomposition: 'recomposition corporelle', maintien: 'maintien',
@@ -22,7 +22,9 @@ export const GOAL_LABEL: Record<Goal, string> = {
 
 export type Action =
   | { type: 'create'; name: string; location: Location; items: SessionItem[]; date?: ISODate; weekday?: number }
-  | { type: 'update'; code: string; name?: string; items?: SessionItem[] }
+  | { type: 'update'; code: string; name?: string; items?: SessionItem[]; added?: string[]; removed?: string[] }
+  // la séance d'un seul jour, complétée ou avec un exercice remplacé : le modèle enregistré ne change pas
+  | { type: 'extend'; date: ISODate; code: string; items: SessionItem[]; added: string[]; removed: string[] }
   | { type: 'delete'; code: string }
   | { type: 'session'; date: ISODate; code: SessionCode | null; location?: Location }
   | { type: 'move'; from: ISODate; to: ISODate }
@@ -163,10 +165,12 @@ export function tidy(raw: unknown): any {
 
 const REPS = /^[\d–\- ]{1,7}( s| min)?$/;
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+/** Plafond de sécurité contre une réponse aberrante, bien au-delà d'une séance réelle. */
+const MAX_ITEMS = 20;
 /** Exercices réalisables avec le matériel et les contraintes, à cet endroit, sans doublon. */
 function cleanItems(raw: unknown, location: Location, settings: Settings): SessionItem[] {
   const seen = new Set<string>();
-  return (Array.isArray(raw) ? raw.slice(0, 12) : []).flatMap((x: any) => {
+  return (Array.isArray(raw) ? raw.slice(0, MAX_ITEMS) : []).flatMap((x: any) => {
     let ex = EXERCISE_BY_ID[x?.exercise];
     // exercice de l'autre lieu (haltères de la maison dans une séance en salle) : même geste, au bon endroit
     if (ex && available(ex, settings) && !fits(ex, location)) ex = equivalents(ex, location, settings).find((other) => !seen.has(other.id)) ?? ex;
@@ -184,6 +188,54 @@ function cleanItems(raw: unknown, location: Location, settings: Settings): Sessi
   });
 }
 
+const asItem = (r: Resolved): SessionItem => ({ exercise: r.exercise.id, sets: r.sets, reps: r.reps, rest: r.exercise.rest });
+
+/**
+ * « Ajoute deux exercices », « remplace celui-ci » : le modèle ne donne que les nouveaux, l'application garde le reste
+ * à l'identique. Avec une date, le changement vaut pour ce jour ; avec un code seul, pour la séance enregistrée.
+ */
+function amend(a: any, out: Action[], world: World, settings: Settings, focus: ISODate): void {
+  const { today } = world;
+  const wantedDate = isDate(a.date, today, addDays(today, 370)) ? a.date : undefined;
+  const durable = !wantedDate && settings.sessions.find((s) => s.id === a.code);
+  const date = wantedDate ?? focus;
+  const code = durable ? durable.id : planFor(date, settings).code;
+  // ajout à une séance proposée dans la même réponse : on complète cette proposition
+  const created = out.find((x): x is Extract<Action, { type: 'create' }> => x.type === 'create' && (!wantedDate || x.date === wantedDate));
+  const earlier = out.find((x) => (x.type === 'extend' && x.date === date) || (x.type === 'update' && x.code === code && x.items)) as Extract<Action, { type: 'extend' | 'update' }> | undefined;
+  const saved = settings.sessions.find((s) => s.id === code);
+  if (!created && !code) return;
+  const location = created?.location ?? (durable || undefined)?.location ?? dayPlace(world, date);
+  const day = world.days[date];
+  const shown = !created && !durable ? resolveSession(code!, location, date, settings, day?.swaps, day?.adjust) : [];
+  const adjust = day?.adjust?.code === code ? day?.adjust : undefined;
+  // la liste de départ : ce qui est enregistré ; un modèle PULSE ou un jour déjà réduit : ce qui est affiché
+  const base = created?.items ?? earlier?.items ?? (durable ? durable.items : saved && !adjust?.exercises?.length ? adjust?.items ?? saved.items : shown.map(asItem));
+  const items = [...base];
+  const names = new Set([...items.map((i) => i.exercise), ...shown.map((r) => r.exercise.id)].map((id) => plain(exerciseOf(id).name)));
+  const fresh = cleanItems(a.exercises, location, settings).filter((i) => !names.has(plain(exerciseOf(i.exercise).name)));
+  const added: string[] = [], removed: string[] = [];
+  if (a.type === 'replace') {
+    let at = items.findIndex((i) => i.exercise === a.from || exerciseOf(i.exercise).name === a.from);
+    // l'exercice affiché peut être un équivalent de celui enregistré pour l'autre lieu
+    if (at < 0) at = shown.find((r) => r.exercise.id === a.from || r.exercise.name === a.from)?.slot ?? -1;
+    const next = fresh[0];
+    if (at < 0 || !next || !items[at]) return;
+    removed.push(items[at].exercise);
+    items[at] = { ...next, sets: Math.round(Number(a.exercises?.[0]?.sets)) ? next.sets : items[at].sets };
+    added.push(next.exercise);
+  } else {
+    for (const next of fresh.slice(0, MAX_ITEMS - items.length)) { items.push(next); added.push(next.exercise); }
+    if (!added.length) return;
+  }
+  if (created) { created.items = items; return; }
+  if (earlier) { earlier.items = items; earlier.added = [...(earlier.added ?? []), ...added]; earlier.removed = [...(earlier.removed ?? []), ...removed]; return; }
+  if (durable) out.push({ type: 'update', code: durable.id, items, added, removed });
+  else if (saved) out.push({ type: 'extend', date, code: saved.id, items, added, removed });
+  // un modèle PULSE ne se modifie pas : la version complétée devient une séance à part pour ce jour
+  else out.push({ type: 'create', name: `${sessionInfo(code!, settings).short} (ajustée)`, location, items, date });
+}
+
 /** Rejette toute proposition hors catalogue, hors dates, ou contraire aux règles de la personne. */
 export function validate(raw: unknown, world: World, focus: ISODate = world.today): Action[] {
   if (!Array.isArray(raw)) return [];
@@ -196,6 +248,16 @@ export function validate(raw: unknown, world: World, focus: ISODate = world.toda
     // le modèle oublie parfois la date du jour concerné, ou met les exercices dans « session »
     const a = item && ['session', 'adjust', 'meal', 'log', 'recipe'].includes(item.type) && !item.date ? { ...item, date: focus } : item;
     if (a?.type === 'session' && Array.isArray(a.exercises) && a.exercises.length) a.type = 'adjust';
+    // « adjust » qui reprend toute la séance avec des exercices en plus : c'est un ajout
+    if (a?.type === 'adjust' && future(a.date) && Array.isArray(a.exercises)) {
+      const current = sessionOn({ ...world, settings: now }, a.date)?.list.map((r) => r.exercise.id) ?? [];
+      const asked = a.exercises.map((x: any) => x?.exercise);
+      if (current.length && asked.length > current.length && current.every((id) => asked.includes(id))) {
+        a.type = 'add';
+        a.exercises = a.exercises.filter((x: any) => !current.includes(x?.exercise));
+      }
+    }
+    if (a?.type === 'add' || a?.type === 'replace') { amend(a, out, world, now, focus); continue; }
     if (a?.type === 'equipment') {
       const known = (list: unknown) => (Array.isArray(list) ? list.filter((id): id is string => EQUIPMENT.some((e) => e.id === id)) : []);
       const add = known(a.add).filter((id) => !equipmentAfter.has(id)), remove = known(a.remove).filter((id) => equipmentAfter.has(id));
@@ -302,24 +364,67 @@ const ASKED: [RegExp, string, (e: Exercise) => boolean][] = [
   [/\babdos?\b|abdominaux|gainage/, 'abdominaux', (e) => e.muscles.some((m) => m === 'abdos' || m === 'obliques')],
   [/cardio/, 'cardio', (e) => PATTERN[e.id] === 'cardio' || !!e.impact],
 ];
-/** Vérifie une proposition de séance face à la demande, avant que la personne l'accepte. Ne coûte aucun appel. */
-export function review(message: string, raw: unknown, actions: Action[]): string[] {
-  const sessions = actions.flatMap((a) => (a.type === 'create' || a.type === 'update' ? [a.items ?? []] : a.type === 'adjust' ? [a.exercises] : [])).filter((x) => x.length);
+/** Mouvements qui demandent le plus : à placer avant l'isolation et le gainage. */
+const COMPOUND = new Set(['squat', 'fente', 'charniere', 'poussee', 'pousseeV', 'tirageV', 'tirageH', 'developpe']);
+const count = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+/**
+ * Vérifie une proposition de séance face à la demande, avant que la personne l'accepte. Ne coûte aucun appel.
+ * Signale, sans rien corriger en silence : couverture, doublons, ordre, volume, durée et récupération.
+ */
+export function review(message: string, raw: unknown, actions: Action[], world?: World, focus?: ISODate): string[] {
+  const sessions = actions.flatMap((a) => {
+    const items = a.type === 'create' || a.type === 'update' || a.type === 'extend' ? a.items ?? [] : a.type === 'adjust' ? a.exercises : [];
+    return items.length ? [{ items, added: a.type === 'extend' || a.type === 'update' ? a.added : undefined, date: 'date' in a ? a.date : undefined }] : [];
+  });
   if (!sessions.length) return [];
   const notes: string[] = [];
-  const found = sessions.flat().map((i) => exerciseOf(i.exercise));
+  const found = sessions.flatMap((s) => s.items).map((i) => exerciseOf(i.exercise));
   const asked = plain(message).replace(/\b(pas|sans|sauf|evite[rz]?)( de| d| les| le| la)? [a-z]+/g, ' ');
-  const missing = ASKED.filter(([word, , works]) => word.test(asked) && !found.some(works)).map(([, label]) => label);
+  const groups = ASKED.filter(([word]) => word.test(asked));
+  const missing = groups.filter(([, , works]) => !found.some(works)).map(([, label]) => label);
   if (missing.length) notes.push(`Demandé mais absent de la proposition : ${missing.join(', ')}.`);
-  const wanted = (Array.isArray(raw) ? raw.map(tidy) : []).flatMap((a: any) => (['create', 'update', 'adjust'].includes(a?.type) && Array.isArray(a.exercises) ? a.exercises : []));
+  const wanted = (Array.isArray(raw) ? raw.map(tidy) : []).flatMap((a: any) => (['create', 'update', 'adjust', 'add', 'replace'].includes(a?.type) && Array.isArray(a.exercises) ? a.exercises : []));
   // ce que le modèle voulait et qui n'est pas dans la proposition : remplacé par un équivalent ou écarté, dans les deux cas on le dit
-  const kept = new Set(sessions.flat().map((i) => i.exercise));
+  const kept = new Set(sessions.flatMap((s) => s.items).map((i) => i.exercise));
   const lost = [...new Set(wanted.map((x: any) => String(x.exercise)).filter((id) => !kept.has(id)))].map((id) => exerciseOf(id).name);
   if (lost.length) notes.push(`Proposé par le modèle mais remplacé ou écarté (matériel, lieu, contrainte ou doublon) : ${lost.join(', ')}.`);
   const minutes = Number(asked.match(/(\d{2,3}) ?(min|mn)/)?.[1]);
-  for (const items of sessions) {
-    const length = summarize(items.map((i) => ({ exercise: exerciseOf(i.exercise), sets: i.sets, reps: i.reps }))).minutes;
-    if (minutes && length > minutes * 1.2) notes.push(`Séance d’environ ${length} min pour ${minutes} min demandées.`);
+  const number = Number(asked.match(/(\d{1,2}) (autres? |nouveaux? )?exercices?/)?.[1]);
+  const adding = /\b(ajoute|ajouter|rajoute|encore|complete)\b/.test(asked);
+  for (const { items, added, date } of sessions) {
+    const list = items.map((i) => ({ exercise: exerciseOf(i.exercise), sets: i.sets, reps: i.reps }));
+    const got = adding && added ? added.length : items.length;
+    if (number && sessions.length === 1 && got !== number) notes.push(`${count(number, 'exercice')} demandés, ${got} proposés.`);
+    const length = totalMinutes(list);
+    if (minutes && length > minutes * 1.1) notes.push(`Séance d’environ ${length} min, échauffement compris, pour ${minutes} min demandées : retire un exercice ou des séries.`);
+    else if (minutes && length < minutes * 0.75) notes.push(`Séance d’environ ${length} min seulement, échauffement compris, pour ${minutes} min demandées.`);
+    if (items.length < 2) continue;
+    // une séance longue mérite mieux qu'un seul exercice pour un grand groupe demandé
+    if (length >= 40) {
+      const thin = groups.filter(([, label, works]) => label !== 'cardio' && list.filter((x) => works(x.exercise)).length === 1).map(([, label]) => label);
+      if (thin.length) notes.push(`Un seul exercice pour : ${thin.join(', ')}.`);
+    }
+    const close = list.flatMap((x, i) => list.slice(i + 1).filter((y) => PATTERN[x.exercise.id] && PATTERN[x.exercise.id] === PATTERN[y.exercise.id]
+      && x.exercise.muscles[0] === y.exercise.muscles[0] && x.exercise.equipment[0] === y.exercise.equipment[0]).map((y) => `${x.exercise.name} / ${y.exercise.name}`));
+    if (close.length) notes.push(`Mouvements très proches : ${close.join(' ; ')}.`);
+    const firstCore = list.findIndex((x) => x.exercise.muscles[0] === 'abdos' || x.exercise.muscles[0] === 'obliques');
+    if (firstCore >= 0 && list.slice(firstCore + 1).some((x) => COMPOUND.has(PATTERN[x.exercise.id] ?? ''))) notes.push('Ordre à revoir : du gainage précède un grand mouvement.');
+    const volume = new Map<string, number>();
+    for (const x of list) {
+      const label = PATTERN[x.exercise.id] === 'cardio' || !x.exercise.muscles[0] ? null : MUSCLE_LABEL[x.exercise.muscles[0]];
+      if (label) volume.set(label, (volume.get(label) ?? 0) + x.sets);
+    }
+    if (volume.size > 1) notes.push(`Séries par muscle : ${[...volume].map(([m, n]) => `${m.toLowerCase()} ${n}`).join(' · ')}.`);
+    const heavy = [...volume].filter(([, n]) => n > 12).map(([m]) => m.toLowerCase());
+    if (heavy.length) notes.push(`Volume élevé pour une seule séance : ${heavy.join(', ')}.`);
+    // récupération : ce qui a été réellement fait la veille ou le jour même
+    const when = date ?? focus;
+    if (world && when) {
+      const recent = new Set(world.workouts.filter((w) => w.endedAt && diffDays(when, w.date) >= 0 && diffDays(when, w.date) <= 1)
+        .flatMap((w) => w.exercises.filter((x) => x.sets.filter((s) => s.done).length >= 3).map((x) => exerciseOf(x.exerciseId).muscles[0])));
+      const again = [...new Set(list.map((x) => x.exercise.muscles[0]).filter((m) => m && recent.has(m)))].map((m) => MUSCLE_LABEL[m].toLowerCase());
+      if (again.length) notes.push(`Déjà travaillé depuis moins de 48 h : ${again.join(', ')}.`);
+    }
   }
   return notes;
 }
@@ -359,9 +464,15 @@ export function describe(action: Action, world: World): string {
   const list = (items: SessionItem[]) => items.map((i) => `${exerciseOf(i.exercise).name} ${i.sets}×${i.reps}`).join(', ');
   const name = (code: string) => sessionInfo(code, settings).short;
   const gear = (ids: string[]) => ids.map((id) => EQUIPMENT.find((e) => e.id === id)!.name).join(', ');
+  const changes = (added: string[] = [], removed: string[] = [], total = 0) => {
+    const names = (ids: string[]) => ids.map((id) => exerciseOf(id).name).join(', ');
+    const kept = total - added.length;
+    return `${removed.length ? `${names(removed)} remplacé par ${names(added)}` : `ajout de ${names(added)}`} ; ${kept} autre${kept > 1 ? 's' : ''} exercice${kept > 1 ? 's' : ''} conservé${kept > 1 ? 's' : ''} (${total} au total)`;
+  };
   switch (action.type) {
     case 'create': return `Nouvelle séance « ${action.name} »${place(action.location)}${action.date ? `, ${day(action.date)}` : ''}${action.weekday != null ? `, chaque ${WEEKDAYS[action.weekday]}` : ''} : ${list(action.items)}`;
-    case 'update': return `Modifier « ${name(action.code)} »${action.name ? `, renommée « ${action.name} »` : ''}${action.items ? ` : ${list(action.items)}` : ''}`;
+    case 'update': return `Modifier « ${name(action.code)} »${action.name ? `, renommée « ${action.name} »` : ''}${action.added?.length ? ` : ${changes(action.added, action.removed, action.items!.length)}` : ''}${action.items ? ` : ${list(action.items)}` : ''}`;
+    case 'extend': return `${day(action.date)}, « ${name(action.code)} » pour ce jour : ${changes(action.added, action.removed, action.items.length)} : ${list(action.items)}`;
     case 'delete': return `Supprimer la séance « ${name(action.code)} »`;
     case 'session': return action.code ? `${day(action.date)} : ${name(action.code)}${place(action.location)}` : `${day(action.date)} : pas de séance`;
     case 'move': return `Déplacer la séance du ${day(action.from)} au ${day(action.to)}`;
@@ -399,7 +510,7 @@ export function apply(actions: Action[], world: World): { settings: Settings; da
   const day = (d: ISODate) => days[d] ?? world.days[d] ?? emptyDay(d);
   const setMeal = (date: ISODate, slot: Slot, meal: Meal) => { days[date] = { ...day(date), meals: { ...day(date).meals, [slot]: meal } }; };
   for (const a of actions) {
-    if (a.type === 'create' || a.type === 'update' || a.type === 'adjust') {
+    if (a.type === 'create' || a.type === 'update' || a.type === 'adjust' || a.type === 'extend') {
       // les fiches de la bibliothèque utilisées sont conservées avec le profil : disponibles hors connexion et sur chaque appareil
       const ids = (a.type === 'adjust' ? a.exercises : a.items ?? []).map((x) => x.exercise);
       const adopted = ids.filter((id) => EXERCISE_BY_ID[id]?.source && !settings.library.some((x) => x.id === id)).map((id) => EXERCISE_BY_ID[id]);
@@ -418,6 +529,8 @@ export function apply(actions: Action[], world: World): { settings: Settings; da
         settings = setSession(settings, a.date, id);
         days[a.date] = { ...day(a.date), place: { code: id, location: a.location }, swaps: {}, adjust: null };
       }
+    } else if (a.type === 'extend') {
+      days[a.date] = { ...day(a.date), adjust: { code: a.code, items: a.items, fatigue: day(a.date).adjust?.fatigue }, swaps: {} };
     } else if (a.type === 'update') {
       settings = { ...settings, sessions: settings.sessions.map((s) => (s.id === a.code ? { ...s, name: a.name ?? s.name, items: a.items ?? s.items } : s)) };
     } else if (a.type === 'delete') {

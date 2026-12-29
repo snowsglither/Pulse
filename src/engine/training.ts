@@ -36,6 +36,9 @@ const secondsOf = (reps: string) => {
   const n = Number(reps.match(/\d+(?=\D*$)/)?.[0]);
   return /min/.test(reps) ? n * 60 : /\ds|\d s/.test(reps) ? n : 45;
 };
+export const WARMUP_MIN = 8, COOLDOWN_MIN = 5;
+/** Durée complète d'une séance : ce que la personne passe réellement à s'entraîner. */
+export const totalMinutes = (list: Parameters<typeof summarize>[0]) => (list.length ? summarize(list).minutes + WARMUP_MIN + COOLDOWN_MIN : 0);
 /** Résumé calculé sur ce qui est réellement affiché : effort, pauses, muscles. */
 export function summarize(list: { exercise: Exercise; sets: number; reps: string }[]) {
   const effort = list.reduce((n, r) => n + r.sets * secondsOf(r.reps), 0);
@@ -70,11 +73,15 @@ export function slotOptions(def: SlotDef, location: Location, settings: Settings
   return ids.map((id) => EXERCISE_BY_ID[id]).filter((x) => x && available(x, settings));
 }
 
-/** Ce qu'on garde quand le temps manque : environ 8 minutes par exercice, les mouvements principaux d'abord. */
+/**
+ * Ce qu'on garde quand le temps manque : les mouvements principaux d'abord, tant que la durée réelle
+ * (séries, repos, échauffement et retour au calme) tient dans le temps annoncé, avec 10 % de marge.
+ */
 function fitTime(list: Resolved[], minutes: number): Resolved[] {
-  const count = Math.max(2, Math.floor(minutes / 8));
-  if (list.length <= count) return list;
-  const kept = new Set([...list].sort((a, b) => Number(b.main) - Number(a.main) || a.slot - b.slot).slice(0, count).map((r) => r.slot));
+  const byPriority = [...list].sort((a, b) => Number(b.main) - Number(a.main) || a.slot - b.slot);
+  let count = byPriority.length;
+  while (count > 2 && totalMinutes(byPriority.slice(0, count)) > minutes * 1.1) count--;
+  const kept = new Set(byPriority.slice(0, count).map((r) => r.slot));
   return list.filter((r) => kept.has(r.slot));
 }
 

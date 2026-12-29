@@ -12,7 +12,7 @@ const cors = {
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 // La qualité prime : le modèle réfléchit avant de répondre ; seul le budget de réponse varie.
-const TASKS: Record<string, { maxTokens: number }> = { chat: { maxTokens: 4000 }, adjust: { maxTokens: 4000 }, programme: { maxTokens: 10000 }, together: { maxTokens: 8000 } };
+const TASKS: Record<string, { maxTokens: number }> = { chat: { maxTokens: 8000 }, adjust: { maxTokens: 8000 }, programme: { maxTokens: 10000 }, together: { maxTokens: 8000 } };
 // Tarif Ollama Cloud de gemma4, en dollars par million de jetons (relevé le 29/12/2026).
 const PRICE = { input: 0.14, output: 0.40 };
 const cost = (input: number, output: number) => (input * PRICE.input + output * PRICE.output) / 1e6;
@@ -53,14 +53,14 @@ const TOOL = {
           type: 'object', required: ['action'],
           properties: {
             // « action » et non « type » : une propriété nommée « type » est perdue par le modèle
-            action: { type: 'string', enum: ['create', 'update', 'delete', 'session', 'move', 'adjust', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget'] },
-            date: str('AAAA-MM-JJ du jour concerné ; obligatoire pour demain ou un autre jour'), from: str(), to: str(),
+            action: { type: 'string', enum: ['create', 'update', 'delete', 'session', 'move', 'adjust', 'add', 'replace', 'week', 'meal', 'recipe', 'log', 'equipment', 'goal', 'like', 'remember', 'forget'] },
+            date: str('AAAA-MM-JJ du jour concerné ; obligatoire pour demain ou un autre jour'), from: str('move : date d’origine ; replace : identifiant de l’exercice à remplacer'), to: str(),
             code: str('code d’une séance enregistrée ou d’un modèle, ou aucune'),
             name: str('nom de la séance ou du plat'),
             location: { type: 'string', enum: ['home', 'gym'] },
             weekday: { type: 'number', description: 'create : jour habituel, 0 = lundi' },
             minutes: { type: 'number' }, fatigue: { type: 'number' },
-            exercises: list(object({ slot: { type: 'number' }, exercise: str(), sets: { type: 'number' }, reps: str('nombre ou fourchette, ex. 8–12, 40 s, 10 min'), rest: { type: 'number', description: 'repos en SECONDES, ex. 90' }, load: str() }), 'Liste COMPLÈTE des exercices de la séance.'),
+            exercises: list(object({ slot: { type: 'number' }, exercise: str(), sets: { type: 'number' }, reps: str('nombre ou fourchette, ex. 8–12, 40 s, 10 min'), rest: { type: 'number', description: 'repos en SECONDES, ex. 90' }, load: str() }), 'create, update, adjust : liste COMPLÈTE, sans limite de nombre. add : seulement les nouveaux. replace : le seul remplaçant.'),
             slot: { type: 'string', enum: ['breakfast', 'lunch', 'dinner'] }, recipe: str('identifiant de recette'),
             ingredients: list(object({ food: str('identifiant d’aliment'), qty: { type: 'number', description: 'grammes, millilitres ou pièces' } })),
             steps: list(str()),
