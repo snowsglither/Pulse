@@ -3,6 +3,7 @@ import type { ISODate } from '../core/date';
 import { RECIPES, RECIPE_BY_ID } from '../data/recipes';
 import type { Appliance, Food, Item, Price, Recipe, RecipeSlot, Role, Settings, Taste } from '../types';
 import { fitPortions, foodExcluded, recipeAllowed, recipeItems, type Rng } from './generator';
+import { momentAllows } from './moments';
 import { plain, quantity, searchCiqual, itemFromRow, type CiqualRow } from './journal';
 import { itemsTotals } from './nutrition';
 import { isCurrent } from './shopping';
@@ -45,7 +46,8 @@ export const missing = (items: Item[], pantry: Record<string, number>) =>
   items.map((i) => ({ food: i.food, qty: Math.max(0, i.qty - (pantry[i.food] ?? 0)) })).filter((x) => x.qty > 0);
 
 /** Mots courants → aliment du catalogue (tel qu'acheté, donc cru). */
-const NAMES: [string, string][] = [
+export const FOOD_NAMES: [string, string][] = [
+  ['frite', 'pdt'], ['flocon', 'avoine'], ['porridge', 'avoine'], ['shaker', 'whey'], ['shake', 'whey'], ['omelette', 'oeuf'], ['pancake', 'avoine'],
   ['blanc de poulet', 'poulet'], ['poulet', 'poulet'], ['dinde', 'dinde'], ['jambon', 'jambon_dinde'], ['steak', 'steak'], ['hache', 'hache'], ['lardon', 'lardons'], ['thon', 'thon'], ['saumon', 'saumon'], ['cabillaud', 'cabillaud'], ['sardine', 'sardine'], ['crevette', 'crevettes'], ['porc', 'porc'],
   ['oeuf', 'oeuf'], ['tofu', 'tofu'], ['tempeh', 'tempeh'], ['seitan', 'seitan'], ['lentille', 'lentilles'], ['pois chiche', 'pois_chiches'], ['haricot rouge', 'haricots_rouges'], ['haricot', 'haricots'],
   ['lait', 'lait'], ['gouda', 'gouda'], ['fromage blanc', 'fromage_blanc'], ['fromage', 'gouda'], ['mozzarella', 'mozzarella'], ['feta', 'feta'], ['creme', 'creme'],
@@ -59,7 +61,7 @@ export function findFoods(text: string, foods: Record<string, Food>): string[] {
   let rest = ` ${plain(text)} `;
   const found: { id: string; at: number }[] = [];
   const own = Object.values(foods).filter((f) => f.id.startsWith('c:')).map((f) => [plain(f.name.split(',')[0]), f.id] as [string, string]);
-  for (const [name, id] of [...NAMES, ...own].sort((a, b) => b[0].length - a[0].length)) {
+  for (const [name, id] of [...FOOD_NAMES, ...own].sort((a, b) => b[0].length - a[0].length)) {
     const re = new RegExp(`([^a-z])${name.replace(/ /g, 's? ')}s?(?![a-z])`);
     const hit = re.exec(rest);
     if (!hit || !foods[id]) continue;
@@ -121,10 +123,10 @@ const COOK: Record<string, [number, string]> = {
   boulgour: [12, 'Cuis le boulgour à l’eau'], sarrasin: [15, 'Cuis le sarrasin à l’eau'], polenta: [8, 'Verse la polenta dans l’eau bouillante en remuant'],
   avoine: [4, 'Cuis l’avoine avec un peu d’eau'], pain: [3, 'Toaste le pain'], bun: [3, 'Toaste le pain à burger'], tortilla: [1, 'Réchauffe la tortilla'],
 };
-const cooking = (food: Food) => COOK[food.id] ?? [8, `Prépare l’ingrédient « ${food.name} » selon son emballage`];
+export const cooking = (food: Food) => COOK[food.id] ?? [8, `Prépare l’ingrédient « ${food.name} » selon son emballage`];
 const BASE_QTY: Record<string, number> = { oeuf: 3, riz: 80, pates: 80, pdt: 250, patate_douce: 250, pain: 80, bun: 90, tortilla: 75, quinoa: 75, semoule: 75, boulgour: 75, sarrasin: 75, polenta: 70, avoine: 60, lentilles: 80, pois_chiches: 150, haricots_rouges: 150 };
-const baseQty = (food: Food, family: Family) => BASE_QTY[food.id] ?? (family === 'protein' ? 150 : family === 'veg' ? 150 : family === 'fat' ? (food.kcal > 700 ? 10 : 30) : 100);
-const short = (food: Food) => food.name.split(',')[0].replace(/\s+(crue?s?|sèches? crues?|surgelés|en conserve égouttés|au naturel égoutté|à l’huile égouttées)$/i, '').replace(/^Blanc de |^Escalope de /, '').trim().toLowerCase();
+export const baseQty = (food: Food, family: Family) => BASE_QTY[food.id] ?? (family === 'protein' ? 150 : family === 'veg' ? 150 : family === 'fat' ? (food.kcal > 700 ? 10 : 30) : 100);
+export const shortName = (food: Food) => food.name.split(',')[0].replace(/\s+(crue?s?|sèches? crues?|surgelés|en conserve égouttés|au naturel égoutté|à l’huile égouttées)$/i, '').replace(/^Blanc de |^Escalope de /, '').trim().toLowerCase();
 
 interface Style { id: string; cuisine: string; appliance: Appliance; title: (names: string) => string; finish: string; needs?: (p: Food, c?: Food) => boolean }
 const STYLES: Style[] = [
@@ -185,7 +187,7 @@ export function compose(request: Request, settings: Settings, foods: Record<stri
           if (request.strict) items = items.map((i) => ({ ...i, qty: Math.min(i.qty, pantry[i.food]) }));
           const cookTime = Math.max(...parts.map((id) => cooking(foods[id])[0])) + (style.appliance === 'four' ? 10 : 0);
           if (request.maxMinutes && cookTime + 8 > request.maxMinutes) continue;
-          const names = `: ${parts.map((id) => short(foods[id])).join(', ')}`;
+          const names = `: ${parts.map((id) => shortName(foods[id])).join(', ')}`;
           const recipe: Recipe = {
             id: `chef-${style.id}-${parts.join('-')}`, name: style.title(names).slice(0, 80),
             slot: request.slot ?? 'dinner', protein: foods[p].family ?? p, prep: 8, cook: cookTime, items, sauce: 'none',
@@ -196,7 +198,7 @@ export function compose(request: Request, settings: Settings, foods: Record<stri
             ],
             economic: 'Remplace la protéine par des œufs ou des légumineuses.', quick: 'Utilise un féculent déjà cuit et des légumes surgelés.',
           };
-          if (!recipeAllowed(recipe, foods, { ...settings, extendedFoods: true })) continue;
+          if (!recipeAllowed(recipe, foods, { ...settings, extendedFoods: true }) || !momentAllows(items, request.slot ?? 'dinner', settings, request.ingredients)) continue;
           ideas.push({ recipe, cuisine: style.cuisine, composed: true, missing: missing(items, pantry), uses: parts });
         }
       }
@@ -207,7 +209,8 @@ export function compose(request: Request, settings: Settings, foods: Record<stri
 
 /** Recettes de la bibliothèque qui conviennent, avec ce qui manque dans le stock. */
 export function fromLibrary(request: Request, settings: Settings, foods: Record<string, Food>): Idea[] {
-  return RECIPES.filter((r) => r.slot !== 'snack' && (!request.slot || r.slot === request.slot) && recipeAllowed(r, foods, settings))
+  return RECIPES.filter((r) => r.slot !== 'snack' && (!request.slot || r.slot === request.slot) && recipeAllowed(r, foods, settings)
+    && momentAllows(recipeItems(r), r.slot, settings, request.ingredients))
     .map((recipe) => {
       const items = fitPortions(recipeItems(recipe), settings.targets[recipe.slot as 'lunch'], foods, settings.potatoMax);
       return { recipe: { ...recipe, items, sauce: 'none' as const }, cuisine: '', composed: false, missing: missing(items, settings.pantry), uses: items.map((i) => i.food) };
@@ -258,10 +261,10 @@ export function substitute(recipe: Recipe, from: string, to: string | null, food
   const items = recipe.items.flatMap((i) => (i.food !== from ? [i] : to ? [{ ...i, food: to, qty: convert(i.qty, foods[from], foods[to]) }] : []));
   const note = to ? `Remplacement : ${foods[to].name} à la place de « ${foods[from].name} ». ${cooking(foods[to])[1]} (environ ${cooking(foods[to])[0]} min).`
     : `Sans « ${foods[from].name} » : saute l’étape qui le concerne.`;
-  const word = new RegExp(short(foods[from]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-  const rename = (s: string) => (to ? s.replace(word, short(foods[to])) : s);
+  const word = new RegExp(shortName(foods[from]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  const rename = (s: string) => (to ? s.replace(word, shortName(foods[to])) : s);
   return {
-    ...recipe, id: `chef-${recipe.id.replace(/^chef-/, '')}-${from}-${to ?? 'sans'}`.slice(0, 90), name: to ? rename(recipe.name) === recipe.name ? `${recipe.name} (${short(foods[to])})` : rename(recipe.name) : `${recipe.name} sans ${short(foods[from])}`,
+    ...recipe, id: `chef-${recipe.id.replace(/^chef-/, '')}-${from}-${to ?? 'sans'}`.slice(0, 90), name: to ? rename(recipe.name) === recipe.name ? `${recipe.name} (${shortName(foods[to])})` : rename(recipe.name) : `${recipe.name} sans ${shortName(foods[from])}`,
     cook: to ? Math.max(recipe.cook, cooking(foods[to])[0]) : recipe.cook, items, steps: [note, ...recipe.steps.filter((s) => !s.startsWith('Remplacement :') && !s.startsWith('Sans «')).map(rename)],
   };
 }

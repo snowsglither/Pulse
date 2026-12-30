@@ -7,7 +7,8 @@ import { dayTotals, mealTotals } from '../engine/nutrition';
 import { useStore } from '../state/store';
 import { SLOT_LABEL, SLOTS, type RecipeSlot } from '../types';
 import { Card, DateSwitch, Empty, fmt, go, PageHead, Segmented, Sheet, Targets } from './common';
-import { AddSheet, MealRow, MealSheet, type MealRef } from './meals';
+import { MealRow, MealSheet, type MealRef } from './meals';
+import { EatSheet } from './EatSheet';
 import { Photo } from './visuals';
 
 export function Nutrition() {
@@ -102,7 +103,7 @@ export function Nutrition() {
         );
       })()}
       {open && <MealSheet target={open} onClose={() => setOpen(null)} />}
-      {adding && <AddSheet date={date} onClose={() => setAdding(false)} />}
+      {adding && <EatSheet date={date} slot={null} onClose={() => setAdding(false)} />}
     </div>
   );
 }

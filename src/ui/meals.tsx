@@ -8,6 +8,8 @@ import { mealDetail, mealTotals, setStatus } from '../engine/nutrition';
 import { useStore } from '../state/store';
 import { SLOT_LABEL, type Day, type Meal, type RecipeSlot, type SauceId, type Slot } from '../types';
 import { fmt, parseNumber, Sheet, unitOf } from './common';
+import { EatSheet } from './EatSheet';
+import { undoMeal } from '../engine/journal';
 import { IMAGES, Photo } from './visuals';
 import { askChef } from './Chef';
 
@@ -54,6 +56,7 @@ export function MealSheet({ target, onClose }: { target: MealRef; onClose: () =>
   const { date, key } = target;
   const meal = findMeal(day(date), key);
   const [choosing, setChoosing] = useState(false);
+  const [eating, setEating] = useState<'other' | 'add' | null>(null);
   if (!meal) return null;
   const recipe = meal.recipeId ? RECIPE_BY_ID[meal.recipeId] : undefined;
   const totals = mealTotals(meal, foods);
@@ -100,6 +103,14 @@ export function MealSheet({ target, onClose }: { target: MealRef; onClose: () =>
     );
   }
 
+  if (eating) {
+    return <EatSheet date={date} slot={isSlot(key) && eating === 'other' ? key : null} replace={eating === 'other'} dropExtra={!isSlot(key) && eating === 'other' ? key : undefined} onClose={onClose} />;
+  }
+  const portions = () => {
+    if (meal.status !== 'planned') { save(setStatus(meal, 'planned', foods)); notify('Repas décoché : modifie les quantités, puis coche-le à nouveau.'); }
+    setTimeout(() => { const input = document.querySelector<HTMLInputElement>('.sheet .qty input, .sheet .field input[type="number"]'); input?.scrollIntoView({ block: 'center' }); input?.focus(); }, 60);
+  };
+
   return (
     <Sheet title={meal.name} onClose={onClose}>
       {recipe && <figure className="hero-photo"><Photo id={recipe.id} sizes="(max-width: 700px) 100vw, 620px" eager />{image?.note && <figcaption>{image.note}</figcaption>}</figure>}
@@ -112,8 +123,11 @@ export function MealSheet({ target, onClose }: { target: MealRef; onClose: () =>
       </div>
       <div className="actions">
         <button type="button" className="primary" disabled={date > today && meal.status !== 'eaten'} onClick={() => save(setStatus(meal, meal.status === 'eaten' ? 'planned' : 'eaten', foods))}>
-          <Check size={18} />{meal.status === 'eaten' ? 'Décocher' : 'J’ai mangé'}
+          <Check size={18} />{meal.status === 'eaten' ? 'Décocher' : 'J’ai mangé ce repas'}
         </button>
+        <button type="button" onClick={portions}>Modifier les portions</button>
+        {date <= today && <button type="button" onClick={() => setEating('other')}>J’ai mangé autre chose</button>}
+        <button type="button" onClick={() => setEating('add')}>+ Ajouter un aliment</button>
         {isSlot(key) && editable && !meal.locked && <button type="button" onClick={() => setChoosing(true)}><RefreshCw size={18} />Changer le repas</button>}
         {isSlot(key) && editable && !meal.locked && <button type="button" onClick={shuffle}>Tirage aléatoire</button>}
         <button type="button" onClick={() => askChef({ slot: isSlot(key) ? key : undefined, recipe: isSlot(key) ? meal.recipeId ?? undefined : undefined, text: isSlot(key) && editable ? '' : 'J’ai mangé ' })}><ChefHat size={18} />Demander au Chef</button>
@@ -125,10 +139,16 @@ export function MealSheet({ target, onClose }: { target: MealRef; onClose: () =>
         {!meal.manual && <button type="button" onClick={() => { updateSettings((s) => ({ ...s, shoppingExtras: [...s.shoppingExtras, ...meal.items.map((i) => ({ food: i.food, qty: i.qty }))] })); notify('Ingrédients ajoutés à tes courses.'); }}>
           <ShoppingCart size={18} />Ajouter à mes courses
         </button>}
-        {meal.status !== 'eaten' && isSlot(key) && <button type="button" onClick={skip}><SkipForward size={18} />{meal.status === 'skipped' ? 'Reprendre ce repas' : 'Repas sauté'}</button>}
+        {meal.status !== 'eaten' && isSlot(key) && <button type="button" onClick={skip}><SkipForward size={18} />{meal.status === 'skipped' ? 'Reprendre ce repas' : 'J’ai sauté ce repas'}</button>}
         {!isSlot(key) && <button type="button" className="danger" onClick={() => { save(null); onClose(); }}><Trash2 size={18} />Retirer</button>}
       </div>
 
+      {meal.replaced && (
+        <div className="note">
+          <p>Prévu : {meal.replaced.name}, {fmt(mealTotals(meal.replaced, foods).kcal)} kcal. Consommé : {fmt(totals.kcal)} kcal. Seul ce qui a été consommé compte.</p>
+          <button type="button" onClick={() => { updateDay(date, (d) => undoMeal(d, meal.uid)); notify('Le repas prévu est revenu.'); onClose(); }}>Revenir au repas prévu</button>
+        </div>
+      )}
       {meal.status === 'skipped' && <SkipAdvice date={date} />}
 
       {meal.manual ? (
@@ -245,43 +265,3 @@ function SkipAdvice({ date }: { date: ISODate }) {
   );
 }
 
-export function AddSheet({ date, onClose }: { date: ISODate; onClose: () => void }) {
-  const { data, foods, updateDay, today } = useStore();
-  const [form, setForm] = useState({ name: '', quantity: '', kcal: '', p: '', c: '', f: '', estimated: true, eaten: date <= today });
-  const [error, setError] = useState('');
-  const set = (k: string, v: string | boolean) => setForm((x) => ({ ...x, [k]: v }));
-  const add = (meal: Meal) => { updateDay(date, (d) => ({ ...d, extras: [...d.extras, meal] })); onClose(); };
-  return (
-    <Sheet title="Ajouter" onClose={onClose}>
-      <h3>Aliment hors programme</h3>
-      <form className="form" onSubmit={(e) => {
-        e.preventDefault();
-        const kcal = parseNumber(form.kcal), p = parseNumber(form.p);
-        if (!form.name.trim() || kcal === undefined || p === undefined) return setError('Indique au minimum le nom, les calories et les protéines.');
-        const meal: Meal = {
-          uid: uid(), recipeId: null, name: form.name.trim(), items: [], sauce: 'none', locked: false, status: 'planned',
-          manual: { quantity: form.quantity.trim(), kcal, p, c: parseNumber(form.c) ?? null, f: parseNumber(form.f) ?? null, estimated: form.estimated },
-        };
-        add(form.eaten ? setStatus(meal, 'eaten', foods) : meal);
-      }}>
-        <label className="field wide"><span>Nom</span><input value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
-        <label className="field"><span>Quantité</span><input value={form.quantity} placeholder="ex. 1 portion" onChange={(e) => set('quantity', e.target.value)} /></label>
-        {([['kcal', 'Calories (kcal)'], ['p', 'Protéines (g)'], ['c', 'Glucides (g, facultatif)'], ['f', 'Lipides (g, facultatif)']] as const).map(([k, label]) => (
-          <label className="field" key={k}><span>{label}</span><input inputMode="decimal" value={form[k]} onChange={(e) => set(k, e.target.value)} /></label>
-        ))}
-        <label className="toggle"><input type="checkbox" checked={form.estimated} onChange={(e) => set('estimated', e.target.checked)} />Valeurs estimées</label>
-        {date <= today && <label className="toggle"><input type="checkbox" checked={form.eaten} onChange={(e) => set('eaten', e.target.checked)} />Déjà mangé</label>}
-        {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="primary wide">Ajouter l’aliment</button>
-      </form>
-      <h3>Collations facultatives</h3>
-      <ul className="pick">
-        {RECIPES.filter((r) => r.slot === 'snack' && recipeAllowed(r, foods, data.settings)).map((r) => {
-          const meal = makeMeal(r, data.settings, foods);
-          const t = mealTotals(meal, foods);
-          return <li key={r.id}><button type="button" onClick={() => add(meal)}><Photo id={r.id} className="thumb" /><span><b>{r.name}</b><small>{fmt(t.kcal)} kcal · {fmt(t.p)} g prot.</small></span></button></li>;
-        })}
-      </ul>
-    </Sheet>
-  );
-}

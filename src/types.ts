@@ -104,6 +104,10 @@ export interface GoalPlan {
 export interface PastGoal { kind: GoalKind | null; start: string | null; until: string; kcal: number; proteinMin: number; carbs: number; fat: number }
 
 /** Réaction à un plat : « never » est rangé dans refusedRecipes. */
+/** Préférences d'un moment de la journée : jamais ces aliments, acceptés malgré la règle par défaut, ou « seulement » ceux-ci. */
+export interface MomentPref { avoid: string[]; allow: string[]; only: string[] }
+/** Produit ou aliment personnel : valeurs pour 100 g ou 100 ml recopiées d'une étiquette ou d'Open Food Facts. */
+export interface Product { id: string; name: string; brand?: string; kcal: number; p: number; c: number; f: number; fib: number | null; portion: number; unit: 'g' | 'ml'; source: string; barcode?: string }
 export type Taste = 'like' | 'dislike' | 'redo';
 export type Appliance = 'plaques' | 'four' | 'airfryer' | 'micro-ondes';
 
@@ -168,6 +172,10 @@ export interface Settings {
   pantryExpiry: Record<string, ISODate>;
   /** Aliments ajoutés depuis la table CIQUAL. */
   myFoods: Food[];
+  moments: Partial<Record<RecipeSlot, MomentPref>>;
+  /** Nouveaux aliments validés un par un. */
+  acceptedFoods: string[];
+  products: Product[];
 }
 export type Constraint = 'genoux' | 'epaules' | 'dos' | 'poignets' | 'coeur' | 'grossesse' | 'alimentaire';
 export interface Profile {

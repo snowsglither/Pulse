@@ -84,6 +84,7 @@ test('aliment hors programme, eau et pas', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
   const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Calories directes' }).click();
   await sheet.getByLabel('Nom').fill('Barre fictive');
   await sheet.getByLabel('Calories (kcal)').fill('200');
   await sheet.getByLabel('Protéines (g)').fill('12,5');

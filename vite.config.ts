@@ -28,7 +28,7 @@ const csp = (): Plugin => ({
   name: 'pulse-csp', apply: 'build',
   transformIndexHtml: () => [{
     tag: 'meta', injectTo: 'head-prepend',
-    attrs: { 'http-equiv': 'Content-Security-Policy', content: "default-src 'self'; connect-src 'self' https://klkptrgpmdgitleteuml.supabase.co wss://klkptrgpmdgitleteuml.supabase.co; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'" },
+    attrs: { 'http-equiv': 'Content-Security-Policy', content: "default-src 'self'; connect-src 'self' https://klkptrgpmdgitleteuml.supabase.co wss://klkptrgpmdgitleteuml.supabase.co https://world.openfoodfacts.org; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'" },
   }],
 });
 export default defineConfig({

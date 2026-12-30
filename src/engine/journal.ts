@@ -37,14 +37,14 @@ export const REFERENCES: Reference[] = [
   R('coca|cola|soda', '18018', 330, 330, true), R('limonade', '18010', 330, 330, true), R('boisson energisante|red bull', '18352', 250, 250, true), R('jus d\'orange|jus', '2070', 200, 200, true),
   R('biere', '5010', 250, 250, true), R('lait', '19041', 200, 200, true), R('cafe', '18071', 60, 60, true), R('the', '18020', 250, 250, true), R('eau', '18066', 250, 250, true),
   R('fromage blanc', '19646', 150), R('fromage|gouda', '12736', 30), R('beurre', '16400', 10), R('mayonnaise|mayo', '11054', 15),
-  R('sauce andalouse|andalouse', '11243', 20), R('sauce samourai|samourai', '11246', 20), R('pate a tartiner|nutella|choco', '31032', 15, 30), R('chocolat', '31004', 20, 40), R('chips', '38104', 30), R('muesli|cereales', '32004', 50),
+  R('sauce andalouse|andalouse', '11243', 20), R('sauce samourai|samourai', '11246', 20), R('pate a tartiner|nutella|choco', '31032', 15, 30), R('chocolat', '31004', 20, 40), R('chips', '4004', 30), R('beurre de cacahuete|beurre de cacahouete', '15202', 15), R('noix', '15005', 5, 30), R('confiture', '30990', 15, 20), R('miel', '31008', 10, 15), R('muesli|cereales', '32004', 50),
   R('banane', '13005', 120), R('pomme', '13039', 150), R('compote', '13038', 100), R('salade|laitue', '20031', 80), R('tomate', '20276', 120), R('tiramisu', '19698', 120),
 ];
 
 const NUMBERS: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, douze: 12, demi: 0.5 };
 const MEASURES: [RegExp, number][] = [
   [/cuilleres? a soupe|c\.? ?a ?s\b/, 15], [/cuilleres? a cafe|c\.? ?a ?c\b/, 5], [/canettes?/, 330], [/verres?/, 200], [/bols?/, 300],
-  [/assiettes?/, 0], [/portions?/, 0], [/poignees?/, 30],
+  [/assiettes?/, 0], [/portions?/, 0], [/poignees?/, 30], [/tranches? (de |d')?/, 0], [/paquets?/, 0], [/doses?( de| d')?/, 30], [/shakers?( de| d')?/, 0],
 ];
 const has = (text: string, key: string) => new RegExp(`(^|[^a-z])${key.replace(/ /g, 's? ')}s?($|[^a-z])`).test(text);
 
@@ -58,7 +58,7 @@ export interface Parsed { items: Draft[]; unknown: string[]; notes: string[] }
 export const itemFromRow = (row: CiqualRow) => ({ code: row[0], name: row[1], kcal: row[2], p: row[3], c: row[4] ?? 0, f: row[5] ?? 0, fib: row[6], source: 'CIQUAL 2025' });
 
 /** Quantité explicite dans un morceau de phrase. */
-export function quantity(segment: string): { grams?: number; count?: number; rest: string } {
+export function quantity(segment: string): { grams?: number; count?: number; rest: string; measure?: string } {
   let text = ` ${segment} `;
   const weight = text.match(/(\d+(?:[.,]\d+)?)\s*(kilos?|kg|grammes?|g|cl|ml|litres?|l)(?![a-z])/);
   if (weight) {
@@ -72,15 +72,21 @@ export function quantity(segment: string): { grams?: number; count?: number; res
   if (number) { count = NUMBERS[number[1]] ?? Number(number[1].replace(',', '.')); text = text.replace(number[0], ' '); }
   const measure = MEASURES.find(([re]) => re.test(text));
   if (measure) {
+    const word = measure[0].exec(text)![0].trim();
+    // « une tranche de pain » : la tranche garde le nom de l'aliment à côté
     text = text.replace(measure[0], ' ');
-    if (measure[1]) return { grams: measure[1] * (count ?? 1), rest: text };
+    if (measure[1]) return { grams: measure[1] * (count ?? 1), rest: text, measure: word };
+    return { count: count ?? 1, rest: /shaker/.test(word) && !text.replace(/\b(de|d'|du|au|a la|proteines?)\b|\s/g, '') ? ' whey ' : text, measure: word };
   }
   return { count, rest: text };
 }
 
-const FILLER = /\b(autre chose|quelque chose|finalement|aujourd'hui|ce matin|ce midi|ce soir|hier|j'ai|je viens de|mange|manger|bu|boire|pris|prendre|du|de la|de l'|des|d'|de|le|la|les|avec|aussi|petit|petite|grand|grande|maison|chez moi|au petit dejeuner|au diner|au souper|en plus|environ|quelques)\b/g;
+const FILLER = /\b(ajoute|ajouter|rajoute|les ajouter|seulement|a midi|midi|matin|soir|demain|autre chose|quelque chose|finalement|aujourd'hui|ce matin|ce midi|ce soir|hier|j'ai|je viens de|mange|manger|bu|boire|pris|prendre|du|de la|de l'|des|d'|de|le|la|les|avec|aussi|petit|petite|grand|grande|maison|chez moi|au petit dejeuner|au diner|au souper|en plus|environ|quelques)\b/g;
 
-export function parseMeal(sentence: string, rows: CiqualRow[]): Parsed {
+/** Aliment personnel ou produit enregistré, reconnu par son nom avant la table générale. */
+export interface Own { keys: string[]; name: string; kcal: number; p: number; c: number; f: number; fib: number | null; portion: number; unit: 'g' | 'ml'; source: string }
+
+export function parseMeal(sentence: string, rows: CiqualRow[], own: Own[] = []): Parsed {
   const byCode = new Map(rows.map((r) => [r[0], r]));
   const out: Parsed = { items: [], unknown: [], notes: [] };
   let text = plain(sentence).replace(/mais je ne connais pas.*$/, '').replace(/je ne (sais|connais) pas.*$/, '');
@@ -94,11 +100,20 @@ export function parseMeal(sentence: string, rows: CiqualRow[]): Parsed {
     out.notes.push('« Menu » interprété comme burger, frites et boisson : retire ou corrige ce qui ne correspond pas.');
   }
   for (const segment of text.split(/,(?!\d)|;|\+| et | avec | puis /)) {
-    if (!segment.replace(FILLER, ' ').trim()) continue;
+    if (!segment.replace(FILLER, ' ').replace(/[-.!?']/g, ' ').trim()) continue;
     const q = quantity(segment);
+    const mine = own.map((o) => ({ o, key: o.keys.filter((k) => has(q.rest, k)).sort((a, b) => b.length - a.length)[0] }))
+      .filter((x) => x.key).sort((a, b) => b.key!.length - a.key!.length)[0]?.o;
+    if (mine) {
+      const vessel = /bol|assiette|verre/.test(q.measure ?? '') && mine.unit === 'g';
+      const grams = Math.round(Math.min(3000, Math.max(1, vessel ? (q.count ?? (q.grams ?? 300) / 300) * mine.portion : q.grams ?? (q.count ?? 1) * mine.portion)));
+      const { keys: _keys, portion: _portion, ...values } = mine;
+      out.items.push({ ...values, code: '', text: mine.name, grams, approx: q.grams == null || !!q.measure, choices: [] });
+      continue;
+    }
     const reference = [...REFERENCES].map((r) => ({ r, key: r.keys.filter((k) => has(q.rest, k)).sort((a, b) => b.length - a.length)[0] }))
       .filter((x) => x.key).sort((a, b) => b.key!.length - a.key!.length)[0]?.r;
-    const label = q.rest.replace(FILLER, ' ').replace(/\s+/g, ' ').trim();
+    const label = q.rest.replace(FILLER, ' ').replace(/[-.!?]/g, ' ').replace(/\s+/g, ' ').trim();
     const found = searchCiqual(rows, label, 5);
     // la table de référence décrit l'aliment tel qu'on le mange (riz cuit, poulet grillé)
     const raw = /\bcru(e|s|es)?\b/.test(segment);
@@ -107,7 +122,9 @@ export function parseMeal(sentence: string, rows: CiqualRow[]): Parsed {
     const piece = reference?.piece ?? 100;
     const grams = Math.round(Math.min(3000, Math.max(1, q.grams ?? (q.count != null ? q.count * piece : reference?.serving ?? 100))));
     const choices = [row, ...found.filter((r) => r[0] !== row[0])].map((r) => ({ code: r[0], name: r[1] }));
-    out.items.push({ ...itemFromRow(row), text: label, grams, approx: q.grams == null, choices, unit: reference?.liquid ? 'ml' : 'g' });
+    // un verre, un bol, une poignée : jamais présentés comme une mesure exacte
+    if (/paquet/.test(q.measure ?? '')) out.notes.push(`Poids du paquet de « ${label} » inconnu : indique les grammes si tu les connais.`);
+    out.items.push({ ...itemFromRow(row), text: label, grams, approx: q.grams == null || !!q.measure, choices, unit: reference?.liquid ? 'ml' : 'g' });
   }
   return out;
 }

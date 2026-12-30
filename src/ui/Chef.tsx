@@ -1,12 +1,18 @@
 import { askedDuration } from '../engine/goals';
+import { half, remove, type Change } from '../engine/chefActions';
+import { momentAllows, prefOf, withPref } from '../engine/moments';
+import { ownFoods } from '../engine/myfoods';
+import { propose, understand, type Ask, type Proposal } from '../engine/understand';
+import { AdaptPrompt, ciqual, JournalDraft } from './journalUi';
+import { ProposalCard } from './Proposal';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChefHat, Heart, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
-import { addDays, shortDate } from '../core/date';
-import { RECIPES, RECIPE_BY_ID, registerRecipes } from '../data/recipes';
-import { adaptDish, adaptSteps, alternatives, applyStock, consume, foodFromCiqual, intent, parseStock, RAW_LABEL, readDish, readReplacement, readRequest, recipeCost, remember, substitute, suggest, taste, type Idea, type Request, type StockReading } from '../engine/chef';
+import { addDays, range, shortDate, type ISODate } from '../core/date';
+import { RECIPES, RECIPE_BY_ID, registerRecipes, SAUCES } from '../data/recipes';
+import { adaptDish, adaptSteps, alternatives, applyStock, consume, foodFromCiqual, parseStock, readRequest, RAW_LABEL, readDish, readReplacement, recipeCost, remember, substitute, suggest, taste, type Idea, type Request, type StockReading } from '../engine/chef';
 import { foodExcluded, recipeAllowed, uid } from '../engine/generator';
-import { adaptRest, estimate, itemFromRow, journalMeal, parseMeal, recordMeal, searchCiqual, undoMeal, type CiqualRow, type Draft, type Parsed } from '../engine/journal';
-import { itemsTotals, mealTotals } from '../engine/nutrition';
+import { adaptRest, parseMeal, recordMeal, searchCiqual, undoMeal, type CiqualRow, type Parsed } from '../engine/journal';
+import { itemsTotals, mealTotals, setStatus } from '../engine/nutrition';
 import { CATALOGUE } from './Shopping';
 import { useStore } from '../state/store';
 import { getMeta } from '../storage/db';
@@ -22,19 +28,17 @@ export function askChef(preset: { text?: string; slot?: Slot; recipe?: string })
   go('chef');
 }
 
-let table: Promise<CiqualRow[]> | null = null;
-const ciqual = () => (table ??= fetch(asset('ciqual.json')).then((r) => (r.ok ? r.json() : Promise.reject(new Error('ciqual')))).catch((e) => { table = null; throw e; }));
-
 const APPLIANCES: [Appliance, string][] = [['plaques', 'Plaques'], ['four', 'Four'], ['airfryer', 'Airfryer'], ['micro-ondes', 'Micro-ondes']];
-type View = { kind: 'ideas'; request: Request; ideas: Idea[] } | { kind: 'journal'; parsed: Parsed } | { kind: 'stock'; reading: StockReading } | null;
+type View = { kind: 'ideas'; request: Request; ideas: Idea[] } | { kind: 'journal'; parsed: Parsed; date: ISODate; slot: Slot | null } | { kind: 'stock'; reading: StockReading; gone: string[] }
+  | { kind: 'proposal'; ask: Ask; proposal: Proposal; skip: string[] } | { kind: 'change'; date: ISODate; change: Change } | { kind: 'pref'; ask: Ask } | { kind: 'sauce'; date: ISODate; slot: Slot } | { kind: 'note'; text: string } | null;
 
 export function Chef() {
   const store = useStore();
-  const { data, foods, today, date, day, updateDay, updateSettings, notify } = store;
+  const { data, foods, today, date, day, updateDay, updateSettings, notify, setDate, regenerate } = store;
   const s = data.settings;
   const [text, setText] = useState('');
   const [view, setView] = useState<View>(null);
-  const [slot, setSlot] = useState<Slot>('dinner');
+  const [slot, setSlot] = useState<Slot>(() => { const h = new Date().getHours(); return h < 10 ? 'breakfast' : h < 15 ? 'lunch' : 'dinner'; });
   const [open, setOpen] = useState<Idea | null>(null);
   const [panel, setPanel] = useState<'frigo' | 'favoris' | null>(null);
   const [ai, setAi] = useState<string | null>(null);
@@ -42,19 +46,19 @@ export function Chef() {
 
   const result = useRef<HTMLDivElement>(null);
   // sur un petit écran, la réponse arrive sous les boutons : on l'amène à la vue
-  useEffect(() => { if (view) result.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [view?.kind, view?.kind === 'ideas' ? view.request : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (view) result.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [view?.kind, view?.kind === 'ideas' ? view.request : null, view?.kind === 'proposal' ? view.proposal.recipe.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
   const show = (request: Request) => {
     const wanted = { slot: slot, ...request, strict: request.strict };
     const ideas = suggest(wanted, s, foods, today);
     setView({ kind: 'ideas', request: wanted, ideas });
     if (ideas.length) updateSettings((x) => remember(x, ideas.map((i) => i.recipe.id)));
   };
-  const readJournal = async (sentence: string) => {
-    try { setView({ kind: 'journal', parsed: parseMeal(sentence, await ciqual()) }); }
+  const readJournal = async (sentence: string, when: ISODate, where: Slot | null) => {
+    try { setView({ kind: 'journal', parsed: parseMeal(sentence, await ciqual(), ownFoods(s, foods)), date: when, slot: where }); }
     catch { notify('La table des aliments n’a pas pu être chargée. Utilise la saisie manuelle dans Nutrition.'); }
   };
-  const readStock = async (sentence: string) => {
-    try { setView({ kind: 'stock', reading: parseStock(sentence, foods, await ciqual(), today, addDays(today, 2)) }); }
+  const readStock = async (sentence: string, gone: string[]) => {
+    try { setView({ kind: 'stock', reading: parseStock(sentence, foods, await ciqual(), today, addDays(today, 2)), gone }); }
     catch { notify('La table des aliments n’a pas pu être chargée.'); }
   };
 
@@ -97,17 +101,95 @@ export function Chef() {
       setText('');
       return;
     }
-    const what = intent(sentence);
-    if (what === 'journal') readJournal(sentence);
-    else if (what === 'stock') readStock(sentence);
-    else if (what === 'cook') show(readRequest(sentence, foods));
-    else if (what === 'replace' && replace(sentence)) setText('');
-    else if (what === 'goal') {
+    handle(sentence);
+  };
+  const cook = (request: Ask, skip: string[] = []) => {
+    const proposal = propose(request, { settings: s, foods, days: data.days, today }, skip);
+    if (!proposal) {
+      if (skip.length) return cook(request);
+      return setView({ kind: 'note', text: 'Aucune recette ne respecte à la fois ta demande, tes exclusions et tes préférences. Retire un critère, ou demande au Chef IA.' });
+    }
+    setView({ kind: 'proposal', ask: request, proposal, skip });
+    updateSettings((x) => remember(x, [proposal.recipe.id]));
+  };
+  const handle = (sentence: string) => {
+    const read = understand(sentence, foods, today);
+    const request = { ...read, date: read.date === today && date >= today && read.kind === 'cook' ? date : read.date, slot: read.slot ?? (read.kind === 'cook' ? slot : undefined) };
+    const meals = request.slot && request.slot !== 'snack' ? request.slot : null;
+    const record = day(request.date);
+    if (request.kind === 'goal') {
       const t = sentence.toLowerCase();
       const kind = /masse|bulk/.test(t) ? (/lean/.test(t) ? 'lean-bulk' : 'masse-progressive') : /s[eè]che/.test(t) ? (/mod/.test(t) ? 'seche-moderee' : /agress/.test(t) ? 'seche-agressive' : 'seche-progressive') : /recompo/.test(t) ? 'recomposition' : /maint/.test(t) ? 'maintien' : undefined;
       sessionStorage.setItem(PRESET, JSON.stringify({ kind, ...askedDuration(sentence) }));
-      go('objectifs');
-    } else setAi(sentence);
+      return go('objectifs');
+    }
+    if (request.kind === 'cook') {
+      // plusieurs plats demandés, ou « seulement avec ce que j'ai » : la liste à comparer
+      const listed = readRequest(sentence, foods);
+      if ((listed.count ?? 1) > 1 || listed.strict) return show({ ...listed, slot: meals ?? slot });
+      cook(request);
+      if (request.unknown.length) notify(`Je ne connais pas « ${request.unknown.join(', ')} » dans le catalogue : la proposition n’en tient pas compte.`);
+      return;
+    }
+    if (request.kind === 'journal') return void readJournal(sentence, request.date, request.slot === 'snack' ? null : meals ?? slot);
+    if (request.kind === 'forgot') return void readJournal(sentence.replace(/^.*?(compter|noter|ajouter|mettre)/i, ''), request.date, null);
+    if (request.kind === 'stock') return void readStock(sentence, request.refused);
+    if (request.kind === 'replace') { if (replace(sentence)) setText(''); else setAi(sentence); return; }
+    if (request.kind === 'half' || request.kind === 'remove') {
+      const change = request.kind === 'half' ? half(record, foods, meals ?? undefined) : remove(record, sentence, foods, meals ?? undefined);
+      return setView(change ? { kind: 'change', date: request.date, change } : { kind: 'note', text: 'Je ne trouve pas ce repas dans le journal de ce jour.' });
+    }
+    if (request.kind === 'pref') return setView({ kind: 'pref', ask: request });
+    if (request.kind === 'sauce') {
+      const where = meals ?? (day(date).meals[slot] ? slot : SLOTS.find((k) => day(date).meals[k]?.status === 'planned'));
+      return setView(where && day(date).meals[where]?.status === 'planned' ? { kind: 'sauce', date, slot: where } : { kind: 'note', text: 'Aucun repas prévu à ce créneau dont je puisse changer la sauce.' });
+    }
+    if (request.kind === 'same') {
+      const where = meals ?? slot;
+      const before = day(addDays(today, -1)).meals[where];
+      if (!before) return setView({ kind: 'note', text: `Je n’ai pas de ${SLOT_LABEL[where].toLowerCase()} enregistré hier.` });
+      if (before.manual?.items) return setView({ kind: 'journal', date, slot: where, parsed: { unknown: [], notes: ['Même repas qu’hier.'], items: before.manual.items.map((i) => ({ ...i, text: i.name, choices: [], code: '', unit: 'g' as const })) } });
+      const known = before.recipeId ? RECIPE_BY_ID[before.recipeId] : undefined;
+      const recipe: Recipe = known ? { ...known, items: before.items, slot: where } : { id: `chef-hier-${where}`, name: before.name, slot: where, protein: '', prep: 0, cook: 0, items: before.items, sauce: 'none', steps: [], economic: '', quick: '' };
+      return setView({ kind: 'proposal', ask: request, skip: [], proposal: { recipe, slot: where, date, why: ['Comme hier, à ta demande : exception à la règle de variété.'], newFoods: [], composed: false, option: 0 } });
+    }
+    setAi(sentence);
+  };
+
+  const accept = (ids: string[]) => {
+    if (!ids.length) return true;
+    if (!confirm(`Ajouter à ton alimentation : ${ids.map((id) => foods[id].name).join(', ')} ?`)) return false;
+    updateSettings((x) => ({ ...x, acceptedFoods: [...new Set([...x.acceptedFoods, ...ids])] }));
+    return true;
+  };
+  const useProposal = (p: Proposal, eaten: boolean) => {
+    const existing = p.slot === 'snack' ? undefined : day(p.date).meals[p.slot];
+    if (existing?.status === 'eaten') return notify('Ce repas est déjà noté comme consommé : choisis un autre créneau.');
+    if (!eaten && existing?.locked && !confirm('Ce repas est verrouillé. Le remplacer quand même ?')) return;
+    if (!accept(p.newFoods)) return;
+    const known = RECIPE_BY_ID[p.recipe.id] ? null : p.recipe;
+    if (known) { registerRecipes([known]); updateSettings((x) => ({ ...x, recipes: [...x.recipes.filter((r) => r.id !== known.id), known].slice(-60) })); }
+    const meal: Meal = { uid: uid(), recipeId: p.recipe.id, name: p.recipe.name, sauce: 'none', locked: !eaten, status: 'planned', items: p.recipe.items };
+    updateDay(p.date, (d) => {
+      if (p.slot === 'snack') return { ...d, extras: [...d.extras, eaten ? setStatus(meal, 'eaten', foods) : meal] };
+      // mangé à la place d'un autre plat : le prévu est gardé pour comparer, jamais additionné
+      if (eaten) return recordMeal(d, existing && existing.recipeId === meal.recipeId ? setStatus({ ...meal, uid: existing.uid }, 'eaten', foods) : setStatus(meal, 'eaten', foods), p.slot);
+      return { ...d, meals: { ...d.meals, [p.slot]: meal } };
+    });
+    notify(eaten ? 'Enregistré dans ton journal.' : `Ajouté au ${SLOT_LABEL[p.slot].toLowerCase()} du ${shortDate(p.date)}.`);
+    if (eaten) setAdaptable(true);
+    setView(null); setText('');
+  };
+  const savePref = (request: Ask) => {
+    const pref = request.pref!;
+    const next = withPref(s, pref.slot, pref);
+    updateSettings((x) => withPref(x, pref.slot, pref));
+    const dates = range(today, addDays(today, 13)).filter((d) => data.days[d]);
+    if (pref.slot !== 'snack' && dates.length && confirm('Remplacer aussi les repas déjà prévus sur 14 jours qui ne suivent pas cette préférence ? Les repas consommés ou verrouillés restent.')) {
+      regenerate(dates, (meal, _d, k) => k === pref.slot && !momentAllows(meal.items, pref.slot, next));
+    }
+    notify('Préférence mémorisée.');
+    setView(null); setText('');
   };
 
   useEffect(() => {
@@ -170,6 +252,9 @@ export function Chef() {
         </form>
         <label className="field inline"><span>Créneau</span><select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>{SLOTS.map((k) => <option key={k} value={k}>{SLOT_LABEL[k]}</option>)}</select></label>
         <p className="muted small">Recettes, frigo et journal fonctionnent sans IA et hors connexion.</p>
+        {(['breakfast', 'lunch', 'dinner', 'snack'] as const).filter((k) => prefOf(s, k).avoid.length || prefOf(s, k).only.length).map((k) => (
+          <p key={k} className="muted small">{SLOT_LABEL[k]} : {prefOf(s, k).avoid.length ? `jamais ${prefOf(s, k).avoid.map((id) => foods[id]?.name).join(', ')}` : ''}{prefOf(s, k).only.length ? ` seulement avec ${prefOf(s, k).only.map((id) => foods[id]?.name).join(' ou ')}` : ''} <button type="button" className="link" onClick={() => updateSettings((x) => { const next = { ...x.moments }; delete next[k]; return { ...x, moments: next }; })}>Oublier</button></p>
+        ))}
       </Card>
 
       {ai && <ChefAi message={ai} date={date} slot={slot} ideas={view?.kind === 'ideas' ? view.ideas.map((i) => i.recipe) : []} onDone={() => setAi(null)} />}
@@ -190,10 +275,45 @@ export function Chef() {
           })}</ul>
         </Card>
       )}
-      {view?.kind === 'journal' && <JournalDraft key={view.parsed.items.map((i) => i.code + i.grams).join()} parsed={view.parsed} slot={slot} onClose={() => { setView(null); setText(''); setAdaptable(true); }} onCancel={() => setView(null)} />}
-      {view?.kind === 'stock' && <StockDraft reading={view.reading} onClose={() => { setView(null); setText(''); }} />}
+      {view?.kind === 'journal' && <JournalDraft key={view.parsed.items.map((i) => i.code + i.grams).join()} parsed={view.parsed} date={view.date} slot={view.slot} onClose={() => { setDate(view.date); setView(null); setText(''); setAdaptable(true); }} onCancel={() => setView(null)} />}
+      {view?.kind === 'proposal' && <ProposalCard p={view.proposal} today={today} onPlan={() => useProposal(view.proposal, false)} onEat={() => useProposal(view.proposal, true)}
+        onOther={() => cook(view.ask.kind === 'cook' ? view.ask : { ...view.ask, kind: 'cook', options: [{ foods: [], groups: [] }] }, [...view.skip, view.proposal.recipe.id])}
+        onModify={() => { setDate(view.proposal.date); if (view.proposal.slot !== 'snack') setSlot(view.proposal.slot); setOpen({ recipe: view.proposal.recipe, cuisine: '', composed: view.proposal.composed, missing: [], uses: view.proposal.recipe.items.map((i) => i.food) }); }}
+        onSave={() => { if (!RECIPE_BY_ID[view.proposal.recipe.id]) registerRecipes([view.proposal.recipe]); updateSettings((x) => taste(x, view.proposal.recipe, 'like')); notify('Recette enregistrée dans tes favoris.'); }} />}
+      {view?.kind === 'note' && <Card title="Chef"><p>{view.text}</p><div className="actions"><button type="button" onClick={() => setAi(text)}>Demander au Chef IA</button><button type="button" onClick={() => setView(null)}>Fermer</button></div></Card>}
+      {view?.kind === 'change' && (
+        <Card title="À confirmer">
+          <p><b>{view.change.title}</b> · {view.change.meal} : {fmt(view.change.before)} → {fmt(view.change.after)} kcal.</p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => { updateDay(view.date, () => view.change.next); notify('Journal corrigé.'); setView(null); setText(''); setAdaptable(true); }}>Confirmer</button>
+            <button type="button" onClick={() => setView(null)}>Annuler</button>
+          </div>
+        </Card>
+      )}
+      {view?.kind === 'pref' && view.ask.pref && (
+        <Card title="Mémoriser cette préférence ?">
+          <p>{SLOT_LABEL[view.ask.pref.slot]} : {view.ask.pref.avoid ? `ne plus jamais proposer ${view.ask.pref.avoid.map((id) => foods[id].name).join(', ')}` : `proposer seulement des repas avec ${view.ask.pref.only!.map((id) => foods[id].name).join(' ou ')}, en variant les préparations`}.</p>
+          <div className="actions"><button type="button" className="primary" onClick={() => { if (accept((view.ask.pref!.only ?? []).filter((id) => foods[id].extra && !s.extendedFoods && !s.acceptedFoods.includes(id)))) savePref(view.ask); }}>Mémoriser</button><button type="button" onClick={() => setView(null)}>Annuler</button></div>
+        </Card>
+      )}
+      {view?.kind === 'sauce' && day(view.date).meals[view.slot] && (
+        <Card title={`Sauce · ${day(view.date).meals[view.slot]!.name}`}>
+          <p className="muted">Seule la sauce change ; le reste du repas est conservé.</p>
+          <div className="chips">{(Object.keys(SAUCES) as (keyof typeof SAUCES)[]).filter((k) => k !== day(view.date).meals[view.slot]!.sauce && SAUCES[k].items.every((i) => !foodExcluded(i.food, foods, s))).map((k) => (
+            <button type="button" className="chip" key={k} onClick={() => { updateDay(view.date, (d) => { const m = d.meals[view.slot]!; return { ...d, meals: { ...d.meals, [view.slot]: { ...m, sauce: k, items: [...m.items.filter((i) => i.role !== 'sauce'), ...SAUCES[k].items.map((i) => ({ ...i }))] } } }; }); notify('Sauce remplacée.'); setView(null); setText(''); }}>{SAUCES[k].name}</button>
+          ))}</div>
+          <button type="button" onClick={() => setView(null)}>Fermer</button>
+        </Card>
+      )}
+      {adaptable && <AdaptPrompt date={date} onDone={() => setAdaptable(false)} />}
+      {view?.kind === 'stock' && <StockDraft reading={view.reading} onClose={() => {
+        setText('');
+        // « je n'ai plus de poulet » : si un repas prévu en contient, on propose de quoi le remplacer
+        const where = SLOTS.find((k) => day(date).meals[k]?.status === 'planned' && day(date).meals[k]!.items.some((i) => view.gone.includes(i.food)));
+        if (where) cook({ ...understand('choisis pour moi', foods, today), date, slot: where, refused: view.gone }); else setView(null);
+      }} />}
 
-      {(logged.length > 0 || adaptable) && (
+      {logged.length > 0 && (
         <Card title="Noté dans le journal">
           {logged.map(({ meal, slot: k }) => (
             <div key={meal.uid} className="row between">
@@ -205,7 +325,7 @@ export function Chef() {
         </Card>
       )}
 
-      {open && <IdeaSheet idea={open} onClose={() => setOpen(null)} onPlan={plan} onTaste={save} onChange={(recipe) => setOpen({ ...open, recipe, composed: true, missing: [], uses: recipe.items.map((i) => i.food) })} />}
+      {open && <IdeaSheet idea={open} onClose={() => setOpen(null)} onPlan={plan} onTaste={save} onChange={(recipe) => { setOpen({ ...open, recipe, composed: true, missing: [], uses: recipe.items.map((i) => i.food) }); if (view?.kind === 'proposal' && view.proposal.recipe.id === open.recipe.id) setView({ ...view, proposal: { ...view.proposal, recipe, composed: true } }); }} />}
       {panel === 'frigo' && <Fridge onClose={() => setPanel(null)} />}
       {panel === 'favoris' && (
         <Sheet title="Mes recettes favorites" onClose={() => setPanel(null)}>
@@ -283,56 +403,6 @@ function IdeaSheet({ idea, onClose, onPlan, onTaste, onChange }: {
       <dl className="alternatives"><dt>Économique</dt><dd>{r.economic}</dd><dt>Rapide</dt><dd>{r.quick}</dd></dl>
       <p className="muted small">Valeurs calculées avec la table CIQUAL 2025 (ANSES){idea.composed ? '. Plat composé par PULSE : goûte et ajuste l’assaisonnement' : ''}.</p>
     </Sheet>
-  );
-}
-
-function JournalDraft({ parsed, slot, onClose, onCancel }: { parsed: Parsed; slot: Slot; onClose: () => void; onCancel: () => void }) {
-  const { foods, date, today, day, updateDay, notify } = useStore();
-  const [items, setItems] = useState<Draft[]>(parsed.items);
-  const [where, setWhere] = useState<Slot | ''>(day(date).meals[slot]?.status === 'planned' ? slot : '');
-  const [rows, setRows] = useState<CiqualRow[]>([]);
-  useEffect(() => { ciqual().then(setRows).catch(() => {}); }, []);
-  const total = estimate(items);
-  const change = (n: number, patch: Partial<Draft>) => setItems(items.map((x, k) => (k === n ? { ...x, ...patch } : x)));
-  const confirmLog = () => {
-    const meal = journalMeal(items.map((i) => i.text || i.name).join(', ').slice(0, 80), items);
-    updateDay(date, (d) => recordMeal(d, meal, where || null));
-    notify('Repas enregistré.');
-    onClose();
-  };
-  if (date > today) return <Card title="Journal"><p className="note">On ne note pas un repas à une date future : reviens à aujourd’hui.</p><button type="button" onClick={onCancel}>Fermer</button></Card>;
-  return (
-    <Card title="À confirmer avant d’enregistrer">
-      {parsed.notes.map((n) => <p key={n} className="note">{n}</p>)}
-      {parsed.unknown.length > 0 && <p className="note">Non reconnu, donc non compté : {parsed.unknown.join(', ')}. Précise l’aliment, ou saisis ses valeurs dans Nutrition → Ajouter.</p>}
-      {items.map((item, n) => (
-        <div key={`${item.text}-${n}`} className="row draft">
-          <label className="field"><span>{item.text || 'Aliment'}{item.approx ? ' · quantité estimée' : ''}</span>
-            <select value={item.code} onChange={(e) => { const row = rows.find((r) => r[0] === e.target.value); if (row) change(n, itemFromRow(row)); }}>
-              {item.choices.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-            </select></label>
-          <label className="field small-field"><span>{item.unit === 'ml' ? 'ml' : 'g'}</span>
-            <input inputMode="decimal" aria-label={`Quantité : ${item.text}`} defaultValue={item.grams} onBlur={(e) => { const v = parseNumber(e.target.value); if (v && v <= 3000 && v !== item.grams) change(n, { grams: v, approx: false }); }} /></label>
-          <button type="button" className="icon" aria-label={`Retirer ${item.text}`} onClick={() => setItems(items.filter((_, k) => k !== n))}><Trash2 size={16} /></button>
-        </div>
-      ))}
-      {items.length > 0 && (
-        <>
-          <p><b>{fmt(total.kcal)} kcal · {fmt(total.p)} g de protéines</b>{total.low !== total.high && <span className="muted"> · estimation, probablement entre {fmt(total.low)} et {fmt(total.high)} kcal</span>}</p>
-          {items.some((i) => i.approx) && <p className="muted small">Portions supposées, faute de quantité : {items.filter((i) => i.approx).map((i) => `${i.text || i.name} ${fmt(i.grams)} ${i.unit} (portion usuelle choisie par PULSE)`).join(' ; ')}.</p>}
-          {total.ask.length > 0 && <p className="muted small">Si tu peux, précise la quantité de : {total.ask.join(', ')}.</p>}
-          <label className="field"><span>Enregistrer comme</span><select value={where} onChange={(e) => setWhere(e.target.value as Slot | '')}>
-            <option value="">En plus des repas prévus</option>
-            {SLOTS.filter((k) => day(date).meals[k]?.status !== 'eaten').map((k) => <option key={k} value={k}>À la place du {SLOT_LABEL[k].toLowerCase()}{day(date).meals[k] ? ` (${day(date).meals[k]!.name})` : ''}</option>)}
-          </select></label>
-          {where && day(date).meals[where] && <p className="muted small">Le repas prévu ({fmt(mealTotals(day(date).meals[where]!, foods).kcal)} kcal) ne sera pas compté.</p>}
-        </>
-      )}
-      <div className="actions">
-        <button type="button" className="primary" disabled={!items.length} onClick={confirmLog}>Enregistrer</button>
-        <button type="button" onClick={onCancel}>Annuler</button>
-      </div>
-    </Card>
   );
 }
 

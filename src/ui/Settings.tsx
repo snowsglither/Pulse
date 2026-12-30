@@ -9,7 +9,8 @@ import { sessionChoices } from '../engine/calendar';
 import { uid } from '../engine/generator';
 import { useStore } from '../state/store';
 import { listPhotos, replaceAll, wipeAll } from '../storage/db';
-import type { Goal, SessionCode, Settings as S } from '../types';
+import { prefOf, withPref } from '../engine/moments';
+import { SLOT_LABEL, type Goal, type SessionCode, type Settings as S } from '../types';
 import { Account } from './Account';
 import { Card, NumberField, PageHead, Segmented } from './common';
 import { IMAGES } from './visuals';
@@ -55,6 +56,30 @@ function DeviceStatus() {
 }
 
 export const GOALS: Record<Goal, string> = { seche: 'Sèche', maintien: 'Maintien', masse: 'Prise de masse progressive', recomposition: 'Recomposition corporelle', force: 'Force', endurance: 'Endurance', mobilite: 'Mobilité' };
+
+/** Préférences de chaque moment de la journée, aussi mémorisées depuis le Chef. */
+function Moments() {
+  const { data, foods, updateSettings } = useStore();
+  const s = data.settings;
+  const names = Object.values(foods).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return (
+    <Card title="Préférences par moment">
+      <p className="muted small">Le matin, PULSE ne propose pas spontanément de pommes de terre, riz, pâtes, viandes ou poissons : « accepter » lève cette règle pour un aliment.</p>
+      {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((slot) => (
+        <fieldset key={slot}><legend>{SLOT_LABEL[slot]}</legend>
+          {([['avoid', 'Jamais'], ['only', 'Seulement avec'], ['allow', 'Accepter']] as const).map(([key, label]) => (
+            <div key={key}>
+              <label className="field inline"><span>{label}</span><select value="" aria-label={`${SLOT_LABEL[slot]} : ${label}`} onChange={(e) => e.target.value && updateSettings((x) => withPref(x, slot, key === 'only' ? { only: [...new Set([...prefOf(x, slot).only, e.target.value])] } : { [key]: [e.target.value] }))}>
+                <option value="">Ajouter…</option>{names.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select></label>
+              <div className="chips">{prefOf(s, slot)[key].map((id) => <button type="button" className="chip on" key={id} aria-label={`Retirer ${foods[id]?.name}`} onClick={() => updateSettings((x) => ({ ...x, moments: { ...x.moments, [slot]: { ...prefOf(x, slot), [key]: prefOf(x, slot)[key].filter((f) => f !== id) } } }))}>{foods[id]?.name} ✕</button>)}</div>
+            </div>
+          ))}
+        </fieldset>
+      ))}
+    </Card>
+  );
+}
 
 export function Settings() {
   const { data, foods, today, updateSettings, reload, notify } = useStore();
@@ -108,6 +133,7 @@ export function Settings() {
       <PageHead title="Paramètres" />
       <Account />
       <a href="#/confidentialite">Politique de confidentialité</a>
+      <Moments />
       <Card title="Variété des repas">
         <label className="toggle"><input type="checkbox" checked={data.settings.extendedFoods} onChange={(e) => updateSettings((s) => ({ ...s, extendedFoods: e.target.checked }))} /> Proposer aussi les aliments ajoutés (poissons, légumineuses, fruits, céréales…)</label>
       </Card>

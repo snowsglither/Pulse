@@ -36,7 +36,7 @@ describe('catalogue', () => {
     for (const r of RECIPES) {
       for (const i of r.items) expect(foods[i.food], `${r.id} ${i.food}`).toBeDefined();
       // catalogue d'origine seulement : les ajouts sont vérifiés par les tests de régimes
-      if (!r.id.startsWith('x') && !r.items.some((i) => i.food === 'whey')) expect(recipeAllowed(r, foods, settings), r.id).toBe(true);
+      if (!r.items.some((i) => i.food === 'whey' || foods[i.food].extra)) expect(recipeAllowed(r, foods, settings), r.id).toBe(true);
     }
   });
   it('une séance adaptée ne garde que les exercices listés', () => {

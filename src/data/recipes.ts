@@ -1,5 +1,6 @@
 import type { Item, Recipe, RecipeSlot, Role, SauceId } from '../types';
 import { EXTRA_RECIPES } from './recipes-extra';
+import { MORNING_RECIPES } from './recipes-matin';
 
 export const SAUCES: Record<SauceId, { name: string; items: Item[] }> = {
   none: { name: 'Sans sauce', items: [] },
@@ -153,7 +154,7 @@ const BASE_RECIPES: Recipe[] = [
   r('snack', 's-shake', 'Shake de whey au lait', 'whey', 2, 0, 'p:whey:30 x:lait:250', 'none',
     ['Secouer la whey avec le lait.'], 'Facultatif.', '2 minutes.'),
 ];
-export const RECIPES: Recipe[] = [...BASE_RECIPES, ...EXTRA_RECIPES];
+export const RECIPES: Recipe[] = [...BASE_RECIPES, ...EXTRA_RECIPES, ...MORNING_RECIPES];
 export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((x) => [x.id, x]));
 /** Les plats créés par le coach restent consultables, sans entrer dans la génération automatique des menus. */
 export const registerRecipes = (list: Recipe[]) => { for (const r of list) RECIPE_BY_ID[r.id] = r; };

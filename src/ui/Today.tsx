@@ -9,7 +9,8 @@ import { placeFor, resolveSession, savedSession, summarize } from '../engine/tra
 import { useStore } from '../state/store';
 import { SLOTS, type Location } from '../types';
 import { Bar, Card, DateSwitch, Empty, fmt, go, NumberField, Segmented } from './common';
-import { AddSheet, MealRow, MealSheet, type MealRef } from './meals';
+import { MealRow, MealSheet, type MealRef } from './meals';
+import { EatSheet } from './EatSheet';
 import { asset, IMAGES } from './visuals';
 
 export function CycleProgress({ date }: { date: ISODate }) {
@@ -198,7 +199,7 @@ export function Today() {
       </div>
 
       {open && <MealSheet target={open} onClose={() => setOpen(null)} />}
-      {adding && <AddSheet date={date} onClose={() => setAdding(false)} />}
+      {adding && <EatSheet date={date} slot={null} onClose={() => setAdding(false)} />}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { RECIPES, RECIPE_BY_ID, SAUCES } from '../data/recipes';
 import type { Day, Food, Item, Meal, Recipe, RecipeSlot, SauceId, Settings, Slot } from '../types';
 import { SLOTS } from '../types';
 import { allMeals, itemsTotals } from './nutrition';
+import { momentAllows } from './moments';
 
 export type Rng = () => number;
 export const uid = (): string => (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
@@ -12,7 +13,7 @@ const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\
 
 export function foodExcluded(foodId: string, foods: Record<string, Food>, settings: Settings): boolean {
   if (settings.excludedFoods.includes(foodId)) return true;
-  if (!settings.extendedFoods && foods[foodId]?.extra) return true;
+  if (!settings.extendedFoods && foods[foodId]?.extra && !settings.acceptedFoods?.includes(foodId)) return true;
   if (foodId === 'whey' && !settings.useWhey) return true;
   const name = ' ' + plain(foods[foodId]?.name ?? foodId) + ' ';
   return settings.excludedTerms.some((term) => {
@@ -86,7 +87,13 @@ export interface Context {
   isExamPeriod?: (date: ISODate) => boolean;
 }
 export function candidates(slot: RecipeSlot, date: ISODate, days: Record<ISODate, Day>, ctx: Context, current?: string | null) {
-  const allowed = RECIPES.filter((r) => r.slot === slot && recipeAllowed(r, ctx.foods, ctx.settings));
+  const possible = RECIPES.filter((r) => r.slot === slot && recipeAllowed(r, ctx.foods, ctx.settings));
+  // un régime très restreint qui ne laisserait presque rien le matin garde les autres plats compatibles ;
+  // les choix « jamais » et « seulement » de la personne restent appliqués
+  const usual = possible.filter((r) => momentAllows(recipeItems(r), slot, { ...ctx.settings, moments: {} }));
+  const pool = usual.length >= 5 ? usual : possible;
+  const chosen = pool.filter((r) => momentAllows(recipeItems(r), slot, ctx.settings, [], usual.length >= 5));
+  const allowed = chosen.length ? chosen : pool;
   const day = days[date] ?? emptyDay(date);
   const sameDay = recipeIds(day);
   const tunaFull = tunaInWeek(days, date) - (current && RECIPE_BY_ID[current]?.protein === 'thon' ? 1 : 0) >= 2;
