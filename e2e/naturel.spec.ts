@@ -146,3 +146,53 @@ test('code-barres : seul le numéro part, le produit est gardé', async ({ page 
   expect(asked).toHaveLength(1);
   expect(asked[0]).toContain('/5400000000000.json');
 });
+
+/** Gemma simulé : aucun appel réel. */
+async function fakeAi(page: Page, answer: unknown) {
+  const sent: any[] = [];
+  const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route(/\/rest\/v1\/rpc\/ai_status/, (r) => r.fulfill({ headers, json: [{ enabled: true, consent: true, used: 0, quota: 100, cost: 0, budget: 1 }] }));
+  await page.route(/\/functions\/v1\/coach/, (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ status: 200, headers });
+    sent.push(r.request().postDataJSON());
+    return answer ? r.fulfill({ headers, json: { compris: answer } }) : r.fulfill({ status: 502, headers, json: { error: 'modèle indisponible' } });
+  });
+  return sent;
+}
+
+test('Chef IA activé : Gemma lit la phrase, PULSE calcule', async ({ page }) => {
+  await seed(page);
+  const sent = await fakeAi(page, { genre: 'cook', jour: 1, moment: 'breakfast', choisir: true, options: [{ aliments: ['avoine'] }], idee: { nom: 'Bol inventé du matin', aliments: ['avoine', 'lait', 'whey'], etapes: ['Mélange et laisse reposer.'] } });
+  await open(page, 'chef');
+  await expect(page.getByText('Chef IA activé', { exact: false })).toBeVisible();
+  await say(page, 'un truc nouveau demain mat1');
+  await expect(page.getByRole('heading', { name: 'Bol inventé du matin' })).toBeVisible();
+  await expect(page.getByText('Demande comprise par Gemma.')).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(Object.keys(sent[0].context).sort()).toEqual(['aliments', 'aujourdhui']);
+});
+
+test('Gemma indisponible : les règles locales prennent le relais', async ({ page }) => {
+  await seed(page);
+  await fakeAi(page, null);
+  await open(page, 'chef');
+  await expect(page.getByText('Chef IA activé', { exact: false })).toBeVisible();
+  await say(page, 'J’ai envie de pâtes ce soir.');
+  await expect(page.getByText('Gemma indisponible : demande comprise sans IA.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ajouter à mon planning' })).toBeVisible();
+});
+
+test('restriction médicale et correction des menus enregistrés', async ({ page }) => {
+  await seed(page);
+  await open(page, 'parametres');
+  await page.getByLabel('Ajouter une restriction médicale').fill('produit laitier');
+  await page.getByLabel('Ajouter une restriction médicale').press('Enter');
+  await open(page, 'nutrition');
+  const banner = page.getByRole('region', { name: 'Menus à corriger' });
+  await expect(banner).toBeVisible();
+  await banner.getByRole('button', { name: 'Corriger les menus' }).click();
+  await expect(banner).toHaveCount(0);
+  await open(page, 'chef');
+  await say(page, 'je veux du lait demain matin');
+  await expect(page.getByText('contraire à tes restrictions médicales', { exact: false })).toBeVisible();
+});

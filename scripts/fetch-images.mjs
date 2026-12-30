@@ -46,11 +46,15 @@ for (const [id, list] of Object.entries(selection)) {
   }
 }
 const kept = new Set(Object.values(manifest).flat().map((p) => p.base));
-for (const f of readdirSync('public/img')) if (!kept.has(f.split('-')[0]) && !missing.length) unlinkSync(`public/img/${f}`);
+// les sous-dossiers (bibliothèque d'exercices) ne sont pas concernés
+for (const f of readdirSync('public/img')) if (f.endsWith('.webp') && !kept.has(f.split('-')[0]) && !missing.length) unlinkSync(`public/img/${f}`);
 writeFileSync('src/data/images.json', JSON.stringify(manifest, null, 1) + '\n');
 
 const rows = new Map();
 for (const [id, list] of Object.entries(manifest)) for (const p of list) (rows.get(p.source) ?? rows.set(p.source, { ...p, ids: [] }).get(p.source)).ids.push(id);
+// la partie « bibliothèque d'exercices » est écrite par d'autres scripts : elle est conservée telle quelle
+const old = existsSync('ASSET_CREDITS.md') ? readFileSync('ASSET_CREDITS.md', 'utf8').replace(/\r\n/g, '\n') : '';
+const library = old.indexOf('## Bibliothèque d’exercices');
 writeFileSync('ASSET_CREDITS.md', `# Crédits et licences
 
 Toutes les images viennent de Wikimedia Commons. Elles ont été redimensionnées, converties en WebP et parfois recadrées (aucune autre retouche ;
@@ -68,6 +72,6 @@ ${[...rows.values()].map((p) => `## ${p.alt}
 - Plateforme : Wikimedia Commons
 - Licence : ${p.license}${p.licenseUrl ? ` (${p.licenseUrl})` : ''}
 - Récupérée le : ${p.retrieved}
-`).join('\n')}`);
+`).join('\n')}${library < 0 ? '' : `\n${old.slice(library)}`}`);
 console.log(`${rows.size} images, ${Object.keys(manifest).length} emplacements.`);
 if (missing.length) console.log('Manquantes :\n' + missing.join('\n'));

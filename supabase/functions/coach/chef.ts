@@ -1,3 +1,4 @@
+import { inFamily } from './families.ts';
 // PULSE Chef : mêmes modèle et budget que le coach, instructions, actions et contrôle des exclusions propres.
 export const CHEF_SYSTEM = `Tu es PULSE Chef, cuisinier et conseiller alimentaire. Tu réponds en français, en tutoyant, brièvement.
 Tu ne t'occupes que de cuisine, de repas, de courses et du journal alimentaire. Pour une question d'entraînement, renvoie vers le coach.
@@ -17,7 +18,7 @@ Réponds avec l'outil « proposer ».`;
 export const CHEF_ACTIONS = ['recipe', 'meal', 'log', 'like', 'remember', 'forget', 'stock'];
 
 const plain = (s: string) => s.toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-export interface Exclusions { excludedFoods?: unknown; excludedTerms?: unknown; useWhey?: unknown }
+export interface Exclusions { excludedFoods?: unknown; excludedTerms?: unknown; medicalFoods?: unknown; medicalTerms?: unknown; useWhey?: unknown }
 const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 /**
@@ -25,15 +26,16 @@ const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => t
  * une recette contenant un aliment exclu n'est jamais renvoyée. Ce qui a été mangé (« log ») reste notable.
  */
 export function forbidden(actions: any[], saved: Exclusions): { actions: any[]; blocked: string[] } {
-  const foods = new Set(texts(saved.excludedFoods));
+  const foods = new Set([...texts(saved.excludedFoods), ...texts(saved.medicalFoods)]);
   if (saved.useWhey === false) foods.add('whey');
-  const terms = texts(saved.excludedTerms).map((t) => plain(t.trim()).replace(/s$/, '')).filter((t) => t.length > 1);
+  const raw = [...texts(saved.excludedTerms), ...texts(saved.medicalTerms)];
+  const terms = raw.map((t) => plain(t.trim()).replace(/s$/, '')).filter((t) => t.length > 1);
   const hit = (value: string) => terms.some((t) => new RegExp(`(^|[^a-z])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?($|[^a-z])`).test(plain(value)));
   const blocked: string[] = [];
   const out = actions.filter((a) => {
     if (a?.type !== 'recipe') return true;
     const names = [String(a.name ?? ''), ...(Array.isArray(a.ingredients) ? a.ingredients.map((i: any) => String(i?.food ?? '').replace(/_/g, ' ')) : [])];
-    const bad = (Array.isArray(a.ingredients) && a.ingredients.some((i: any) => foods.has(String(i?.food).split(' ')[0]))) || names.some(hit);
+    const bad = (Array.isArray(a.ingredients) && a.ingredients.some((i: any) => foods.has(String(i?.food).split(' ')[0]) || raw.some((t) => inFamily(String(i?.food).split(' ')[0], t)))) || names.some(hit);
     if (bad) blocked.push(String(a.name ?? 'recette'));
     return !bad;
   });

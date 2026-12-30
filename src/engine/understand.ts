@@ -210,3 +210,59 @@ export function propose(ask: Ask, world: World, skip: string[] = [], rng: Rng = 
     newFoods: newFoods(win.items, foods, s), composed: win.composed, option: win.index,
   };
 }
+
+/* ---------- Réponse du modèle : rien n'est repris sans contrôle ---------- */
+export interface Idea { nom: string; aliments: string[]; etapes: string[] }
+const KINDS: Kind[] = ['cook', 'journal', 'half', 'forgot', 'remove', 'pref', 'same', 'sauce', 'stock', 'goal', 'replace', 'ai'];
+const MOMENTS: RecipeSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+/** Fusionne ce que le modèle a compris avec la lecture locale. Faux ou illisible : la lecture locale seule. */
+export function fromModel(raw: unknown, local: Ask, foods: Record<string, Food>, today: ISODate): { ask: Ask; idea?: Idea } | null {
+  const x = (raw ?? {}) as Record<string, any>;
+  if (!KINDS.includes(x.genre)) return null;
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((i): i is string => typeof i === 'string') : []);
+  const known = (v: unknown) => [...new Set(list(v).map((i) => i.split(' ')[0]).filter((i) => foods[i]))];
+  const moment = (v: unknown) => (MOMENTS.includes(v as RecipeSlot) ? (v as RecipeSlot) : undefined);
+  const number = (v: unknown, min: number, max: number) => (typeof v === 'number' && v >= min && v <= max ? v : undefined);
+  const day = number(x.jour, -1, 13);
+  const options: Option[] = (Array.isArray(x.options) ? x.options : []).map((o: any) => ({ foods: known(o?.aliments), groups: list(o?.groupes).flatMap((g) => (GROUPS[g] ? [GROUPS[g]] : [])) }))
+    .filter((o: Option) => o.foods.length || o.groups.length);
+  const slot = moment(x.moment) ?? local.slot;
+  const prefSlot = moment(x.pref?.moment) ?? slot;
+  const never = known(x.pref?.jamais), only = known(x.pref?.seulement);
+  // une préférence sans moment ou sans aliment reconnu ne peut pas être enregistrée
+  const kind: Kind = x.genre === 'pref' && !(prefSlot && (never.length || only.length)) ? local.kind : x.genre;
+  const ask: Ask = {
+    ...local, kind, slot, date: day === undefined ? local.date : addDays(today, day),
+    options: options.length ? options : local.options,
+    // un refus repéré localement n'est jamais perdu
+    refused: [...new Set([...local.refused, ...known(x.refus)])],
+    maxMinutes: number(x.minutes, 1, 240) ?? local.maxMinutes, kcal: number(x.kcal, 100, 2500) ?? local.kcal,
+    taste: x.gout === 'sucre' || x.gout === 'sale' ? x.gout : local.taste,
+    surprise: x.surprise === true || local.surprise, choose: x.choisir === true || local.choose,
+    unknown: list(x.inconnus).slice(0, 5),
+    pref: kind === 'pref' && prefSlot ? { slot: prefSlot, ...(never.length ? { avoid: never } : { only }) } : local.pref,
+  };
+  const idea = x.idee && typeof x.idee.nom === 'string' && known(x.idee.aliments).length >= 2
+    ? { nom: x.idee.nom.slice(0, 80), aliments: known(x.idee.aliments).slice(0, 7), etapes: list(x.idee.etapes).slice(0, 10) } : undefined;
+  return { ask, idea };
+}
+
+/** La recette imaginée par le modèle : ingrédients contrôlés, quantités et valeurs calculées ici. */
+export function fromIdea(idea: Idea, ask: Ask, world: World): Proposal | null {
+  const { settings: s, foods, today } = world;
+  const slot: RecipeSlot = ask.slot ?? 'dinner';
+  const base = assemble({ foods: idea.aliments, groups: [] }, slot, foods);
+  if (!base) return null;
+  const recipe: Recipe = { ...base, id: `chef-gemma-${slot}-${[...idea.aliments].sort().join('-')}`, name: idea.nom, steps: idea.etapes.length ? idea.etapes : base.steps };
+  const asked = ask.options.flatMap((o) => o.foods);
+  if (!recipeAllowed(recipe, foods, { ...s, extendedFoods: true }) || !momentAllows(recipe.items, slot, s, asked) || ask.refused.some((f) => has(recipe.items, f))) return null;
+  if (ask.options.some((o) => o.foods.length) && !ask.options.some((o) => matches(recipe.items, o))) return null;
+  if (ask.maxMinutes && recipe.prep + recipe.cook > ask.maxMinutes) return null;
+  const target = targetFor(slot, ask, world);
+  const items = fitPortions(recipe.items, target, foods, s.potatoMax);
+  return {
+    recipe: { ...recipe, items }, slot, date: ask.date < today ? today : ask.date, composed: true, option: 0, newFoods: newFoods(items, foods, s),
+    why: ['Recette imaginée par Gemma avec tes aliments ; quantités et valeurs calculées par PULSE.', `Visé : ${target[0]} kcal et ${target[1]} g de protéines.`],
+  };
+}

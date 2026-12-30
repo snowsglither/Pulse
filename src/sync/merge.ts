@@ -6,7 +6,7 @@ import { same } from './engine';
 
 type Obj = Record<string, unknown>;
 const MAPS = ['pantry', 'pantryExpiry', 'tastes', 'loads', 'checked', 'overrides', 'preferred', 'foodOverrides', 'stepRanges', 'moments'];
-const SETS = ['favorites', 'excludedFoods', 'excludedTerms', 'refusedRecipes', 'likedExercises', 'refusedExercises', 'avoid', 'chefSeen', 'equipment', 'reviewedMonths', 'acceptedFoods'];
+const SETS = ['favorites', 'excludedFoods', 'excludedTerms', 'medicalTerms', 'medicalFoods', 'refusedRecipes', 'likedExercises', 'refusedExercises', 'avoid', 'chefSeen', 'equipment', 'reviewedMonths', 'acceptedFoods'];
 const BY_ID = ['sessions', 'memory', 'recipes', 'library', 'myFoods', 'exceptions', 'products'];
 /** Ces réglages n'ont de sens qu'ensemble : ils viennent du même appareil. */
 const GOAL = ['daily', 'targets', 'goalPlan', 'goalHistory', 'cycles', 'profile'];

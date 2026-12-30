@@ -7,7 +7,7 @@ export function defaultSettings(): Settings {
     theme: 'dark',
     targets: { breakfast: [450, 30], lunch: [700, 45], dinner: [700, 45] },
     daily: { kcal: 2000, proteinMin: 110, proteinMax: 140, carbs: 220, fat: 70, waterMl: 2000 },
-    excludedTerms: [], excludedFoods: [], useWhey: false, potatoMax: 400, favorites: [], foodOverrides: {},
+    excludedTerms: [], excludedFoods: [], medicalTerms: [], medicalFoods: [], useWhey: false, potatoMax: 400, favorites: [], foodOverrides: {},
     equipment: EQUIPMENT.filter((e) => !e.optIn).map((e) => e.id), defaultLocation: 'home',
     exceptions: [], moves: [], planning: 'libre', week: ['A', 'B', null, 'C', null, 'D', null], overrides: {},
     loads: {}, medicalNote: '', cycles: [], stepRanges: [], stepsAfter: null,

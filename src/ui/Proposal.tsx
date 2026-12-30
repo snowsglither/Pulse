@@ -9,25 +9,18 @@ import { Card, fmt, unitOf } from './common';
 import { IMAGES, Photo } from './visuals';
 import { shortDate } from '../core/date';
 
-/** Photos choisies à la main pour des plats qui se ressemblent vraiment. Sinon aucune photo plutôt qu'une fausse. */
-const LOOKS_LIKE: Record<string, string> = { 'm-brouilles-tartines': 'b-brouilles-dinde' };
-function photoFor(recipe: Recipe): { id: string; illustrative: boolean } {
-  const close = !IMAGES[recipe.id] && LOOKS_LIKE[recipe.id];
-  return close && IMAGES[close] ? { id: close, illustrative: true } : { id: recipe.id, illustrative: false };
-}
-
 export function ProposalCard({ p, today, onPlan, onEat, onOther, onModify, onSave }: {
   p: Proposal; today: string; onPlan: () => void; onEat: () => void; onOther: () => void; onModify: () => void; onSave: () => void;
 }) {
   const { data, foods } = useStore();
   const r = p.recipe;
   const t = itemsTotals(r.items, foods);
-  const photo = photoFor(r);
+  
   const sauce = r.items.filter((i) => i.role === 'sauce').map((i) => foods[i.food]?.name).join(', ');
   return (
     <Card title={r.name}>
       <p className="muted small">{p.date === today ? 'Aujourd’hui' : `Le ${shortDate(p.date)}`} · {SLOT_LABEL[p.slot].toLowerCase()} · préparation {r.prep} min · cuisson {r.cook} min</p>
-      <figure className="hero-photo"><Photo id={photo.id} sizes="(max-width: 700px) 100vw, 620px" eager />{photo.illustrative && <figcaption>Photo illustrative</figcaption>}</figure>
+      <figure className="hero-photo"><Photo id={r.id} sizes="(max-width: 700px) 100vw, 620px" eager />{IMAGES[r.id] && <figcaption>Photo illustrative</figcaption>}</figure>
       <div className="macro-chips">
         <span><b>{fmt(t.kcal)}</b>kcal</span><span className="p"><b>{fmt(t.p)} g</b>protéines</span><span className="c"><b>{fmt(t.c)} g</b>glucides</span><span className="f"><b>{fmt(t.f)} g</b>lipides</span>
       </div>

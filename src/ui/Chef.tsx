@@ -2,7 +2,9 @@ import { askedDuration } from '../engine/goals';
 import { half, remove, type Change } from '../engine/chefActions';
 import { momentAllows, prefOf, withPref } from '../engine/moments';
 import { ownFoods } from '../engine/myfoods';
-import { propose, understand, type Ask, type Proposal } from '../engine/understand';
+import { fromIdea, fromModel, propose, understand, type Ask, type Idea as ModelIdea, type Proposal } from '../engine/understand';
+import { invoke } from '../sync/account';
+import { useAiStatus } from './Coach';
 import { AdaptPrompt, ciqual, JournalDraft } from './journalUi';
 import { ProposalCard } from './Proposal';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -10,7 +12,7 @@ import { ChefHat, Heart, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react
 import { addDays, range, shortDate, type ISODate } from '../core/date';
 import { RECIPES, RECIPE_BY_ID, registerRecipes, SAUCES } from '../data/recipes';
 import { adaptDish, adaptSteps, alternatives, applyStock, consume, foodFromCiqual, parseStock, readRequest, RAW_LABEL, readDish, readReplacement, recipeCost, remember, substitute, suggest, taste, type Idea, type Request, type StockReading } from '../engine/chef';
-import { foodExcluded, recipeAllowed, uid } from '../engine/generator';
+import { foodExcluded, isMedical, recipeAllowed, uid } from '../engine/generator';
 import { adaptRest, parseMeal, recordMeal, searchCiqual, undoMeal, type CiqualRow, type Parsed } from '../engine/journal';
 import { itemsTotals, mealTotals, setStatus } from '../engine/nutrition';
 import { CATALOGUE } from './Shopping';
@@ -44,6 +46,10 @@ export function Chef() {
   const [ai, setAi] = useState<string | null>(null);
   const [adaptable, setAdaptable] = useState(false);
 
+  const [status, readStatus] = useAiStatus();
+  const aiOn = !!(status?.enabled && status.consent && navigator.onLine);
+  const [reading, setReading] = useState(false);
+  const [readBy, setReadBy] = useState('');
   const result = useRef<HTMLDivElement>(null);
   // sur un petit écran, la réponse arrive sous les boutons : on l'amène à la vue
   useEffect(() => { if (view) result.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [view?.kind, view?.kind === 'ideas' ? view.request : null, view?.kind === 'proposal' ? view.proposal.recipe.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,10 +107,35 @@ export function Chef() {
       setText('');
       return;
     }
-    handle(sentence);
+    void interpret(sentence);
   };
-  const cook = (request: Ask, skip: string[] = []) => {
-    const proposal = propose(request, { settings: s, foods, days: data.days, today }, skip);
+  /** Avec le Chef IA activé, le modèle lit la phrase ; s'il ne répond pas, les règles locales prennent le relais. */
+  const interpret = async (sentence: string) => {
+    const local = understand(sentence, foods, today);
+    setReadBy('');
+    if (!aiOn) return handle(sentence, local);
+    setReading(true);
+    try {
+      const allowed = Object.values(foods).filter((f) => !foodExcluded(f.id, foods, { ...s, extendedFoods: true })).map((f) => f.id);
+      const answer = await invoke<{ compris: unknown }>('coach', { task: 'comprendre', message: sentence, context: { aujourdhui: today, aliments: allowed } });
+      const read = fromModel(answer.compris, local, foods, today);
+      setReadBy(read ? 'Demande comprise par Gemma.' : 'Réponse de Gemma illisible : demande comprise sans IA.');
+      handle(sentence, read?.ask ?? local, read?.idea);
+    } catch {
+      setReadBy('Gemma indisponible : demande comprise sans IA.');
+      handle(sentence, local);
+    } finally { setReading(false); readStatus(); }
+  };
+  const cook = (request: Ask, skip: string[] = [], idea?: ModelIdea) => {
+    const asked = request.options.flatMap((o) => o.foods);
+    const barred = asked.filter((f) => foods[f] && foodExcluded(f, foods, { ...s, extendedFoods: true }));
+    // un aliment exclu n'est ni proposé ni soumis à validation
+    if (barred.length && request.options.every((o) => o.foods.some((f) => barred.includes(f)))) {
+      const medical = barred.filter((f) => isMedical(f, foods, s));
+      return setView({ kind: 'note', text: `${barred.map((f) => foods[f].name).join(', ')} : ${medical.length ? 'contraire à tes restrictions médicales, je ne le propose pas.' : 'tu l’as exclu de tes préférences. Retire l’exclusion dans Paramètres si tu as changé d’avis.'}` });
+    }
+    const world = { settings: s, foods, days: data.days, today };
+    const proposal = (idea && fromIdea(idea, request, world)) || propose(request, world, skip);
     if (!proposal) {
       if (skip.length) return cook(request);
       return setView({ kind: 'note', text: 'Aucune recette ne respecte à la fois ta demande, tes exclusions et tes préférences. Retire un critère, ou demande au Chef IA.' });
@@ -112,8 +143,7 @@ export function Chef() {
     setView({ kind: 'proposal', ask: request, proposal, skip });
     updateSettings((x) => remember(x, [proposal.recipe.id]));
   };
-  const handle = (sentence: string) => {
-    const read = understand(sentence, foods, today);
+  const handle = (sentence: string, read: Ask, idea?: ModelIdea) => {
     const request = { ...read, date: read.date === today && date >= today && read.kind === 'cook' ? date : read.date, slot: read.slot ?? (read.kind === 'cook' ? slot : undefined) };
     const meals = request.slot && request.slot !== 'snack' ? request.slot : null;
     const record = day(request.date);
@@ -127,7 +157,7 @@ export function Chef() {
       // plusieurs plats demandés, ou « seulement avec ce que j'ai » : la liste à comparer
       const listed = readRequest(sentence, foods);
       if ((listed.count ?? 1) > 1 || listed.strict) return show({ ...listed, slot: meals ?? slot });
-      cook(request);
+      cook(request, [], idea);
       if (request.unknown.length) notify(`Je ne connais pas « ${request.unknown.join(', ')} » dans le catalogue : la proposition n’en tient pas compte.`);
       return;
     }
@@ -248,10 +278,12 @@ export function Chef() {
           <button type="button" className="chip" onClick={() => show({ surprise: true, count: 1 })}>Surprends-moi</button></div>
         <form className="row" onSubmit={ask}>
           <label className="field"><span>Ta demande (concerne le {shortDate(date)})</span><input id="chef-input" value={text} maxLength={500} placeholder="J’ai du poulet, du riz et des œufs" onChange={(e) => setText(e.target.value)} /></label>
-          <button type="submit" className="primary" disabled={!text.trim()} aria-label="Envoyer au Chef"><Send size={18} /></button>
+          <button type="submit" className="primary" disabled={!text.trim() || reading} aria-label="Envoyer au Chef"><Send size={18} /></button>
         </form>
         <label className="field inline"><span>Créneau</span><select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>{SLOTS.map((k) => <option key={k} value={k}>{SLOT_LABEL[k]}</option>)}</select></label>
-        <p className="muted small">Recettes, frigo et journal fonctionnent sans IA et hors connexion.</p>
+        <p className="muted small">{aiOn ? 'Chef IA activé : ta phrase est lue par Gemma (Ollama Cloud), les quantités et les valeurs sont calculées sur l’appareil.' : 'Recettes, frigo et journal fonctionnent sans IA et hors connexion.'}</p>
+        {reading && <p className="muted small" role="status"><span className="spinner" /> Le Chef lit ta demande…</p>}
+        {!reading && readBy && <p className="muted small" role="status">{readBy}</p>}
         {(['breakfast', 'lunch', 'dinner', 'snack'] as const).filter((k) => prefOf(s, k).avoid.length || prefOf(s, k).only.length).map((k) => (
           <p key={k} className="muted small">{SLOT_LABEL[k]} : {prefOf(s, k).avoid.length ? `jamais ${prefOf(s, k).avoid.map((id) => foods[id]?.name).join(', ')}` : ''}{prefOf(s, k).only.length ? ` seulement avec ${prefOf(s, k).only.map((id) => foods[id]?.name).join(' ou ')}` : ''} <button type="button" className="link" onClick={() => updateSettings((x) => { const next = { ...x.moments }; delete next[k]; return { ...x, moments: next }; })}>Oublier</button></p>
         ))}

@@ -1,9 +1,11 @@
 import { addDays, mondayOf, range, type ISODate } from '../core/date';
 import { RECIPES, RECIPE_BY_ID, SAUCES } from '../data/recipes';
+import { ALLERGIES } from './program';
 import type { Day, Food, Item, Meal, Recipe, RecipeSlot, SauceId, Settings, Slot } from '../types';
 import { SLOTS } from '../types';
 import { allMeals, itemsTotals } from './nutrition';
 import { momentAllows } from './moments';
+import { inFamily } from '../../supabase/functions/coach/families';
 
 export type Rng = () => number;
 export const uid = (): string => (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
@@ -11,12 +13,21 @@ export const emptyDay = (date: ISODate): Day => ({ date, meals: {}, extras: [], 
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');
 
+/** Restriction médicale : allergie ou intolérance déclarée. Aucune demande ne la lève. */
+export function isMedical(foodId: string, foods: Record<string, Food>, settings: Settings): boolean {
+  const declared = (settings.profile?.allergies ?? []).flatMap((a) => ALLERGIES[a]?.foods ?? []);
+  if (settings.medicalFoods?.includes(foodId) || declared.includes(foodId)) return true;
+  const name = ' ' + plain(foods[foodId]?.name ?? foodId) + ' ';
+  return (settings.medicalTerms ?? []).some((term) => { const t = plain(term.trim()).replace(/s$/, ''); return inFamily(foodId, term) || (t.length > 1 && name.includes(' ' + t)); });
+}
+
 export function foodExcluded(foodId: string, foods: Record<string, Food>, settings: Settings): boolean {
-  if (settings.excludedFoods.includes(foodId)) return true;
+  if (settings.excludedFoods.includes(foodId) || settings.medicalFoods?.includes(foodId)) return true;
   if (!settings.extendedFoods && foods[foodId]?.extra && !settings.acceptedFoods?.includes(foodId)) return true;
   if (foodId === 'whey' && !settings.useWhey) return true;
   const name = ' ' + plain(foods[foodId]?.name ?? foodId) + ' ';
-  return settings.excludedTerms.some((term) => {
+  return [...settings.excludedTerms, ...(settings.medicalTerms ?? [])].some((term) => {
+    if (inFamily(foodId, term)) return true;
     const t = plain(term.trim()).replace(/s$/, '');
     // mot entier (avec pluriel) : « fruit » n'exclut pas un autre mot qui le contient
     return t.length > 1 && new RegExp(`[^a-z]${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?[^a-z]`).test(name);
@@ -66,6 +77,12 @@ export function fitPortions(base: Item[], target: [number, number], foods: Recor
     }
   }
   return build();
+}
+
+/** Vrai si ce repas convient à son moment, avec la même tolérance que la génération pour les régimes très restreints. */
+export function momentFits(items: Item[], slot: RecipeSlot, settings: Settings, foods: Record<string, Food>): boolean {
+  const usual = RECIPES.filter((r) => r.slot === slot && recipeAllowed(r, foods, settings) && momentAllows(recipeItems(r), slot, { ...settings, moments: {} }));
+  return momentAllows(items, slot, settings, [], usual.length >= 5);
 }
 
 export function makeMeal(recipe: Recipe, settings: Settings, foods: Record<string, Food>, sauce: SauceId = recipe.sauce): Meal {

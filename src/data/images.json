@@ -76,7 +76,7 @@
    "h": 699,
    "alt": "Œuf et tartines grillées",
    "note": "Photo d’illustration : ici un œuf à la coque",
-   "author": "Kolforn (Kolforn)",
+   "author": "Kolforn",
    "license": "CC BY-SA 4.0",
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
    "source": "https://commons.wikimedia.org/wiki/File:-2019-12-06_Boiled_egg_with_toasted_soliders,_Trimingham.JPG",
@@ -440,7 +440,7 @@
    "h": 699,
    "alt": "Œuf et tartines",
    "note": "Photo d’illustration : ici un œuf à la coque",
-   "author": "Kolforn (Kolforn)",
+   "author": "Kolforn",
    "license": "CC BY-SA 4.0",
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
    "source": "https://commons.wikimedia.org/wiki/File:-2019-12-06_Boiled_egg_with_toasted_soliders,_Trimingham.JPG",
@@ -1129,6 +1129,90 @@
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
    "source": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Grilled_chicken_with_rice,_potatoes_and_vegetables.jpg",
    "retrieved": "2026-12-29"
+  }
+ ],
+ "m-brouilles-tartines": [
+  {
+   "base": "cc066779cff9",
+   "w": 960,
+   "h": 720,
+   "alt": "Œufs brouillés sur pain grillé",
+   "note": "Photo d’illustration",
+   "author": "Kolforn",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:-2012-12-05_Scrambled_eggs_on_toast,_Trimingham,_Norfolk.JPG",
+   "retrieved": "2026-12-30"
+  }
+ ],
+ "m-pain-perdu": [
+  {
+   "base": "bb80bbd0c7dc",
+   "w": 960,
+   "h": 638,
+   "alt": "Pain perdu",
+   "note": "Photo d’illustration",
+   "author": "Ocdp",
+   "license": "CC0",
+   "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source": "https://commons.wikimedia.org/wiki/File:French_toast_001.jpg",
+   "retrieved": "2026-12-30"
+  }
+ ],
+ "m-pancakes": [
+  {
+   "base": "a67e4721bace",
+   "w": 960,
+   "h": 720,
+   "alt": "Pancakes",
+   "note": "Photo d’illustration",
+   "author": "Shisma",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pancake_stack_4.jpg",
+   "retrieved": "2026-12-30"
+  }
+ ],
+ "m-pancakes-nature": [
+  {
+   "base": "a67e4721bace",
+   "w": 960,
+   "h": 720,
+   "alt": "Pancakes",
+   "note": "Photo d’illustration",
+   "author": "Shisma",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pancake_stack_4.jpg",
+   "retrieved": "2026-12-30"
+  }
+ ],
+ "m-porridge-whey": [
+  {
+   "base": "672b3dc5ce2e",
+   "w": 922,
+   "h": 790,
+   "alt": "Porridge",
+   "note": "Photo d’illustration",
+   "author": "Edithobayaa1",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Oat_porridge_in_Ghana.jpg",
+   "retrieved": "2026-12-30"
+  }
+ ],
+ "m-porridge-nature": [
+  {
+   "base": "672b3dc5ce2e",
+   "w": 922,
+   "h": 790,
+   "alt": "Porridge",
+   "note": "Photo d’illustration",
+   "author": "Edithobayaa1",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Oat_porridge_in_Ghana.jpg",
+   "retrieved": "2026-12-30"
   }
  ]
 }

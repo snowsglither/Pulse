@@ -2,6 +2,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { MODEL, SYSTEM } from './knowledge.ts';
 import { CHEF_ACTIONS, CHEF_SYSTEM, forbidden } from './chef.ts';
+import { UNDERSTAND_SYSTEM, UNDERSTAND_TOOL } from './comprendre.ts';
 import { unwrap, consenting, advice } from './library.ts';
 import { resolveLogs, search, searchExercises, searchStudies, type Found, type Safety } from './search.ts';
 
@@ -13,7 +14,7 @@ const cors = {
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 // La qualité prime : le modèle réfléchit avant de répondre ; seul le budget de réponse varie.
-const TASKS: Record<string, { maxTokens: number }> = { chat: { maxTokens: 8000 }, adjust: { maxTokens: 8000 }, programme: { maxTokens: 10000 }, together: { maxTokens: 8000 }, chef: { maxTokens: 6000 } };
+const TASKS: Record<string, { maxTokens: number }> = { chat: { maxTokens: 8000 }, adjust: { maxTokens: 8000 }, programme: { maxTokens: 10000 }, together: { maxTokens: 8000 }, chef: { maxTokens: 6000 }, comprendre: { maxTokens: 1500 } };
 // Tarif Ollama Cloud de gemma4, en dollars par million de jetons (relevé le 29/12/2026).
 const PRICE = { input: 0.14, output: 0.40 };
 const cost = (input: number, output: number) => (input * PRICE.input + output * PRICE.output) / 1e6;
@@ -115,6 +116,28 @@ Deno.serve(async (req) => {
   if (!task || typeof body.message !== 'string' || !body.message.trim() || body.message.length > 2000) return reply(400, { error: 'demande incomplète' });
   if (!key) return reply(503, { error: 'clé absente' });
   if (!profile.ai_consent_at) return reply(403, { error: 'consentement requis' });
+  if (body.task === 'comprendre') {
+    // un seul appel court, sans réflexion ni recherche ; rien d'autre que la phrase, la date et les aliments permis
+    const estimate = cost((UNDERSTAND_SYSTEM.length + raw.length) / 2, task.maxTokens);
+    const reserved = await admin.rpc('ai_reserve', { account: auth.user.id, task: body.task, model: MODEL, estimate });
+    if (reserved.error) return reply(429, { error: reserved.error.message });
+    try {
+      const response = await fetch('https://ollama.com/api/chat', {
+        method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ model: MODEL, stream: false, think: false, options: { num_predict: task.maxTokens, temperature: 0.2 }, tools: [UNDERSTAND_TOOL],
+          messages: [{ role: 'system', content: UNDERSTAND_SYSTEM }, { role: 'system', content: `Données : ${JSON.stringify(body.context ?? {})}` }, { role: 'user', content: body.message }] }),
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      const result = await response.json();
+      const usage = { prompt: result.prompt_eval_count ?? 0, completion: result.eval_count ?? 0 };
+      await admin.from('ai_usage').update({ ok: true, prompt_tokens: usage.prompt, completion_tokens: usage.completion, cost_usd: cost(usage.prompt, usage.completion) }).eq('id', reserved.data);
+      const call = (result.message?.tool_calls ?? []).find((c: any) => c.function?.name === 'comprendre');
+      return reply(200, { compris: call ? parse(call.function.arguments) : null, usage: { ...usage, cost: cost(usage.prompt, usage.completion) } });
+    } catch {
+      await admin.from('ai_usage').update({ ok: false }).eq('id', reserved.data);
+      return reply(502, { error: 'modèle indisponible' });
+    }
+  }
   // séance commune : la liste envoyée par l'application est ignorée, le serveur la reconstruit
   let participants: Record<string, unknown>[] | undefined;
   let order: string[] | undefined; // qui est « personne 1, 2… » : rendu à l'hôte, jamais envoyé au modèle

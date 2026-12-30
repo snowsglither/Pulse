@@ -56,7 +56,7 @@ Schémas d'exercices et silhouettes : créés pour ce projet.
 - Fichiers : `public/img/033ebf03be2b-480.webp`, `public/img/033ebf03be2b-960.webp`
 - Utilisée pour : b-oeufs-durs, s-oeufs-durs
 - URL originale : https://commons.wikimedia.org/wiki/File:-2019-12-06_Boiled_egg_with_toasted_soliders,_Trimingham.JPG
-- Auteur : Kolforn (Kolforn)
+- Auteur : Kolforn
 - Plateforme : Wikimedia Commons
 - Licence : CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0)
 - Récupérée le : 2026-12-29
@@ -636,6 +636,42 @@ Schémas d'exercices et silhouettes : créés pour ce projet.
 - Plateforme : Wikimedia Commons
 - Licence : CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0)
 - Récupérée le : 2026-12-29
+
+## Œufs brouillés sur pain grillé
+- Fichiers : `public/img/cc066779cff9-480.webp`, `public/img/cc066779cff9-960.webp`
+- Utilisée pour : m-brouilles-tartines
+- URL originale : https://commons.wikimedia.org/wiki/File:-2012-12-05_Scrambled_eggs_on_toast,_Trimingham,_Norfolk.JPG
+- Auteur : Kolforn
+- Plateforme : Wikimedia Commons
+- Licence : CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0)
+- Récupérée le : 2026-12-30
+
+## Pain perdu
+- Fichiers : `public/img/bb80bbd0c7dc-480.webp`, `public/img/bb80bbd0c7dc-960.webp`
+- Utilisée pour : m-pain-perdu
+- URL originale : https://commons.wikimedia.org/wiki/File:French_toast_001.jpg
+- Auteur : Ocdp
+- Plateforme : Wikimedia Commons
+- Licence : CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- Récupérée le : 2026-12-30
+
+## Pancakes
+- Fichiers : `public/img/a67e4721bace-480.webp`, `public/img/a67e4721bace-960.webp`
+- Utilisée pour : m-pancakes, m-pancakes-nature
+- URL originale : https://commons.wikimedia.org/wiki/File:Pancake_stack_4.jpg
+- Auteur : Shisma
+- Plateforme : Wikimedia Commons
+- Licence : CC BY 4.0 (https://creativecommons.org/licenses/by/4.0)
+- Récupérée le : 2026-12-30
+
+## Porridge
+- Fichiers : `public/img/672b3dc5ce2e-480.webp`, `public/img/672b3dc5ce2e-960.webp`
+- Utilisée pour : m-porridge-whey, m-porridge-nature
+- URL originale : https://commons.wikimedia.org/wiki/File:Oat_porridge_in_Ghana.jpg
+- Auteur : Edithobayaa1
+- Plateforme : Wikimedia Commons
+- Licence : CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0)
+- Récupérée le : 2026-12-30
 
 ## Bibliothèque d’exercices (`public/library.json`)
 

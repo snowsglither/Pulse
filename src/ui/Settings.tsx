@@ -1,3 +1,4 @@
+import { ALLERGIES } from '../engine/program';
 import { useEffect, useState } from 'react';
 import { Download, Trash2, Upload } from 'lucide-react';
 import { addDays, shortDate } from '../core/date';
@@ -182,7 +183,7 @@ export function Settings() {
         </details>
       </Card>
 
-      <Card title="Aliments exclus">
+      <Card title="Préférences : aliments que je ne veux pas">
         <div className="chips">
           {s.excludedTerms.map((t) => <button type="button" key={t} className="chip on" aria-label={`Ne plus exclure ${t}`} onClick={() => confirm(`Ne plus exclure « ${t} » ?`) && patch({ excludedTerms: s.excludedTerms.filter((x) => x !== t) })}>{t} ×</button>)}
         </div>
@@ -198,6 +199,8 @@ export function Settings() {
         <label className="toggle"><input type="checkbox" checked={s.useWhey} onChange={(e) => patch({ useWhey: e.target.checked })} />Utiliser la whey (facultative)</label>
         <NumberField label="Pommes de terre maximum par repas" suffix="g" max={300} value={s.potatoMax} onCommit={(v) => v !== undefined && patch({ potatoMax: v })} />
       </Card>
+
+      <Medical />
 
       <Card title="Valeurs de tes étiquettes">
         <label className="field"><span>Aliment (valeurs pour 100 g ou 100 ml)</span>
@@ -293,5 +296,32 @@ export function Settings() {
         </details>
       </Card>
     </div>
+  );
+}
+
+/** Séparées des goûts : aucune demande ne les lève, et le Chef ne propose jamais de les valider. */
+function Medical() {
+  const { data, updateSettings, notify } = useStore();
+  const s = data.settings;
+  const [term, setTerm] = useState('');
+  const declared = (s.profile?.allergies ?? []).map((a) => ALLERGIES[a]?.label).filter(Boolean);
+  const add = (t: string) => updateSettings((x) => ({ ...x, medicalTerms: [...new Set([...x.medicalTerms, t])], excludedTerms: x.excludedTerms.filter((y) => y !== t) }));
+  return (
+    <Card title="Restrictions médicales">
+      <p className="muted small">Allergies, intolérances, interdits médicaux. « fruits », « viande », « poisson » ou « produit laitier » couvrent toute la famille. Lis toujours les étiquettes : les traces ne sont pas vérifiées.</p>
+      {declared.length > 0 && <p className="small">Déclarées au questionnaire : {declared.join(', ')}.</p>}
+      <div className="chips">
+        {s.medicalTerms.map((t) => <button type="button" key={t} className="chip on" aria-label={`Lever la restriction ${t}`} onClick={() => confirm(`Lever la restriction médicale « ${t} » ?`) && updateSettings((x) => ({ ...x, medicalTerms: x.medicalTerms.filter((y) => y !== t) }))}>{t} ×</button>)}
+      </div>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); const t = term.trim().toLowerCase(); if (t.length > 1) { add(t); notify('Restriction enregistrée.'); } setTerm(''); }}>
+        <label className="field"><span>Ajouter une restriction médicale</span><input value={term} onChange={(e) => setTerm(e.target.value)} /></label>
+        <button type="submit">Ajouter</button>
+      </form>
+      {s.excludedTerms.length > 0 && (
+        <details><summary>Classer une préférence existante comme médicale</summary>
+          <div className="chips">{s.excludedTerms.map((t) => <button type="button" className="chip" key={t} onClick={() => add(t)}>{t}</button>)}</div>
+        </details>
+      )}
+    </Card>
   );
 }

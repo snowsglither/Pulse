@@ -116,6 +116,10 @@ export interface Settings {
   targets: { breakfast: [number, number]; lunch: [number, number]; dinner: [number, number] };
   daily: { kcal: number; proteinMin: number; proteinMax: number; carbs: number; fat: number; waterMl: number; fibre?: number };
   excludedTerms: string[]; excludedFoods: string[];
+  /** Restrictions médicales, distinctes des préférences ci-dessus : jamais levées par une demande. */
+  medicalTerms: string[]; medicalFoods: string[];
+  /** Exclusions et préférences pour lesquelles les menus à venir ont déjà été revus. */
+  menusChecked?: string;
   useWhey: boolean;
   potatoMax: number;
   favorites: string[];

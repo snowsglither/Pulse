@@ -11,6 +11,7 @@ import { Chef } from './Chef';
 import { Goals } from './Goals';
 import { Coach } from './Coach';
 import { Logo } from './Logo';
+import { MenuReview } from './MenuReview';
 import { Together } from './Together';
 import { Nutrition } from './Nutrition';
 import { Privacy } from './Privacy';
@@ -101,6 +102,7 @@ export function App() {
         {updated && <p className="note" role="status">Une nouvelle version de PULSE est prête. Tes données restent sur l’appareil. <button type="button" onClick={updateApp}>Mettre PULSE à jour</button></p>}
         {lost.length > 0 && <p className="warning" role="alert"><span>Modifié sur deux appareils à la fois ; seule la version la plus récente est gardée pour : {lost.map((x) => x.replace(/: (.+)$/, (_, id) => `: ${BASE_FOODS.find((f) => f.id === id)?.name ?? id}`)).join(', ')}. Vérifie ces valeurs.</span><button type="button" onClick={() => setLost([])}>Vu</button></p>}
         <Conflicts signal={lost} />
+        {(page === 'aujourdhui' || page === 'nutrition') && <MenuReview />}
         <PageBoundary key={page}><Page /></PageBoundary>
       </main>
       <nav className="tabbar" aria-label="Navigation">
